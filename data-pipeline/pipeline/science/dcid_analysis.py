@@ -25,7 +25,10 @@ import numpy as np
 from pipeline.science.dcid_study import block_folds, hamming_matrix, merged_rank, parse_member
 
 PHASH_NEAR = 8   # Hamming distance at or below which two 64-bit perceptual hashes are called near-duplicates
-FOLDS, BLOCKS_PER_FOLD, GUARD = 5, 2, 200   # blocks of 500 of a class's 5,000 images; the guard is argued in the docs
+FOLDS = 5
+# Per variant: blocks per fold and guard in ranks of a class's sequence (argued in docs/architecture/10_dcid-data-study.md).
+# DCID-512-7: 5,000 images a class, blocks of 500, guard 200. DCID-512-35: 1,000 a class, blocks of 200, guard 100.
+SPLIT = {"DCID-512-7": (2, 200), "DCID-512-35": (1, 100)}
 LAGS = (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000)
 
 
@@ -179,16 +182,17 @@ def alignment(ids, emb, within: int = 100) -> dict:
     return {"within_training_indices": within, "classes": out}
 
 
-def roles(ids, ph) -> tuple[np.ndarray, int]:
+def roles(ids, ph, variant: str) -> tuple[np.ndarray, int]:
     """The role (0 train, 1 test, 2 guard) of every image per fold; a training image whose perceptual hash is a
     near-duplicate of a test image of that fold joins the guard, wherever it sits. Returns the roles and how many did."""
     cls = np.array([i.cls for i in ids])
     idx = np.array([i.idx for i in ids])
     is_test = np.array([i.split == "test" for i in ids])
+    blocks, guard = SPLIT[variant]
     role = np.zeros((FOLDS, len(ids)), dtype=np.int8)
     for c in np.unique(cls):
         m = np.flatnonzero(cls == c)
-        role[:, m] = block_folds(merged_rank(idx[m], is_test[m]), FOLDS, BLOCKS_PER_FOLD, GUARD)
+        role[:, m] = block_folds(merged_rank(idx[m], is_test[m]), FOLDS, blocks, guard)
     moved = 0
     for f in range(FOLDS):
         te = np.flatnonzero(role[f] == 1)
@@ -243,21 +247,39 @@ def split_effect(ids, emb, role, seed: int = 0) -> dict:
     return out
 
 
-def splits_record(ids, role) -> dict:
+def splits_record(ids, role, variant: str) -> dict:
     """Both splits as id lists: per class and published side, one string over the file index 1..n with each image's role
-    per fold (T train, E test, G guard). The published split is the side itself."""
+    per fold (T train, E test, G guard, - an index the archive does not hold readable). The published split is the side."""
     out: dict = {}
     for c in sorted({i.cls for i in ids}):
         out[c] = {}
         for s in ("train", "test"):
-            ks = [k for _i, k in sorted((i.idx, k) for k, i in enumerate(ids) if i.cls == c and i.split == s)]
-            if [ids[k].idx for k in ks] != list(range(1, len(ks) + 1)):
-                raise ValueError(f"{s}/{c}: the file indices are not 1..n")
-            out[c][s] = ["".join("TEG"[role[f][k]] for k in ks) for f in range(FOLDS)]
-    return {"schema": "corelog.dcid-splits/v1", "variant": "DCID-512-7", "folds": FOLDS,
-            "blocks_per_fold": BLOCKS_PER_FOLD, "guard": GUARD, "phash_near": PHASH_NEAR,
-            "reading": "classes[class][published side][fold][file index - 1]: T train, E test, G guard (in neither side)",
-            "classes": out}
+            at = {i.idx: k for k, i in enumerate(ids) if i.cls == c and i.split == s}
+            first = min(at)
+            out[c][s] = ["".join("TEG"[role[f][at[j]]] if j in at else "-" for j in range(first, max(at) + 1))
+                         for f in range(FOLDS)]
+            out[c].setdefault("first_index", {})[s] = first
+    blocks, guard = SPLIT[variant]
+    return {"variant": variant, "folds": FOLDS, "blocks_per_fold": blocks, "guard": guard, "classes": out}
+
+
+def defect_to_base(defect: dict, base: dict) -> dict:
+    """For each image of a defect set, its nearest image of the base variant by embedding cosine: the cosine, whether it
+    has the defect image's class, and whether it sits on the same published side. A defect set drawn from the base crops
+    puts its images next to their source; one drawn from other photographs does not."""
+    import torch
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    B = torch.from_numpy(base["emb"]).to(dev)
+    cos, j = [], []
+    for s in range(0, len(defect["emb"]), 2048):
+        v, k = (torch.from_numpy(defect["emb"][s:s + 2048]).to(dev) @ B.T).max(dim=1)
+        cos.append(v.cpu().numpy())
+        j.append(k.cpu().numpy())
+    cos, j = np.concatenate(cos), np.concatenate(j)
+    same_cls = np.array([defect["ids"][a].cls == base["ids"][b].cls for a, b in enumerate(j)])
+    same_side = np.array([defect["ids"][a].split == base["ids"][b].split for a, b in enumerate(j)])
+    return {"cosine": _q(cos), "share_same_class": round(float(same_cls.mean()), 4),
+            "share_same_side": round(float(same_side.mean()), 4)}
 
 
 def measure(cache: Path) -> dict:
@@ -269,29 +291,48 @@ def measure(cache: Path) -> dict:
                           "index_order": index_order(d7["ids"], d7["emb"]),
                           "lag_similarity": lag_similarity(d7["ids"], d7["emb"]),
                           "alignment": alignment(d7["ids"], d7["emb"])}}
-    role, moved = roles(d7["ids"], d7["phash"])
-    rec["block_split"] = {"folds": FOLDS, "blocks_per_fold": BLOCKS_PER_FOLD, "guard": GUARD,
-                          "near_duplicates_moved_to_guard": moved,
-                          "images_per_fold": [{n: int((role[f] == v).sum()) for v, n in enumerate(("train", "test", "guard"))}
-                                              for f in range(FOLDS)],
-                          "nearest_neighbour_reader": split_effect(d7["ids"], d7["emb"], role)}
+    base = {"DCID-512-7": d7}
     for v in ("DCID-512-35", "noise-512-7", "noise-512-35"):
         if (cache / f"features-{v}.npz").exists():
             o = load(cache, v)
             rec[v] = {"counts": counts(o["ids"]), "exact_duplicates": exact_duplicates(o["ids"], o["sha"]),
                       "damaged": [str(m) for m in o["damaged"]]}
             if v == "DCID-512-35":
+                base[v] = o
                 rec["overlap_7_in_35"] = variant_overlap(d7, o)
-            if v == "noise-512-7":
-                rec["overlap_noise7_in_7"] = variant_overlap(o, d7)
+            else:
+                b = base.get(v.replace("noise", "DCID"))
+                if b is not None:
+                    rec[v]["byte_overlap_with_base"] = variant_overlap(o, b)
+                    rec[v]["nearest_base_image"] = defect_to_base(o, b)
+    rec["block_split"] = {}
+    for v in SPLIT:
+        o = base[v]
+        role, moved = roles(o["ids"], o["phash"], v)
+        blocks, guard = SPLIT[v]
+        rec["block_split"][v] = {
+            "folds": FOLDS, "blocks_per_fold": blocks, "guard": guard, "near_duplicates_moved_to_guard": moved,
+            "images_per_fold": [{n: int((role[f] == k).sum()) for k, n in enumerate(("train", "test", "guard"))}
+                                for f in range(FOLDS)],
+            "nearest_neighbour_reader": split_effect(o["ids"], o["emb"], role)}
+        if v != "DCID-512-7":
+            rec[v].update({"near_duplicates_phash": near_duplicates(o["ids"], o["phash"]),
+                           "proximity_embedding": proximity(o["ids"], o["emb"]),
+                           "lag_similarity": lag_similarity(o["ids"], o["emb"]),
+                           "alignment": alignment(o["ids"], o["emb"], within=20)})
     return rec
 
 
 def study(cache: Path, out: Path) -> None:
     import json
     rec = measure(cache)
-    d7 = load(cache, "DCID-512-7")
-    splits = splits_record(d7["ids"], roles(d7["ids"], d7["phash"])[0])
+    splits = {"schema": "corelog.dcid-splits/v2", "phash_near": PHASH_NEAR,
+              "reading": "variants[v].classes[class][published side][fold][file index - first_index[side]]: T train, E test, "
+                         "G guard (in neither side), - not in the archive readable",
+              "variants": {}}
+    for v in SPLIT:
+        o = load(cache, v)
+        splits["variants"][v] = splits_record(o["ids"], roles(o["ids"], o["phash"], v)[0], v)
     out.mkdir(parents=True, exist_ok=True)
     for name, doc in (("measure.json", rec), ("splits.json", splits)):
         (out / name).write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")

@@ -115,14 +115,19 @@ def test_adversarial_no_training_image_is_within_the_guard_of_a_test_image():
 def test_adversarial_the_committed_split_tests_every_image_once_and_keeps_the_guard():
     root = Path(__file__).resolve().parents[1] / "data" / "derived" / "dcid" / "splits.json"
     doc = json.loads(root.read_text(encoding="utf-8"))
-    assert len(doc["classes"]) == 7
-    for sides in doc["classes"].values():
-        assert [len(x) for x in sides["train"]] == [4000] * 5 and [len(x) for x in sides["test"]] == [1000] * 5
-        idx = np.concatenate([np.arange(1, 4001), np.arange(1, 1001)])
-        rank = ds.merged_rank(idx, np.arange(5000) >= 4000)
-        codes = np.array([list(a + b) for a, b in zip(sides["train"], sides["test"])])
-        assert ((codes == "E").sum(axis=0) == 1).all()
-        for f in range(5):
-            te = np.sort(rank[codes[f] == "E"])
-            tr = rank[codes[f] == "T"]
-            assert min(int(np.abs(te - r).min()) for r in tr) >= doc["guard"]
+    assert doc["schema"] == "corelog.dcid-splits/v2" and set(doc["variants"]) == {"DCID-512-7", "DCID-512-35"}
+    for name, classes, n_train, n_test in (("DCID-512-7", 7, 4000, 1000), ("DCID-512-35", 35, 800, 200)):
+        v = doc["variants"][name]
+        assert len(v["classes"]) == classes
+        for sides in v["classes"].values():
+            assert [len(x) for x in sides["train"]] == [n_train] * 5 and [len(x) for x in sides["test"]] == [n_test] * 5
+            codes = np.array([list(a + b) for a, b in zip(sides["train"], sides["test"])])
+            held = codes[0] != "-"
+            idx = np.concatenate([np.arange(1, n_train + 1), np.arange(1, n_test + 1)])[held]
+            rank = ds.merged_rank(idx, (np.arange(n_train + n_test) >= n_train)[held])
+            codes = codes[:, held]
+            assert ((codes == "E").sum(axis=0) == 1).all()
+            for f in range(5):
+                te = np.sort(rank[codes[f] == "E"])
+                tr = rank[codes[f] == "T"]
+                assert min(int(np.abs(te - r).min()) for r in tr) >= v["guard"]

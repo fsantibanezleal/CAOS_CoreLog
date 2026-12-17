@@ -60,7 +60,20 @@ the 8:2 split was built (CoreLog's research dossier, D1). The data says it:
   chance (`alignment`).
 
 The split therefore took about one image in five from each class's ordered sequence of crops. Crops next to each other
-along the core land on both sides.
+along the core land on both sides. DCID-512-35 shows the same: test-to-train and train-to-train nearest cosines are
+indistinguishable (Kolmogorov-Smirnov 0.0069, $p = 0.51$), the excess similarity over random pairs falls from a median
+0.079 at a lag of one index to the random level by about 200 indices, and a test image's nearest training image falls
+within 20 indices of its place for a median 27.5 percent of the classes' test images (3.5 to 45.5 percent), against 4.9
+percent by chance. Its Dolomite files are numbered from 4, on both sides; the rank below uses the position within a
+side, so the offset is no shift.
+
+**The defect sets are separate photographs.** `noise-512-7` and `noise-512-35` hold 14,000 images each (11,200 training,
+2,800 test; most named `<class>_noise_<index>`, the 35-class Dolomite ones `<class>_<index>`). The publisher's script
+injects them into a chosen side at a chosen share (RWDA). A defect image's nearest base image (`nearest_base_image`) has
+a median cosine of 0.81 (7 classes) and 0.79 (35), has the defect image's class in 87.5 and 64.9 percent of the cases,
+and sits on the same published side in 68.0 and 68.4 percent, the share a side-blind draw gives (0.8 x 0.8 + 0.2 x 0.2):
+the defect images are not damaged copies of the base crops. 4 and 10 of them are byte-identical to a base image
+(`byte_overlap_with_base`).
 
 ## 3. The contiguous-block split
 
@@ -70,20 +83,24 @@ $$
 r_i = \operatorname{rank}\left(\frac{\mathrm{idx}_i - 1/2}{n_{\mathrm{side}(i)}}\right),
 $$
 
-which interleaves the two published sides by relative position. The sequence is cut into $K \cdot B = 10$ contiguous
-blocks of 500 images ($K = 5$ folds, $B = 2$ blocks per fold); block $b$ is tested in fold $b \bmod K$, so every image is
-tested exactly once and the two test blocks of a fold lie far apart. An image within $g = 200$ ranks of a test block joins
-neither side (the guard), and so does a training image whose perceptual hash is a near-duplicate of a test image of the
-fold, wherever it sits (139 such moves over the five folds). Each fold tests 7,000 images and trains on 22,369 to 23,774.
+which interleaves the two published sides by relative position. The sequence is cut into $K \cdot B$ contiguous
+blocks ($K = 5$ folds; for DCID-512-7 $B = 2$ blocks of 500 images per fold, for DCID-512-35 $B = 1$ block of 200); block $b$ is tested in fold $b \bmod K$, so every image is
+tested exactly once and the two test blocks of a fold lie far apart. An image within $g$ ranks of a test block ($g = 200$ for
+DCID-512-7, 100 for DCID-512-35) joins neither side (the guard), and so does a training image whose perceptual hash is a
+near-duplicate of a test image of the fold, wherever it sits (139 and 22 such moves over the five folds). Each fold tests
+7,000 images and trains on 22,369 to 23,774 (DCID-512-7) or 20,993 to 24,496 (DCID-512-35).
 
-The guard of 200 ranks covers the alignment's uncertainty: if the publisher drew the test side at random, the place of
+For DCID-512-7, the guard of 200 ranks covers the alignment's uncertainty: if the publisher drew the test side at random, the place of
 test image $j$ in the merged sequence wanders by a binomial standard deviation of at most
 $\sqrt{5000 \cdot 0.2 \cdot 0.8} \approx 28$ test images, about 140 ranks. It does not remove every long-range
-similarity: in Red sandstone and Granite the excess over random pairs persists past 500 training indices, as in a long
+similarity. For DCID-512-35 the excess similarity is at the random level by about 200 training indices, and a guard of
+100 ranks with one block of 200 per fold leaves at least 600 training images per class. Neither guard removes every
+long-range similarity: in Red sandstone and Granite the excess over random pairs persists past 500 training indices, as in a long
 interval of one rock, and part of that rides across any split of one sequence.
 
-`splits.json` records both splits as id lists: for each class and published side, one string per fold over the file
-indices $1 \ldots n$, `T` train, `E` test, `G` guard; the published split is the side itself. The tests in
+`splits.json` (`corelog.dcid-splits/v2`) records both splits of both variants as id lists: for each class and published
+side, one string per fold over the file indices from `first_index`, `T` train, `E` test, `G` guard, `-` an index the
+archive does not hold readable; the published split is the side itself. The tests in
 `tests/test_dcid_study.py` check that every image is tested once and that no training image lies within the guard of a
 test image, on the committed file and on planted sequences, and that the check fails without the guard.
 
@@ -92,15 +109,19 @@ test image, on the committed file and on planted sequences, and that the check f
 A nearest-neighbour reader (the class of the nearest training embedding; nothing is trained) measures how much an
 evaluation is helped by near copies in the training set (`block_split.nearest_neighbour_reader`):
 
-| split | accuracy | median cosine to the nearest training image |
-|---|---|---|
-| published (28,000 train, 7,000 test) | 0.9970 | 0.9412 |
-| random five folds, each with the block fold's training size | 0.9968 (0.9961 to 0.9980 per fold) | 0.9396 |
-| contiguous blocks, five folds | 0.9903 (0.9860 to 0.9946 per fold) | 0.9290 |
+| variant | split | accuracy | median cosine to the nearest training image |
+|---|---|---|---|
+| DCID-512-7 | published (28,000 train, 7,000 test) | 0.9970 | 0.9412 |
+| DCID-512-7 | random five folds, each with the block fold's training size | 0.9968 (0.9961 to 0.9980 per fold) | 0.9396 |
+| DCID-512-7 | contiguous blocks, five folds | 0.9903 (0.9860 to 0.9946 per fold) | 0.9290 |
+| DCID-512-35 | published | 0.9770 | 0.9334 |
+| DCID-512-35 | random five folds, block fold's training size | 0.9780 (0.9763 to 0.9791) | 0.9313 |
+| DCID-512-35 | contiguous blocks, five folds | 0.9486 (0.9354 to 0.9626) | 0.9226 |
 
-Random folds of the same training size reproduce the published figures, so the drop is not the smaller training set: the
-error triples (0.32 to 0.97 percent) once the neighbours along the core are kept out. The class most affected is Marble
-(0.9772 under blocks). Every model of CoreLog's ladder is reported on the contiguous-block folds, with the published split
+Random folds of the same training size reproduce the published figures, so the drop is not the smaller training set:
+once the neighbours along the core are kept out, the error triples on DCID-512-7 (0.32 to 0.97 percent) and more than
+doubles on DCID-512-35 (2.2 to 5.1 percent). The most affected classes are Marble (0.9772) in DCID-512-7 and, in
+DCID-512-35, Dark green calc-silicate (0.810), Altered breccia (0.855), Brown siltstone (0.857) and Skarn (0.866). Every model of CoreLog's ladder is reported on the contiguous-block folds, with the published split
 alongside for comparison with the literature, which uses it.
 
 ## 5. Limits

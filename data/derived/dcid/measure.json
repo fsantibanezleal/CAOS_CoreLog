@@ -253,76 +253,6 @@
    }
   }
  },
- "block_split": {
-  "folds": 5,
-  "blocks_per_fold": 2,
-  "guard": 200,
-  "near_duplicates_moved_to_guard": 139,
-  "images_per_fold": [
-   {
-    "train": 23774,
-    "test": 7000,
-    "guard": 4226
-   },
-   {
-    "train": 22383,
-    "test": 7000,
-    "guard": 5617
-   },
-   {
-    "train": 22369,
-    "test": 7000,
-    "guard": 5631
-   },
-   {
-    "train": 22369,
-    "test": 7000,
-    "guard": 5631
-   },
-   {
-    "train": 23766,
-    "test": 7000,
-    "guard": 4234
-   }
-  ],
-  "nearest_neighbour_reader": {
-   "published": {
-    "accuracy": 0.997,
-    "nearest_cosine_median": 0.9412
-   },
-   "block_folds": {
-    "accuracy_per_fold": [
-     0.9927,
-     0.9871,
-     0.991,
-     0.9946,
-     0.986
-    ],
-    "accuracy": 0.9903,
-    "nearest_cosine_median": 0.929,
-    "accuracy_per_class": {
-     "1.Red sandstone": 0.9964,
-     "2.Light sandstone": 0.9854,
-     "3.Gray siltstone": 0.9922,
-     "4.Mudstone": 0.996,
-     "5.Granite": 0.9882,
-     "6.Basalt": 0.9966,
-     "7.Marble": 0.9772
-    }
-   },
-   "random_folds_same_size": {
-    "accuracy_per_fold": [
-     0.997,
-     0.9966,
-     0.9964,
-     0.998,
-     0.9961
-    ],
-    "accuracy": 0.9968,
-    "nearest_cosine_median": 0.9396
-   }
-  }
- },
  "DCID-512-35": {
   "counts": {
    "test": {
@@ -409,7 +339,728 @@
   },
   "damaged": [
    "DCID/DCID-512-35/train/28.Banded iron formation/28.Banded iron formation_410.jpg"
-  ]
+  ],
+  "near_duplicates_phash": {
+   "threshold": 8,
+   "pairs_within_split": {
+    "train": 12,
+    "test": 1
+   },
+   "pairs_across_splits": 7,
+   "test_images_with_a_near_train_image": 7,
+   "nearest_distance_histogram": {
+    "6": 9,
+    "8": 21,
+    "10": 140,
+    "12": 1723,
+    "14": 13192,
+    "16": 19099,
+    "18": 815
+   }
+  },
+  "proximity_embedding": {
+   "test_to_nearest_train": {
+    "1": 0.7633,
+    "5": 0.8251,
+    "25": 0.899,
+    "50": 0.9334,
+    "75": 0.9545,
+    "95": 0.9786,
+    "99": 0.9857
+   },
+   "train_to_nearest_other_train": {
+    "1": 0.7642,
+    "5": 0.8253,
+    "25": 0.8987,
+    "50": 0.9328,
+    "75": 0.955,
+    "95": 0.9784,
+    "99": 0.9858
+   },
+   "test_to_nearest_other_test": {
+    "1": 0.7314,
+    "5": 0.8006,
+    "25": 0.8837,
+    "50": 0.9215,
+    "75": 0.9468,
+    "95": 0.9743,
+    "99": 0.9833
+   },
+   "ks_test_vs_train_baseline": 0.0069,
+   "mannwhitney_p_test_lower": 0.5074882507324219
+  },
+  "lag_similarity": {
+   "1.Red sandstone": {
+    "lags": {
+     "1": 0.9087,
+     "2": 0.8995,
+     "5": 0.8903,
+     "10": 0.8855,
+     "20": 0.8735,
+     "50": 0.8641,
+     "100": 0.8499,
+     "200": 0.844,
+     "500": 0.8372
+    },
+    "random": 0.846
+   },
+   "10.Monzogranite": {
+    "lags": {
+     "1": 0.9009,
+     "2": 0.8867,
+     "5": 0.8691,
+     "10": 0.8626,
+     "20": 0.8547,
+     "50": 0.843,
+     "100": 0.8418,
+     "200": 0.8365,
+     "500": 0.8058
+    },
+    "random": 0.8268
+   },
+   "11.Fine-grained granite": {
+    "lags": {
+     "1": 0.9309,
+     "2": 0.9237,
+     "5": 0.914,
+     "10": 0.9123,
+     "20": 0.9088,
+     "50": 0.908,
+     "100": 0.9043,
+     "200": 0.9034,
+     "500": 0.8965
+    },
+    "random": 0.9025
+   },
+   "12.Pegmatite": {
+    "lags": {
+     "1": 0.8668,
+     "2": 0.8491,
+     "5": 0.8286,
+     "10": 0.8182,
+     "20": 0.8117,
+     "50": 0.8096,
+     "100": 0.803,
+     "200": 0.7937,
+     "500": 0.7743
+    },
+    "random": 0.7937
+   },
+   "13.Basalt": {
+    "lags": {
+     "1": 0.869,
+     "2": 0.8479,
+     "5": 0.8173,
+     "10": 0.7913,
+     "20": 0.7792,
+     "50": 0.7737,
+     "100": 0.7683,
+     "200": 0.7551,
+     "500": 0.777
+    },
+    "random": 0.765
+   },
+   "14.Fine-grained basalt": {
+    "lags": {
+     "1": 0.8872,
+     "2": 0.8766,
+     "5": 0.8638,
+     "10": 0.8557,
+     "20": 0.8431,
+     "50": 0.8316,
+     "100": 0.8223,
+     "200": 0.8056,
+     "500": 0.7856
+    },
+    "random": 0.811
+   },
+   "15.Gabbro": {
+    "lags": {
+     "1": 0.9377,
+     "2": 0.931,
+     "5": 0.9255,
+     "10": 0.9198,
+     "20": 0.9172,
+     "50": 0.9134,
+     "100": 0.9129,
+     "200": 0.906,
+     "500": 0.9127
+    },
+    "random": 0.9101
+   },
+   "16.Dolerite": {
+    "lags": {
+     "1": 0.8922,
+     "2": 0.8844,
+     "5": 0.871,
+     "10": 0.8607,
+     "20": 0.853,
+     "50": 0.8444,
+     "100": 0.8342,
+     "200": 0.8249,
+     "500": 0.8322
+    },
+    "random": 0.8333
+   },
+   "17.White marble": {
+    "lags": {
+     "1": 0.8342,
+     "2": 0.8094,
+     "5": 0.7808,
+     "10": 0.7693,
+     "20": 0.7548,
+     "50": 0.7421,
+     "100": 0.734,
+     "200": 0.7174,
+     "500": 0.7122
+    },
+    "random": 0.7213
+   },
+   "18.Blue marble": {
+    "lags": {
+     "1": 0.7564,
+     "2": 0.7205,
+     "5": 0.6863,
+     "10": 0.6625,
+     "20": 0.6576,
+     "50": 0.6466,
+     "100": 0.6412,
+     "200": 0.6247,
+     "500": 0.6399
+    },
+    "random": 0.6343
+   },
+   "19.Dolomite": {
+    "lags": {
+     "1": 0.7885,
+     "2": 0.771,
+     "5": 0.7528,
+     "10": 0.7365,
+     "20": 0.7251,
+     "50": 0.7117,
+     "100": 0.7069,
+     "200": 0.6827,
+     "500": 0.6745
+    },
+    "random": 0.6924
+   },
+   "2.Light sandstone": {
+    "lags": {
+     "1": 0.8707,
+     "2": 0.8522,
+     "5": 0.8338,
+     "10": 0.8244,
+     "20": 0.815,
+     "50": 0.8152,
+     "100": 0.8076,
+     "200": 0.8083,
+     "500": 0.7771
+    },
+    "random": 0.798
+   },
+   "20.Black Shale": {
+    "lags": {
+     "1": 0.6842,
+     "2": 0.6626,
+     "5": 0.6536,
+     "10": 0.6508,
+     "20": 0.6455,
+     "50": 0.6362,
+     "100": 0.6352,
+     "200": 0.6158,
+     "500": 0.5539
+    },
+    "random": 0.6004
+   },
+   "21.Red shale": {
+    "lags": {
+     "1": 0.674,
+     "2": 0.6559,
+     "5": 0.6347,
+     "10": 0.6294,
+     "20": 0.6213,
+     "50": 0.6175,
+     "100": 0.604,
+     "200": 0.5879,
+     "500": 0.5619
+    },
+    "random": 0.5923
+   },
+   "22.Dark green calc-silicate": {
+    "lags": {
+     "1": 0.7864,
+     "2": 0.7566,
+     "5": 0.7343,
+     "10": 0.724,
+     "20": 0.7111,
+     "50": 0.6924,
+     "100": 0.6813,
+     "200": 0.6779,
+     "500": 0.6244
+    },
+    "random": 0.6704
+   },
+   "23.Brown calc-silicate": {
+    "lags": {
+     "1": 0.8565,
+     "2": 0.8363,
+     "5": 0.827,
+     "10": 0.8173,
+     "20": 0.8118,
+     "50": 0.802,
+     "100": 0.7956,
+     "200": 0.7945,
+     "500": 0.7833
+    },
+    "random": 0.7897
+   },
+   "24.Skarn": {
+    "lags": {
+     "1": 0.8699,
+     "2": 0.8521,
+     "5": 0.8379,
+     "10": 0.8292,
+     "20": 0.8194,
+     "50": 0.8098,
+     "100": 0.809,
+     "200": 0.8016,
+     "500": 0.7758
+    },
+    "random": 0.7916
+   },
+   "25.Red-brown dacite": {
+    "lags": {
+     "1": 0.8627,
+     "2": 0.8535,
+     "5": 0.8417,
+     "10": 0.831,
+     "20": 0.8217,
+     "50": 0.8115,
+     "100": 0.8003,
+     "200": 0.7777,
+     "500": 0.7745
+    },
+    "random": 0.7815
+   },
+   "26.Black dacite": {
+    "lags": {
+     "1": 0.8397,
+     "2": 0.8243,
+     "5": 0.8015,
+     "10": 0.786,
+     "20": 0.778,
+     "50": 0.7635,
+     "100": 0.7443,
+     "200": 0.748,
+     "500": 0.7444
+    },
+    "random": 0.751
+   },
+   "27.Rhyolite": {
+    "lags": {
+     "1": 0.888,
+     "2": 0.8761,
+     "5": 0.8566,
+     "10": 0.8416,
+     "20": 0.8338,
+     "50": 0.8281,
+     "100": 0.8231,
+     "200": 0.8126,
+     "500": 0.7957
+    },
+    "random": 0.8092
+   },
+   "28.Banded iron formation": {
+    "lags": {
+     "1": 0.7881,
+     "2": 0.7596,
+     "5": 0.7432,
+     "10": 0.7314,
+     "20": 0.7148,
+     "50": 0.7133,
+     "100": 0.7006,
+     "200": 0.6916,
+     "500": 0.7154
+    },
+    "random": 0.7001
+   },
+   "29.Hematite breccia": {
+    "lags": {
+     "1": 0.7915,
+     "2": 0.7636,
+     "5": 0.7366,
+     "10": 0.7275,
+     "20": 0.724,
+     "50": 0.7237,
+     "100": 0.717,
+     "200": 0.708,
+     "500": 0.705
+    },
+    "random": 0.7107
+   },
+   "3.Gray-green sandstone": {
+    "lags": {
+     "1": 0.7921,
+     "2": 0.7684,
+     "5": 0.7519,
+     "10": 0.7374,
+     "20": 0.716,
+     "50": 0.7009,
+     "100": 0.7077,
+     "200": 0.6846,
+     "500": 0.6812
+    },
+    "random": 0.6933
+   },
+   "30.Altered breccia": {
+    "lags": {
+     "1": 0.8346,
+     "2": 0.8134,
+     "5": 0.7965,
+     "10": 0.7886,
+     "20": 0.7793,
+     "50": 0.7697,
+     "100": 0.7593,
+     "200": 0.7496,
+     "500": 0.7397
+    },
+    "random": 0.7479
+   },
+   "31.Schist": {
+    "lags": {
+     "1": 0.8467,
+     "2": 0.8341,
+     "5": 0.8216,
+     "10": 0.8081,
+     "20": 0.7979,
+     "50": 0.7941,
+     "100": 0.7875,
+     "200": 0.7817,
+     "500": 0.7354
+    },
+    "random": 0.7717
+   },
+   "32.Gneiss": {
+    "lags": {
+     "1": 0.9185,
+     "2": 0.9068,
+     "5": 0.8954,
+     "10": 0.8866,
+     "20": 0.8784,
+     "50": 0.8686,
+     "100": 0.8624,
+     "200": 0.854,
+     "500": 0.8556
+    },
+    "random": 0.855
+   },
+   "33.Porphyry": {
+    "lags": {
+     "1": 0.8706,
+     "2": 0.8566,
+     "5": 0.8444,
+     "10": 0.8341,
+     "20": 0.835,
+     "50": 0.8233,
+     "100": 0.8184,
+     "200": 0.8039,
+     "500": 0.7645
+    },
+    "random": 0.795
+   },
+   "34.Brecciated mudstone": {
+    "lags": {
+     "1": 0.728,
+     "2": 0.7115,
+     "5": 0.6928,
+     "10": 0.6819,
+     "20": 0.6755,
+     "50": 0.6649,
+     "100": 0.6539,
+     "200": 0.6423,
+     "500": 0.6537
+    },
+    "random": 0.6519
+   },
+   "35.Shale fragments": {
+    "lags": {
+     "1": 0.7833,
+     "2": 0.7743,
+     "5": 0.769,
+     "10": 0.7658,
+     "20": 0.7622,
+     "50": 0.7566,
+     "100": 0.7476,
+     "200": 0.7486,
+     "500": 0.7506
+    },
+    "random": 0.7496
+   },
+   "4.Gray siltstone": {
+    "lags": {
+     "1": 0.8256,
+     "2": 0.7958,
+     "5": 0.7515,
+     "10": 0.7368,
+     "20": 0.7256,
+     "50": 0.7243,
+     "100": 0.7198,
+     "200": 0.7085,
+     "500": 0.7144
+    },
+    "random": 0.7184
+   },
+   "5.Brown siltstone": {
+    "lags": {
+     "1": 0.7443,
+     "2": 0.7201,
+     "5": 0.6994,
+     "10": 0.6883,
+     "20": 0.6779,
+     "50": 0.6746,
+     "100": 0.6589,
+     "200": 0.6492,
+     "500": 0.6345
+    },
+    "random": 0.6506
+   },
+   "6.Carbonaceous siltstone": {
+    "lags": {
+     "1": 0.7796,
+     "2": 0.7765,
+     "5": 0.7637,
+     "10": 0.7571,
+     "20": 0.7553,
+     "50": 0.7492,
+     "100": 0.7474,
+     "200": 0.7413,
+     "500": 0.73
+    },
+    "random": 0.7446
+   },
+   "7.Mudstone": {
+    "lags": {
+     "1": 0.7585,
+     "2": 0.7316,
+     "5": 0.7023,
+     "10": 0.6913,
+     "20": 0.6816,
+     "50": 0.6698,
+     "100": 0.6426,
+     "200": 0.6198,
+     "500": 0.6293
+    },
+    "random": 0.6305
+   },
+   "8.Granite": {
+    "lags": {
+     "1": 0.8911,
+     "2": 0.8814,
+     "5": 0.8665,
+     "10": 0.8553,
+     "20": 0.8469,
+     "50": 0.8458,
+     "100": 0.8405,
+     "200": 0.8318,
+     "500": 0.8377
+    },
+    "random": 0.8369
+   },
+   "9.Megacrystic granite": {
+    "lags": {
+     "1": 0.8577,
+     "2": 0.8489,
+     "5": 0.8366,
+     "10": 0.8275,
+     "20": 0.8215,
+     "50": 0.8082,
+     "100": 0.7947,
+     "200": 0.7731,
+     "500": 0.7475
+    },
+    "random": 0.7763
+   }
+  },
+  "alignment": {
+   "within_training_indices": 20,
+   "classes": {
+    "1.Red sandstone": {
+     "share_within": 0.275,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.6773
+    },
+    "10.Monzogranite": {
+     "share_within": 0.455,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.8066
+    },
+    "11.Fine-grained granite": {
+     "share_within": 0.15,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.4151
+    },
+    "12.Pegmatite": {
+     "share_within": 0.31,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.6987
+    },
+    "13.Basalt": {
+     "share_within": 0.43,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.6403
+    },
+    "14.Fine-grained basalt": {
+     "share_within": 0.39,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.7637
+    },
+    "15.Gabbro": {
+     "share_within": 0.2,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.3852
+    },
+    "16.Dolerite": {
+     "share_within": 0.315,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.5493
+    },
+    "17.White marble": {
+     "share_within": 0.395,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.6595
+    },
+    "18.Blue marble": {
+     "share_within": 0.275,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.4355
+    },
+    "19.Dolomite": {
+     "share_within": 0.035,
+     "share_by_chance": 0.0494,
+     "rank_correlation": -0.3498
+    },
+    "2.Light sandstone": {
+     "share_within": 0.315,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.6612
+    },
+    "20.Black Shale": {
+     "share_within": 0.2,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.7392
+    },
+    "21.Red shale": {
+     "share_within": 0.175,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.4833
+    },
+    "22.Dark green calc-silicate": {
+     "share_within": 0.26,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.5718
+    },
+    "23.Brown calc-silicate": {
+     "share_within": 0.275,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.6145
+    },
+    "24.Skarn": {
+     "share_within": 0.24,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.542
+    },
+    "25.Red-brown dacite": {
+     "share_within": 0.35,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.735
+    },
+    "26.Black dacite": {
+     "share_within": 0.31,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.6506
+    },
+    "27.Rhyolite": {
+     "share_within": 0.345,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.6604
+    },
+    "28.Banded iron formation": {
+     "share_within": 0.2,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.3008
+    },
+    "29.Hematite breccia": {
+     "share_within": 0.275,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.5262
+    },
+    "3.Gray-green sandstone": {
+     "share_within": 0.335,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.5513
+    },
+    "30.Altered breccia": {
+     "share_within": 0.29,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.6722
+    },
+    "31.Schist": {
+     "share_within": 0.325,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.7698
+    },
+    "32.Gneiss": {
+     "share_within": 0.44,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.7707
+    },
+    "33.Porphyry": {
+     "share_within": 0.33,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.8988
+    },
+    "34.Brecciated mudstone": {
+     "share_within": 0.21,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.4588
+    },
+    "35.Shale fragments": {
+     "share_within": 0.09,
+     "share_by_chance": 0.0494,
+     "rank_correlation": -0.0073
+    },
+    "4.Gray siltstone": {
+     "share_within": 0.275,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.3789
+    },
+    "5.Brown siltstone": {
+     "share_within": 0.335,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.655
+    },
+    "6.Carbonaceous siltstone": {
+     "share_within": 0.175,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.2318
+    },
+    "7.Mudstone": {
+     "share_within": 0.245,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.5459
+    },
+    "8.Granite": {
+     "share_within": 0.265,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.4222
+    },
+    "9.Megacrystic granite": {
+     "share_within": 0.26,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.5543
+    }
+   }
+  }
  },
  "overlap_7_in_35": {
   "images": 35000,
@@ -464,29 +1115,140 @@
   ]
  },
  "noise-512-7": {
-  "counts": {},
+  "counts": {
+   "test": {
+    "1.Red sandstone": 400,
+    "2.Light sandstone": 400,
+    "3.Gray siltstone": 400,
+    "4.Mudstone": 400,
+    "5.Granite": 400,
+    "6.Basalt": 400,
+    "7.Marble": 400
+   },
+   "train": {
+    "1.Red sandstone": 1600,
+    "2.Light sandstone": 1600,
+    "3.Gray siltstone": 1600,
+    "4.Mudstone": 1600,
+    "5.Granite": 1600,
+    "6.Basalt": 1600,
+    "7.Marble": 1600
+   }
+  },
   "exact_duplicates": {
-   "groups": 0,
-   "images_in_groups": 0,
+   "groups": 1,
+   "images_in_groups": 2,
    "groups_across_splits": 0,
    "groups_across_classes": 0,
-   "examples": []
+   "examples": [
+    [
+     "DCID/noise-512-7/train/5.Granite/5.Granite_noise_760.jpg",
+     "DCID/noise-512-7/train/5.Granite/5.Granite_noise_761.jpg"
+    ]
+   ]
   },
-  "damaged": []
- },
- "overlap_noise7_in_7": {
-  "images": 0,
-  "found_in_other": 0,
-  "same_split": 0,
-  "class_map": []
+  "damaged": [],
+  "byte_overlap_with_base": {
+   "images": 14000,
+   "found_in_other": 4,
+   "same_split": 4,
+   "class_map": [
+    {
+     "from": "1.Red sandstone",
+     "to": "1.Red sandstone",
+     "images": 4
+    }
+   ]
+  },
+  "nearest_base_image": {
+   "cosine": {
+    "1": 0.5425,
+    "5": 0.625,
+    "25": 0.7402,
+    "50": 0.8115,
+    "75": 0.8697,
+    "95": 0.9264,
+    "99": 0.9515
+   },
+   "share_same_class": 0.8754,
+   "share_same_side": 0.6804
+  }
  },
  "noise-512-35": {
   "counts": {
    "test": {
-    "19.Dolomite": 80
+    "1.Red sandstone": 80,
+    "10.Monzogranite": 80,
+    "11.Fine-grained granite": 80,
+    "12.Pegmatite": 80,
+    "13.Basalt": 80,
+    "14.Fine-grained basalt": 80,
+    "15.Gabbro": 80,
+    "16.Dolerite": 80,
+    "17.White marble": 80,
+    "18.Blue marble": 80,
+    "19.Dolomite": 80,
+    "2.Light sandstone": 80,
+    "20.Black Shale": 80,
+    "21.Red shale": 80,
+    "22.Dark green calc-silicate": 80,
+    "23.Brown calc-silicate": 80,
+    "24.Skarn": 80,
+    "25.Red-brown dacite": 80,
+    "26.Black dacite": 80,
+    "27.Rhyolite": 80,
+    "28.Banded iron formation": 80,
+    "29.Hematite breccia": 80,
+    "3.Gray-green sandstone": 80,
+    "30.Altered breccia": 80,
+    "31.Schist": 80,
+    "32.Gneiss": 80,
+    "33.Porphyry": 80,
+    "34.Brecciated mudstone": 80,
+    "35.Shale fragments": 80,
+    "4.Gray siltstone": 80,
+    "5.Brown siltstone": 80,
+    "6.Carbonaceous siltstone": 80,
+    "7.Mudstone": 80,
+    "8.Granite": 80,
+    "9.Megacrystic granite": 80
    },
    "train": {
-    "19.Dolomite": 320
+    "1.Red sandstone": 320,
+    "10.Monzogranite": 320,
+    "11.Fine-grained granite": 320,
+    "12.Pegmatite": 320,
+    "13.Basalt": 320,
+    "14.Fine-grained basalt": 320,
+    "15.Gabbro": 320,
+    "16.Dolerite": 320,
+    "17.White marble": 320,
+    "18.Blue marble": 320,
+    "19.Dolomite": 320,
+    "2.Light sandstone": 320,
+    "20.Black Shale": 320,
+    "21.Red shale": 320,
+    "22.Dark green calc-silicate": 320,
+    "23.Brown calc-silicate": 320,
+    "24.Skarn": 320,
+    "25.Red-brown dacite": 320,
+    "26.Black dacite": 320,
+    "27.Rhyolite": 320,
+    "28.Banded iron formation": 320,
+    "29.Hematite breccia": 320,
+    "3.Gray-green sandstone": 320,
+    "30.Altered breccia": 320,
+    "31.Schist": 320,
+    "32.Gneiss": 320,
+    "33.Porphyry": 320,
+    "34.Brecciated mudstone": 320,
+    "35.Shale fragments": 320,
+    "4.Gray siltstone": 320,
+    "5.Brown siltstone": 320,
+    "6.Carbonaceous siltstone": 320,
+    "7.Mudstone": 320,
+    "8.Granite": 320,
+    "9.Megacrystic granite": 320
    }
   },
   "exact_duplicates": {
@@ -496,6 +1258,211 @@
    "groups_across_classes": 0,
    "examples": []
   },
-  "damaged": []
+  "damaged": [],
+  "byte_overlap_with_base": {
+   "images": 14000,
+   "found_in_other": 10,
+   "same_split": 9,
+   "class_map": [
+    {
+     "from": "19.Dolomite",
+     "to": "19.Dolomite",
+     "images": 2
+    },
+    {
+     "from": "28.Banded iron formation",
+     "to": "28.Banded iron formation",
+     "images": 2
+    },
+    {
+     "from": "29.Hematite breccia",
+     "to": "29.Hematite breccia",
+     "images": 6
+    }
+   ]
+  },
+  "nearest_base_image": {
+   "cosine": {
+    "1": 0.4702,
+    "5": 0.5719,
+    "25": 0.7098,
+    "50": 0.7879,
+    "75": 0.8503,
+    "95": 0.9129,
+    "99": 0.9435
+   },
+   "share_same_class": 0.6494,
+   "share_same_side": 0.6838
+  }
+ },
+ "block_split": {
+  "DCID-512-7": {
+   "folds": 5,
+   "blocks_per_fold": 2,
+   "guard": 200,
+   "near_duplicates_moved_to_guard": 139,
+   "images_per_fold": [
+    {
+     "train": 23774,
+     "test": 7000,
+     "guard": 4226
+    },
+    {
+     "train": 22383,
+     "test": 7000,
+     "guard": 5617
+    },
+    {
+     "train": 22369,
+     "test": 7000,
+     "guard": 5631
+    },
+    {
+     "train": 22369,
+     "test": 7000,
+     "guard": 5631
+    },
+    {
+     "train": 23766,
+     "test": 7000,
+     "guard": 4234
+    }
+   ],
+   "nearest_neighbour_reader": {
+    "published": {
+     "accuracy": 0.997,
+     "nearest_cosine_median": 0.9412
+    },
+    "block_folds": {
+     "accuracy_per_fold": [
+      0.9927,
+      0.9871,
+      0.991,
+      0.9946,
+      0.986
+     ],
+     "accuracy": 0.9903,
+     "nearest_cosine_median": 0.929,
+     "accuracy_per_class": {
+      "1.Red sandstone": 0.9964,
+      "2.Light sandstone": 0.9854,
+      "3.Gray siltstone": 0.9922,
+      "4.Mudstone": 0.996,
+      "5.Granite": 0.9882,
+      "6.Basalt": 0.9966,
+      "7.Marble": 0.9772
+     }
+    },
+    "random_folds_same_size": {
+     "accuracy_per_fold": [
+      0.997,
+      0.9966,
+      0.9964,
+      0.998,
+      0.9961
+     ],
+     "accuracy": 0.9968,
+     "nearest_cosine_median": 0.9396
+    }
+   }
+  },
+  "DCID-512-35": {
+   "folds": 5,
+   "blocks_per_fold": 1,
+   "guard": 100,
+   "near_duplicates_moved_to_guard": 22,
+   "images_per_fold": [
+    {
+     "train": 24490,
+     "test": 7000,
+     "guard": 3509
+    },
+    {
+     "train": 20993,
+     "test": 7000,
+     "guard": 7006
+    },
+    {
+     "train": 20998,
+     "test": 6999,
+     "guard": 7002
+    },
+    {
+     "train": 20997,
+     "test": 7000,
+     "guard": 7002
+    },
+    {
+     "train": 24496,
+     "test": 7000,
+     "guard": 3503
+    }
+   ],
+   "nearest_neighbour_reader": {
+    "published": {
+     "accuracy": 0.977,
+     "nearest_cosine_median": 0.9334
+    },
+    "block_folds": {
+     "accuracy_per_fold": [
+      0.9354,
+      0.9576,
+      0.9626,
+      0.9493,
+      0.938
+     ],
+     "accuracy": 0.9486,
+     "nearest_cosine_median": 0.9226,
+     "accuracy_per_class": {
+      "1.Red sandstone": 0.996,
+      "10.Monzogranite": 0.933,
+      "11.Fine-grained granite": 0.996,
+      "12.Pegmatite": 0.888,
+      "13.Basalt": 0.946,
+      "14.Fine-grained basalt": 0.993,
+      "15.Gabbro": 0.984,
+      "16.Dolerite": 0.989,
+      "17.White marble": 0.943,
+      "18.Blue marble": 0.872,
+      "19.Dolomite": 0.983,
+      "2.Light sandstone": 0.985,
+      "20.Black Shale": 0.983,
+      "21.Red shale": 0.988,
+      "22.Dark green calc-silicate": 0.81,
+      "23.Brown calc-silicate": 0.901,
+      "24.Skarn": 0.866,
+      "25.Red-brown dacite": 0.949,
+      "26.Black dacite": 0.955,
+      "27.Rhyolite": 0.997,
+      "28.Banded iron formation": 0.94,
+      "29.Hematite breccia": 0.94,
+      "3.Gray-green sandstone": 0.983,
+      "30.Altered breccia": 0.855,
+      "31.Schist": 0.955,
+      "32.Gneiss": 0.913,
+      "33.Porphyry": 0.979,
+      "34.Brecciated mudstone": 0.956,
+      "35.Shale fragments": 0.997,
+      "4.Gray siltstone": 0.982,
+      "5.Brown siltstone": 0.857,
+      "6.Carbonaceous siltstone": 0.999,
+      "7.Mudstone": 0.964,
+      "8.Granite": 0.973,
+      "9.Megacrystic granite": 0.95
+     }
+    },
+    "random_folds_same_size": {
+     "accuracy_per_fold": [
+      0.9779,
+      0.9791,
+      0.9784,
+      0.9763,
+      0.9783
+     ],
+     "accuracy": 0.978,
+     "nearest_cosine_median": 0.9313
+    }
+   }
+  }
  }
 }

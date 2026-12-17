@@ -150,11 +150,13 @@ def merged_rank(idx: np.ndarray, is_test: np.ndarray) -> np.ndarray:
 
     DCID's file index follows the source order on both sides: test image j of n sits where training image j * m / n of m
     does (measured in dcid_analysis.alignment). The relative position (j - 0.5) / n of each side interleaves them."""
-    idx, is_test = np.asarray(idx, dtype=float), np.asarray(is_test, dtype=bool)
+    idx, is_test = np.asarray(idx), np.asarray(is_test, dtype=bool)
     rel = np.empty(len(idx))
     for side in (is_test, ~is_test):
-        if side.any():
-            rel[side] = (idx[side] - 0.5) / idx[side].max()
+        if side.any():   # the position within the side, so an index that starts above 1 (DCID-35 Dolomite: 4) is no offset
+            pos = np.empty(int(side.sum()))
+            pos[np.argsort(idx[side], kind="stable")] = np.arange(side.sum())
+            rel[side] = (pos + 0.5) / side.sum()
     rank = np.empty(len(idx), dtype=np.int64)
     rank[np.lexsort((is_test, rel))] = np.arange(len(idx))
     return rank
