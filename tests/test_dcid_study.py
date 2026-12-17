@@ -3,6 +3,7 @@ and the grouped split. The feature pass itself needs the archive and torch; it i
 from __future__ import annotations
 
 import sys
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -66,3 +67,17 @@ def test_adversarial_a_random_split_of_grouped_items_crosses_groups():
     groups = np.repeat(np.arange(50), 10)
     test = np.random.default_rng(3).random(len(groups)) < 0.2
     assert len(ds.crossing_groups(groups, test)) > 10
+
+
+def test_adversarial_a_damaged_image_is_left_out_and_named(tmp_path):
+    names = [f"DCID/DCID-512-7/train/5.Granite/5.Granite_{k}.jpg" for k in (1, 2)]
+    path = tmp_path / "a.zip"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as z:
+        z.writestr(names[0], b"first image bytes")
+        z.writestr(names[1], b"second image bytes")
+    raw = path.read_bytes()
+    path.write_bytes(raw.replace(b"second image bytes", b"sEcond image bytes", 1))
+    with zipfile.ZipFile(path) as z:
+        good, damaged = ds.readable(z, ds.list_images(z, "DCID-512-7"))
+    assert [i.member for i in good] == names[:1]
+    assert [i.member for i in damaged] == names[1:]

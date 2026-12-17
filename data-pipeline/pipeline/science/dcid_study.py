@@ -146,6 +146,21 @@ def crossing_groups(groups: np.ndarray, test: np.ndarray) -> list[int]:
 
 # ------------------------------------------------------------------------------------------------------- features
 
+def readable(zf: zipfile.ZipFile, ids: list[ImageId]) -> tuple[list[ImageId], list[ImageId]]:
+    """The images whose stored bytes pass the archive's CRC-32, and the damaged ones.
+
+    The published archive (its SHA-256 equals the publisher's) holds a damaged image; a damaged image is left out and
+    named in the cache, never replaced."""
+    good, damaged = [], []
+    for i in ids:
+        try:
+            zf.read(i.member)
+            good.append(i)
+        except zipfile.BadZipFile:
+            damaged.append(i)
+    return good, damaged
+
+
 def features(zip_path: Path, cache: Path, variants: list[str], batch: int = 64) -> None:
     import torch
     from PIL import Image
@@ -160,7 +175,7 @@ def features(zip_path: Path, cache: Path, variants: list[str], batch: int = 64) 
     prep = weights.transforms()
     with zipfile.ZipFile(zip_path) as zf:
         for variant in variants:
-            ids = list_images(zf, variant)
+            ids, damaged = readable(zf, list_images(zf, variant))
             n = len(ids)
             sha = np.empty(n, dtype="S64")
             ph = np.empty(n, dtype=np.uint64)
@@ -187,9 +202,10 @@ def features(zip_path: Path, cache: Path, variants: list[str], batch: int = 64) 
                 if k % 2000 == 0:
                     print(f"{variant}: {k}/{n}", flush=True)
             np.savez(cache / f"features-{variant}.npz", member=np.array([i.member for i in ids]),
+                     damaged=np.array([i.member for i in damaged], dtype=str),
                      sha256=sha, phash=ph, rgb_stats=stats, embedding=emb, size=size,
                      model=np.array(["torchvision resnet50 IMAGENET1K_V2, global average pool, L2-normalised"]))
-            print(f"{variant}: {n} images cached", flush=True)
+            print(f"{variant}: {n} images cached, {len(damaged)} damaged left out", flush=True)
 
 
 # ------------------------------------------------------------------------------------------------------------ CLI
