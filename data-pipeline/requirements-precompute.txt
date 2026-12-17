@@ -1,6 +1,9 @@
-# PRECOMPUTE / heavy lane (local-only, NEVER deployed), the .venv-precompute that trains the two learned models.
-# Pinned to the verified install (Python 3.12, CPU torch, 2026-06-21). The default lane (data-pipeline/requirements.txt)
-# stays numpy-only so CI + the replay pipeline never need torch.
+# PRECOMPUTE / heavy lane (local-only, NEVER deployed), the .venv-precompute that trains the learned models.
+# Pinned to the verified install (Python 3.12, 2026-06-21). torch and torchvision install as the CPU build or, for the DCID
+# study and the model ladder (BL-004, BL-006), the CUDA 12.4 build of the same versions (2026-12-14):
+#   uv pip install --index-url https://download.pytorch.org/whl/cu124 --extra-index-url https://pypi.org/simple \
+#     --index-strategy unsafe-best-match -r data-pipeline/requirements-precompute.txt
+# The default lane (data-pipeline/requirements.txt) stays numpy-only so CI + the replay pipeline never need torch.
 numpy==2.4.6
 torch==2.6.0
 onnx==1.17.0
@@ -9,3 +12,5 @@ onnx==1.17.0
 torchvision==0.21.0
 pillow==12.3.0
 requests==2.34.2
+# The DCID study's distribution tests (pipeline/science/dcid_analysis.py), 2026-12-14.
+scipy==1.18.1
