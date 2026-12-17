@@ -56,12 +56,15 @@ four load-bearing claims were re-read at source on 2026-12-17.
 | Out-of-distribution scores to compare | Class-conditional Mahalanobis on features; energy; nearest-neighbour distance | Lee et al. 2018, https://arxiv.org/abs/1807.03888 ; Liu et al. 2020, https://arxiv.org/abs/2010.03759 ; Sun et al. 2022, https://arxiv.org/abs/2204.06507 |
 | Feature alignment for synthetic-to-real transfer | CORAL aligns second-order statistics without target labels; DANN aligns adversarially | Sun and Saenko 2016, https://arxiv.org/abs/1607.01719 ; Ganin et al. 2016, https://arxiv.org/abs/1505.07818 |
 | Texture is a large part of the synthetic-to-real gap; randomising it widens the source domain | Global and local texture randomisation for segmentation | Peng et al. 2021, https://arxiv.org/abs/2108.02376 (as summarised in the dossier, D5) |
+| BS-1 is a combination, not a first: generators adapted to real data and synthetic-to-real alignment exist | Meta-Sim fits a scene generator to the real distribution; DROPO and offline domain randomisation fit randomisation ranges to real data; SynSection pretrains a rock-image classifier on rule-based synthetic thin sections, then fine-tunes on real ones | Kar et al. 2019, https://arxiv.org/abs/1904.11621 ; Tiboni et al. 2023, https://doi.org/10.1016/j.robot.2023.104432 ; SynSection 2025, https://doi.org/10.1016/j.marpetgeo.2025.107490 ; prior-art report `wip/corelog/prior-art-bs-2026-12-17.md` |
+| BS-2's architecture is known; its use for contacts on core photographs is not | Dilated temporal convolutions with a boundary branch over per-frame features (MS-TCN, ASRF); a sliding-window model over core photographs predicts lithology at centimetre scale and does not predict contacts accurately | Abu Farha and Gall 2019, https://arxiv.org/abs/1903.01945 ; Ishikawa et al. 2021, https://arxiv.org/abs/2007.06866 ; Martin et al. 2021, https://doi.org/10.3389/feart.2021.659611 |
 | Calibration is reported and corrected by temperature scaling | Modern networks are overconfident; one temperature fitted on held-out data fixes most of it | Guo et al. 2017, https://arxiv.org/abs/1706.04599 |
 | The problem context | 10,659,000 m drilled in Australia in 2025 (up 11.4 percent); Chile's 2025 exploration budget USD 874.7 million, USD 449.3 million in-mine | Geoscience Australia, https://www.ga.gov.au/amer2025/mineral-exploration-expenditure-and-drilling-trends ; Cochilco 2025, https://www.cochilco.cl/web/download/1007/2026/15282/catastro-de-empresas-exploradoras-actualizacion-2025.pdf |
 
 UNVERIFIED: the currency of Geoscience Australia's "3.9 billion" expenditure (the page gives none); a quantified
 inter-logger disagreement rate for core lithology and a manual logging cost per metre (no primary source found); the
-novelty of BS-1 and BS-2 beyond the sources searched (a prior-art search is task T-BS0 before any claim); the
+absence of prior work combining BS-1's three parts on core photographs, and of contact localisation on core-tray
+photographs, beyond the sources the prior-art search read (most by abstract; citation indexes failed); the
 self-supervised (DINOv2) results on core photographs (none found in peer-reviewed form); the arXiv
 record of Peng et al. 2021 (the query of 2026-12-17 returned no entry).
 
@@ -160,7 +163,7 @@ combined lighting change applied at test time. The tier column is internal to th
 | L-8 | sota | Out-of-distribution scores on the best features: Mahalanobis, energy, k-nearest-neighbour distance | AUROC, AUPR and FPR at 95 percent TPR on three families: held-out lithologies (leave-lithology-out on DCID-512-35), the defect sets, and non-core images | `tests/ladder/test_record.py::test_ood_families_are_all_measured` |
 | L-9 | classical | Crop classifier plus majority smoothing, and a hidden Markov model decoded by Viterbi, along a sequence (the sequence baselines) | Contact placement error and interval F1 recorded on every sequence set | `tests/ladder/test_sequence.py::test_baselines_recorded` |
 | L-10 | beyond | BS-1, defect-calibrated generator pretraining with correlation alignment | The hypotheses of BS-1 below, tested as stated; reported as a negative result if they fail | `tests/ladder/test_record.py::test_bs1_hypotheses_have_their_test` |
-| L-11 | beyond | BS-2, interval-supervised sequence inference with contact localisation | The hypotheses of BS-2 below, tested as stated; reported as a negative result if they fail | `tests/ladder/test_sequence.py::test_bs2_against_the_baselines` |
+| L-11 | beyond | BS-2, contact localisation along the hole from core-tray windows | The hypotheses of BS-2 below, tested as stated; reported as a negative result if they fail | `tests/ladder/test_sequence.py::test_bs2_against_the_baselines` |
 
 Statistics, for every comparison: the mean over folds and seeds with a 95 percent interval over the 15 runs; a paired
 bootstrap over test images within each fold for the difference between two methods; a label-permutation null for each
@@ -195,7 +198,11 @@ None of these is a model judging a model.
 
 ## Beyond the state of the art
 
-**BS-1. Defect-calibrated generator pretraining with correlation alignment.** Hypothesis H1a: with at most 100 labelled
+**BS-1. Defect-calibrated generator pretraining with correlation alignment.** Its parts exist separately (Meta-Sim,
+DROPO, SynSection, CORAL); the claim is the combination on core-tray photographs, with each part's share measured:
+the generator's appearance ranges are fitted to statistics measured on the target dataset's own crops and defect
+images by a recorded procedure, and three ablations isolate the gain (the same generator with wide uncalibrated ranges;
+calibration without CORAL; CORAL without calibration). Hypothesis H1a: with at most 100 labelled
 real crops per class, a network pretrained on CoreLog's procedural generator, whose appearance (colour moments, blur,
 shadow, wetness, marks) is randomised within ranges measured on DCID's own crops and defect sets, and then aligned to
 unlabelled real crops of the training side by CORAL, reaches a higher macro-F1 on the block folds than the same network
@@ -204,11 +211,15 @@ than that of the best ladder method. Method: the generator's appearance paramete
 (the measurement is part of the method, recorded); pretraining on generated crops of the seven classes' synthetic
 analogues; CORAL loss on penultimate features between generated and real unlabelled crops; fine-tuning with 0, 10, 100
 and 1,000 labelled real crops per class. Evaluation: the learning curve with paired bootstrap per fold at each label
-count; refuted if no label count shows a gain whose interval excludes zero.
+count; refuted if no label count shows a gain whose interval excludes zero; each ablation is reported with the same test, so a
+gain that the uncalibrated generator also reaches is credited to pretraining, not to calibration.
 
-**BS-2. Interval-supervised sequence inference with contact localisation.** Hypothesis H2: a one-dimensional model over the
-sequence of window embeddings along the hole (a temporal convolution with a contact head), trained with interval labels
-only, places contacts closer to the truth than the best crop classifier followed by majority smoothing or by a hidden
+**BS-2. Contact localisation along the hole from core-tray windows.** The architecture is the action-segmentation family
+(MS-TCN with an ASRF boundary branch); the claim is its first use for lithological contacts on core-tray photographs, with
+a contact metric and a baseline set the core literature does not report (Martin et al. 2021 predict lithology along
+cores and state that contacts are not always predicted accurately). Interval labels give both ends of every interval,
+so the training is fully supervised; nothing here is weakly supervised. Hypothesis H2: a one-dimensional model over the
+sequence of window embeddings along the hole (a dilated temporal convolution with a contact head) places contacts closer to the truth than the best crop classifier followed by majority smoothing or by a hidden
 Markov model, at equal or better interval F1. Method: frozen embeddings from the best ladder backbone; a dilated temporal
 convolution predicting the class per position and a contact probability between positions; trained on S-SEQ and on
 R-SEQ built from training blocks only. Evaluation: on R-SEQ from test blocks and on held-out-hole S-SEQ, the mean absolute
@@ -216,7 +227,8 @@ contact placement error, the false contacts per 100 windows and interval F1, wit
 refuted if the contact error is not lower than the hidden Markov model's with its interval excluding zero.
 
 Each proposal gets a manuscript of its own and a level 4 notebook in each language; the technical report covers the
-ladder, the study and both proposals. T-BS0, a prior-art search for each, runs before either is called new.
+ladder, the study and both proposals. T-BS0, the prior-art search (`wip/corelog/prior-art-bs-2026-12-17.md`), found both INCREMENTAL: neither is called a
+new model; each is stated by its difference from the closest work above, and the manuscripts carry that comparison.
 
 ## Deploy driver
 
