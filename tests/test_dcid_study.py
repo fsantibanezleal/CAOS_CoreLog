@@ -2,6 +2,7 @@
 and the grouped split. The feature pass itself needs the archive and torch; it is exercised by the study run."""
 from __future__ import annotations
 
+import json
 import sys
 import zipfile
 from pathlib import Path
@@ -81,3 +82,47 @@ def test_adversarial_a_damaged_image_is_left_out_and_named(tmp_path):
         good, damaged = ds.readable(z, ds.list_images(z, "DCID-512-7"))
     assert [i.member for i in good] == names[:1]
     assert [i.member for i in damaged] == names[1:]
+
+
+def test_parse_member_reads_the_defect_sets_names_both_ways():
+    for name in ("DCID/noise-512-7/train/7.Marble/7.Marble_noise_997.jpg",
+                 "DCID/noise-512-35/test/19.Dolomite/19.Dolomite_3.jpg"):
+        assert ds.parse_member(name).member == name
+
+
+def test_merged_rank_interleaves_the_two_published_sides():
+    idx = np.array([1, 2, 3, 4, 5, 6, 7, 8, 1, 2])
+    is_test = np.array([False] * 8 + [True] * 2)
+    rank = ds.merged_rank(idx, is_test)
+    assert sorted(rank.tolist()) == list(range(10))
+    assert (np.diff(rank[:8]) > 0).all() and rank[8] < rank[9]
+    assert rank[8] in (2, 3) and rank[9] in (6, 7, 8)   # test 1 of 2 near training 2 to 3 of 8, test 2 near 6 to 7
+
+
+def test_adversarial_no_training_image_is_within_the_guard_of_a_test_image():
+    rank = np.random.default_rng(4).permutation(5000)
+    role = ds.block_folds(rank, folds=5, blocks_per_fold=2, guard=200)
+    assert ((role == 1).sum(axis=0) == 1).all()          # every image is tested exactly once
+    for f in range(5):
+        tr, te = np.sort(rank[role[f] == 0]), np.sort(rank[role[f] == 1])
+        pos = np.searchsorted(te, tr)
+        gap = np.minimum(np.abs(tr - te[np.clip(pos, 0, len(te) - 1)]), np.abs(tr - te[np.clip(pos - 1, 0, None)]))
+        assert gap.min() > 200 - 1 and len(te) == 1000 and len(tr) >= 3200
+    unguarded = ds.block_folds(rank, folds=5, blocks_per_fold=2, guard=0)
+    assert (unguarded == 2).sum() == 0                     # without the guard the sides touch: the check above can fail
+
+
+def test_adversarial_the_committed_split_tests_every_image_once_and_keeps_the_guard():
+    root = Path(__file__).resolve().parents[1] / "data" / "derived" / "dcid" / "splits.json"
+    doc = json.loads(root.read_text(encoding="utf-8"))
+    assert len(doc["classes"]) == 7
+    for sides in doc["classes"].values():
+        assert [len(x) for x in sides["train"]] == [4000] * 5 and [len(x) for x in sides["test"]] == [1000] * 5
+        idx = np.concatenate([np.arange(1, 4001), np.arange(1, 1001)])
+        rank = ds.merged_rank(idx, np.arange(5000) >= 4000)
+        codes = np.array([list(a + b) for a, b in zip(sides["train"], sides["test"])])
+        assert ((codes == "E").sum(axis=0) == 1).all()
+        for f in range(5):
+            te = np.sort(rank[codes[f] == "E"])
+            tr = rank[codes[f] == "T"]
+            assert min(int(np.abs(te - r).min()) for r in tr) >= doc["guard"]

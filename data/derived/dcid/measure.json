@@ -104,6 +104,398 @@
     "99": 0.9364
    },
    "pairs": 34986
+  },
+  "lag_similarity": {
+   "1.Red sandstone": {
+    "lags": {
+     "1": 0.8951,
+     "2": 0.8816,
+     "5": 0.8712,
+     "10": 0.8644,
+     "20": 0.857,
+     "50": 0.8493,
+     "100": 0.8386,
+     "200": 0.8251,
+     "500": 0.8081,
+     "1000": 0.7843
+    },
+    "random": 0.7982
+   },
+   "2.Light sandstone": {
+    "lags": {
+     "1": 0.855,
+     "2": 0.8348,
+     "5": 0.8165,
+     "10": 0.8037,
+     "20": 0.7967,
+     "50": 0.7931,
+     "100": 0.7886,
+     "200": 0.78,
+     "500": 0.7604,
+     "1000": 0.7373
+    },
+    "random": 0.7432
+   },
+   "3.Gray siltstone": {
+    "lags": {
+     "1": 0.8313,
+     "2": 0.8044,
+     "5": 0.7649,
+     "10": 0.7335,
+     "20": 0.7048,
+     "50": 0.6745,
+     "100": 0.6707,
+     "200": 0.6764,
+     "500": 0.6804,
+     "1000": 0.6657
+    },
+    "random": 0.6648
+   },
+   "4.Mudstone": {
+    "lags": {
+     "1": 0.6909,
+     "2": 0.6658,
+     "5": 0.6456,
+     "10": 0.6287,
+     "20": 0.6213,
+     "50": 0.6082,
+     "100": 0.6063,
+     "200": 0.5868,
+     "500": 0.5637,
+     "1000": 0.54
+    },
+    "random": 0.5562
+   },
+   "5.Granite": {
+    "lags": {
+     "1": 0.894,
+     "2": 0.8829,
+     "5": 0.8673,
+     "10": 0.8576,
+     "20": 0.8495,
+     "50": 0.8412,
+     "100": 0.838,
+     "200": 0.825,
+     "500": 0.7949,
+     "1000": 0.7915
+    },
+    "random": 0.788
+   },
+   "6.Basalt": {
+    "lags": {
+     "1": 0.8759,
+     "2": 0.8561,
+     "5": 0.8268,
+     "10": 0.8046,
+     "20": 0.7848,
+     "50": 0.7782,
+     "100": 0.7717,
+     "200": 0.7582,
+     "500": 0.7479,
+     "1000": 0.7404
+    },
+    "random": 0.7428
+   },
+   "7.Marble": {
+    "lags": {
+     "1": 0.7736,
+     "2": 0.7446,
+     "5": 0.7163,
+     "10": 0.6965,
+     "20": 0.6829,
+     "50": 0.6691,
+     "100": 0.6635,
+     "200": 0.6504,
+     "500": 0.6243,
+     "1000": 0.6044
+    },
+    "random": 0.6175
+   }
+  },
+  "alignment": {
+   "within_training_indices": 100,
+   "classes": {
+    "1.Red sandstone": {
+     "share_within": 0.447,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.8517
+    },
+    "2.Light sandstone": {
+     "share_within": 0.425,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.8904
+    },
+    "3.Gray siltstone": {
+     "share_within": 0.3,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.2987
+    },
+    "4.Mudstone": {
+     "share_within": 0.297,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.6972
+    },
+    "5.Granite": {
+     "share_within": 0.416,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.6644
+    },
+    "6.Basalt": {
+     "share_within": 0.522,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.6312
+    },
+    "7.Marble": {
+     "share_within": 0.406,
+     "share_by_chance": 0.0494,
+     "rank_correlation": 0.6161
+    }
+   }
   }
+ },
+ "block_split": {
+  "folds": 5,
+  "blocks_per_fold": 2,
+  "guard": 200,
+  "near_duplicates_moved_to_guard": 139,
+  "images_per_fold": [
+   {
+    "train": 23774,
+    "test": 7000,
+    "guard": 4226
+   },
+   {
+    "train": 22383,
+    "test": 7000,
+    "guard": 5617
+   },
+   {
+    "train": 22369,
+    "test": 7000,
+    "guard": 5631
+   },
+   {
+    "train": 22369,
+    "test": 7000,
+    "guard": 5631
+   },
+   {
+    "train": 23766,
+    "test": 7000,
+    "guard": 4234
+   }
+  ],
+  "nearest_neighbour_reader": {
+   "published": {
+    "accuracy": 0.997,
+    "nearest_cosine_median": 0.9412
+   },
+   "block_folds": {
+    "accuracy_per_fold": [
+     0.9927,
+     0.9871,
+     0.991,
+     0.9946,
+     0.986
+    ],
+    "accuracy": 0.9903,
+    "nearest_cosine_median": 0.929,
+    "accuracy_per_class": {
+     "1.Red sandstone": 0.9964,
+     "2.Light sandstone": 0.9854,
+     "3.Gray siltstone": 0.9922,
+     "4.Mudstone": 0.996,
+     "5.Granite": 0.9882,
+     "6.Basalt": 0.9966,
+     "7.Marble": 0.9772
+    }
+   },
+   "random_folds_same_size": {
+    "accuracy_per_fold": [
+     0.997,
+     0.9966,
+     0.9964,
+     0.998,
+     0.9961
+    ],
+    "accuracy": 0.9968,
+    "nearest_cosine_median": 0.9396
+   }
+  }
+ },
+ "DCID-512-35": {
+  "counts": {
+   "test": {
+    "1.Red sandstone": 200,
+    "10.Monzogranite": 200,
+    "11.Fine-grained granite": 200,
+    "12.Pegmatite": 200,
+    "13.Basalt": 200,
+    "14.Fine-grained basalt": 200,
+    "15.Gabbro": 200,
+    "16.Dolerite": 200,
+    "17.White marble": 200,
+    "18.Blue marble": 200,
+    "19.Dolomite": 200,
+    "2.Light sandstone": 200,
+    "20.Black Shale": 200,
+    "21.Red shale": 200,
+    "22.Dark green calc-silicate": 200,
+    "23.Brown calc-silicate": 200,
+    "24.Skarn": 200,
+    "25.Red-brown dacite": 200,
+    "26.Black dacite": 200,
+    "27.Rhyolite": 200,
+    "28.Banded iron formation": 200,
+    "29.Hematite breccia": 200,
+    "3.Gray-green sandstone": 200,
+    "30.Altered breccia": 200,
+    "31.Schist": 200,
+    "32.Gneiss": 200,
+    "33.Porphyry": 200,
+    "34.Brecciated mudstone": 200,
+    "35.Shale fragments": 200,
+    "4.Gray siltstone": 200,
+    "5.Brown siltstone": 200,
+    "6.Carbonaceous siltstone": 200,
+    "7.Mudstone": 200,
+    "8.Granite": 200,
+    "9.Megacrystic granite": 200
+   },
+   "train": {
+    "1.Red sandstone": 800,
+    "10.Monzogranite": 800,
+    "11.Fine-grained granite": 800,
+    "12.Pegmatite": 800,
+    "13.Basalt": 800,
+    "14.Fine-grained basalt": 800,
+    "15.Gabbro": 800,
+    "16.Dolerite": 800,
+    "17.White marble": 800,
+    "18.Blue marble": 800,
+    "19.Dolomite": 800,
+    "2.Light sandstone": 800,
+    "20.Black Shale": 800,
+    "21.Red shale": 800,
+    "22.Dark green calc-silicate": 800,
+    "23.Brown calc-silicate": 800,
+    "24.Skarn": 800,
+    "25.Red-brown dacite": 800,
+    "26.Black dacite": 800,
+    "27.Rhyolite": 800,
+    "28.Banded iron formation": 799,
+    "29.Hematite breccia": 800,
+    "3.Gray-green sandstone": 800,
+    "30.Altered breccia": 800,
+    "31.Schist": 800,
+    "32.Gneiss": 800,
+    "33.Porphyry": 800,
+    "34.Brecciated mudstone": 800,
+    "35.Shale fragments": 800,
+    "4.Gray siltstone": 800,
+    "5.Brown siltstone": 800,
+    "6.Carbonaceous siltstone": 800,
+    "7.Mudstone": 800,
+    "8.Granite": 800,
+    "9.Megacrystic granite": 800
+   }
+  },
+  "exact_duplicates": {
+   "groups": 0,
+   "images_in_groups": 0,
+   "groups_across_splits": 0,
+   "groups_across_classes": 0,
+   "examples": []
+  },
+  "damaged": [
+   "DCID/DCID-512-35/train/28.Banded iron formation/28.Banded iron formation_410.jpg"
+  ]
+ },
+ "overlap_7_in_35": {
+  "images": 35000,
+  "found_in_other": 8209,
+  "same_split": 5610,
+  "class_map": [
+   {
+    "from": "1.Red sandstone",
+    "to": "1.Red sandstone",
+    "images": 1000
+   },
+   {
+    "from": "2.Light sandstone",
+    "to": "2.Light sandstone",
+    "images": 1000
+   },
+   {
+    "from": "3.Gray siltstone",
+    "to": "4.Gray siltstone",
+    "images": 1000
+   },
+   {
+    "from": "4.Mudstone",
+    "to": "34.Brecciated mudstone",
+    "images": 554
+   },
+   {
+    "from": "4.Mudstone",
+    "to": "7.Mudstone",
+    "images": 992
+   },
+   {
+    "from": "5.Granite",
+    "to": "11.Fine-grained granite",
+    "images": 663
+   },
+   {
+    "from": "5.Granite",
+    "to": "8.Granite",
+    "images": 1000
+   },
+   {
+    "from": "6.Basalt",
+    "to": "13.Basalt",
+    "images": 1000
+   },
+   {
+    "from": "7.Marble",
+    "to": "18.Blue marble",
+    "images": 1000
+   }
+  ]
+ },
+ "noise-512-7": {
+  "counts": {},
+  "exact_duplicates": {
+   "groups": 0,
+   "images_in_groups": 0,
+   "groups_across_splits": 0,
+   "groups_across_classes": 0,
+   "examples": []
+  },
+  "damaged": []
+ },
+ "overlap_noise7_in_7": {
+  "images": 0,
+  "found_in_other": 0,
+  "same_split": 0,
+  "class_map": []
+ },
+ "noise-512-35": {
+  "counts": {
+   "test": {
+    "19.Dolomite": 80
+   },
+   "train": {
+    "19.Dolomite": 320
+   }
+  },
+  "exact_duplicates": {
+   "groups": 0,
+   "images_in_groups": 0,
+   "groups_across_splits": 0,
+   "groups_across_classes": 0,
+   "examples": []
+  },
+  "damaged": []
  }
 }

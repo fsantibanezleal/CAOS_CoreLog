@@ -34,7 +34,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[3]
 DERIVED = ROOT / "data" / "derived" / "dcid"
 VARIANTS = ("DCID-512-7", "DCID-512-35", "noise-512-7", "noise-512-35")
-NAME_RE = re.compile(r"^DCID/(?P<variant>[^/]+)/(?P<split>train|test)/(?P<cls>[^/]+)/(?P=cls)_(?P<idx>\d+)\.jpg$")
+NAME_RE = re.compile(r"^DCID/(?P<variant>[^/]+)/(?P<split>train|test)/(?P<cls>[^/]+)/(?P=cls)(?P<noise>_noise)?_(?P<idx>\d+)\.jpg$")
 
 
 # --------------------------------------------------------------------------------------------- identities and parsing
@@ -46,10 +46,11 @@ class ImageId:
     split: str
     cls: str
     idx: int
+    noise: bool = False   # the defect sets name most files <class>_noise_<index>, and the Dolomite ones <class>_<index>
 
     @property
     def member(self) -> str:
-        return f"DCID/{self.variant}/{self.split}/{self.cls}/{self.cls}_{self.idx}.jpg"
+        return f"DCID/{self.variant}/{self.split}/{self.cls}/{self.cls}{'_noise' if self.noise else ''}_{self.idx}.jpg"
 
 
 def parse_member(name: str) -> ImageId | None:
@@ -57,7 +58,7 @@ def parse_member(name: str) -> ImageId | None:
     m = NAME_RE.match(name)
     if not m:
         return None
-    return ImageId(m["variant"], m["split"], m["cls"], int(m["idx"]))
+    return ImageId(m["variant"], m["split"], m["cls"], int(m["idx"]), m["noise"] is not None)
 
 
 def list_images(zf: zipfile.ZipFile, variant: str) -> list[ImageId]:
@@ -142,6 +143,41 @@ def grouped_split(labels: np.ndarray, groups: np.ndarray, test_fraction: float, 
 def crossing_groups(groups: np.ndarray, test: np.ndarray) -> list[int]:
     """The groups with members on both sides of a split (empty for a split that cannot leak)."""
     return sorted(set(groups[test].tolist()) & set(groups[~test].tolist()))
+
+
+def merged_rank(idx: np.ndarray, is_test: np.ndarray) -> np.ndarray:
+    """The rank (0-based) of each image of ONE class in its source sequence, from its index and its published side.
+
+    DCID's file index follows the source order on both sides: test image j of n sits where training image j * m / n of m
+    does (measured in dcid_analysis.alignment). The relative position (j - 0.5) / n of each side interleaves them."""
+    idx, is_test = np.asarray(idx, dtype=float), np.asarray(is_test, dtype=bool)
+    rel = np.empty(len(idx))
+    for side in (is_test, ~is_test):
+        if side.any():
+            rel[side] = (idx[side] - 0.5) / idx[side].max()
+    rank = np.empty(len(idx), dtype=np.int64)
+    rank[np.lexsort((is_test, rel))] = np.arange(len(idx))
+    return rank
+
+
+def block_folds(rank: np.ndarray, folds: int, blocks_per_fold: int, guard: int) -> np.ndarray:
+    """Role of every image of one class in each fold of a contiguous-block cross-validation: 0 train, 1 test, 2 guard.
+
+    The sequence is cut into folds * blocks_per_fold contiguous blocks; block b is tested in fold b % folds, so every
+    image is tested once and the test blocks of a fold are spread over the sequence. An image closer than `guard` ranks
+    to a test block is in neither side: no training image is within `guard` ranks of a test image."""
+    rank = np.asarray(rank)
+    n, total = len(rank), folds * blocks_per_fold
+    if n // total <= 2 * guard // max(folds - 1, 1):
+        raise ValueError("the guard leaves no training image between two test blocks")
+    edges = np.linspace(0, n, total + 1).round().astype(int)
+    role = np.zeros((folds, n), dtype=np.int8)
+    for b in range(total):
+        f, lo, hi = b % folds, edges[b], edges[b + 1]
+        near = (rank >= lo - guard) & (rank < hi + guard) & (role[f] == 0)
+        role[f][near] = 2
+        role[f][(rank >= lo) & (rank < hi)] = 1
+    return role
 
 
 # ------------------------------------------------------------------------------------------------------- features
