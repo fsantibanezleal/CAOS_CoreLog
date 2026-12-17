@@ -1,0 +1,109 @@
+{
+ "DCID-512-7": {
+  "counts": {
+   "test": {
+    "1.Red sandstone": 1000,
+    "2.Light sandstone": 1000,
+    "3.Gray siltstone": 1000,
+    "4.Mudstone": 1000,
+    "5.Granite": 1000,
+    "6.Basalt": 1000,
+    "7.Marble": 1000
+   },
+   "train": {
+    "1.Red sandstone": 4000,
+    "2.Light sandstone": 4000,
+    "3.Gray siltstone": 4000,
+    "4.Mudstone": 4000,
+    "5.Granite": 4000,
+    "6.Basalt": 4000,
+    "7.Marble": 4000
+   }
+  },
+  "sizes": [
+   [
+    512,
+    512
+   ]
+  ],
+  "exact_duplicates": {
+   "groups": 0,
+   "images_in_groups": 0,
+   "groups_across_splits": 0,
+   "groups_across_classes": 0,
+   "examples": []
+  },
+  "near_duplicates_phash": {
+   "threshold": 8,
+   "pairs_within_split": {
+    "train": 75,
+    "test": 4
+   },
+   "pairs_across_splits": 44,
+   "test_images_with_a_near_train_image": 22,
+   "nearest_distance_histogram": {
+    "2": 2,
+    "4": 12,
+    "6": 27,
+    "8": 98,
+    "10": 380,
+    "12": 2615,
+    "14": 14653,
+    "16": 16530,
+    "18": 683
+   }
+  },
+  "proximity_embedding": {
+   "test_to_nearest_train": {
+    "1": 0.7667,
+    "5": 0.8254,
+    "25": 0.9022,
+    "50": 0.9412,
+    "75": 0.9618,
+    "95": 0.9801,
+    "99": 0.986
+   },
+   "train_to_nearest_other_train": {
+    "1": 0.7695,
+    "5": 0.8254,
+    "25": 0.9025,
+    "50": 0.9408,
+    "75": 0.962,
+    "95": 0.9804,
+    "99": 0.9855
+   },
+   "test_to_nearest_other_test": {
+    "1": 0.7485,
+    "5": 0.8024,
+    "25": 0.8873,
+    "50": 0.9297,
+    "75": 0.9555,
+    "95": 0.9761,
+    "99": 0.9827
+   },
+   "ks_test_vs_train_baseline": 0.0098,
+   "mannwhitney_p_test_lower": 0.3531542122364044
+  },
+  "index_order": {
+   "consecutive": {
+    "1": 0.4347,
+    "5": 0.574,
+    "25": 0.762,
+    "50": 0.8592,
+    "75": 0.9193,
+    "95": 0.9612,
+    "99": 0.9762
+   },
+   "random_same_class": {
+    "1": 0.305,
+    "5": 0.4187,
+    "25": 0.6097,
+    "50": 0.7264,
+    "75": 0.8138,
+    "95": 0.8981,
+    "99": 0.9364
+   },
+   "pairs": 34986
+  }
+ }
+}
