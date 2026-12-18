@@ -218,3 +218,37 @@ def test_each_fold_and_seed_has_its_own_pretraining():
     # the 15 runs of an arm and label count are independent replicates only if no two share a pretraining
     seeds = {bs1.pretrain_seed(f, s) for f in range(5) for s in range(3)}
     assert len(seeds) == 15
+
+
+class _Flaky:
+    """An array whose reads fail: `short` times with a memory shortage, then for good if `fatal`."""
+
+    def __init__(self, x, short=0, fatal=False):
+        self.x, self.short, self.fatal = x, short, fatal
+
+    def __getitem__(self, i):
+        if self.fatal:
+            raise ValueError("unreadable")
+        if self.short:
+            self.short -= 1
+            raise MemoryError
+        return self.x[i]
+
+
+def test_batches_wait_out_a_memory_shortage(monkeypatch):
+    torch = pytest.importorskip("torch")
+    if not torch.cuda.is_available():
+        pytest.skip("pinned memory needs CUDA")
+    monkeypatch.setattr(T.Batches, "WAIT", 0.01)
+    x = np.arange(10 * 2, dtype=np.uint8).reshape(10, 2)
+    got = [c for c, _ in T.Batches(_Flaky(x, short=3), np.arange(10), 4, drop_last=False)]
+    assert [list(c) for c in got] == [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]]
+
+
+def test_batches_report_a_failed_gather_instead_of_hanging():
+    torch = pytest.importorskip("torch")
+    if not torch.cuda.is_available():
+        pytest.skip("pinned memory needs CUDA")
+    x = np.zeros((6, 2), dtype=np.uint8)
+    with pytest.raises(RuntimeError, match="gathering a batch failed"):
+        list(T.Batches(_Flaky(x, fatal=True), np.arange(6), 3, drop_last=False))
