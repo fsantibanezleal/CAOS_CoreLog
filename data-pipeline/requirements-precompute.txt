@@ -21,3 +21,5 @@ scikit-learn==1.10.0
 scikit-image==0.26.0
 onnxruntime==1.32.0
 jsonschema==4.26.0
+# The figures of the technical report and the method manuscripts (scripts/manuscript_figures.py), 2026-12-18.
+matplotlib==3.10.8
