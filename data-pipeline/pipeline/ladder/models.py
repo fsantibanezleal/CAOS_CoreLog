@@ -59,9 +59,14 @@ def backbone(key: str) -> tuple[nn.Module, int]:
     name = FAMILIES[key].weights.split(" ", 1)[1]
     kw = {"img_size": 224} if "dinov2" in name else {}
     m = timm.create_model(name, pretrained=True, num_classes=0, **kw)
-    with torch.no_grad():   # the pooled output's size (MobileNetV3's conv head makes it differ from num_features)
-        dim = int(m.eval()(torch.zeros(1, 3, 224, 224)).shape[1])
-    return m.train(), dim
+    if key not in _DIMS:    # the pooled output's size (MobileNetV3's conv head makes it differ from num_features)
+        side = 224 if "dinov2" in name else 64     # probed once per process: a CPU forward pass is slow under load
+        with torch.no_grad():
+            _DIMS[key] = int(m.eval()(torch.zeros(1, 3, side, side)).shape[1])
+    return m.train(), _DIMS[key]
+
+
+_DIMS: dict[str, int] = {}
 
 
 def build(key: str, n_classes: int) -> Net:

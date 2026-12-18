@@ -21,7 +21,9 @@ images, resampled within each fold, averaged over folds and seeds; refuted if no
 excludes zero. H1b: the accuracy drop from clean to R-LIGHT and to the defect test side, cal_coral with all labels
 against the best ladder method on the same folds. Each ablation is reported with the same test.
 
-Usage (precompute venv, GPU): python -m pipeline.ladder.bs1 all --folds 0 1 2 3 4
+Usage (precompute venv): python -m pipeline.ladder.bs1 prepare   (CPU: calibration and analogues, every fold)
+                         python -m pipeline.ladder.bs1 all --ladder-best <method>   (GPU, after the ladder's
+                         MobileNetV3-Large selection)
 """
 from __future__ import annotations
 
@@ -232,6 +234,19 @@ def score(net, data: T.Data, test: np.ndarray, defect_test: np.ndarray) -> dict:
                                                                 ("defect", data.noise_x, defect_test))}
 
 
+def prepare(fold: int, procs: int, workers: int = 8) -> None:
+    """The CPU part of a fold, ahead of the GPU: the calibration and both analogue sets."""
+    training, _, _ = T.roots()
+    _, data_dir, _ = dirs()
+    _, members = load_cache(training, VARIANT)
+    lay = S.layout(members, VARIANT)
+    if not (data_dir / f"calibration-{fold}.json").exists():
+        from pipeline.ladder import bs1_calibrate
+        bs1_calibrate.calibrate(training, data_dir, fold, workers=workers)
+    render("cal", fold, lay.classes, procs)
+    render("uncal", fold, lay.classes, procs)
+
+
 def run_fold(fold: int, seeds: list[int], procs: int, lr: float) -> list[dict]:
     import torch
 
@@ -428,12 +443,16 @@ def h1b(ladder_best: str, folds, lay, load, outputs: Path, training: Path) -> di
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["all", "analyse"])
+    ap.add_argument("cmd", choices=["prepare", "all", "analyse"])
     ap.add_argument("--folds", nargs="*", type=int, default=[0, 1, 2, 3, 4])
     ap.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2])
     ap.add_argument("--procs", type=int, default=8, help="Node processes that render the analogues")
     ap.add_argument("--ladder-best", default=None, help="the best ladder method, for H1b")
     a = ap.parse_args(argv)
+    if a.cmd == "prepare":
+        for f in a.folds:
+            prepare(f, a.procs)
+        return
     sel = json.loads((T.SELECTION / f"{FAMILY}.json").read_text(encoding="utf-8"))
     if a.cmd == "all":
         for f in a.folds:
