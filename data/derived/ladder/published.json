@@ -1,0 +1,83 @@
+{
+ "source": "Li, J.-Y., Tang, J.-Z., Zhao, X.-Z. et al. (2025). Drill core image dataset (DCID). Petroleum Science 22, 3207-3228, doi:10.1016/j.petsci.2025.04.013, Table 3 (Performance of different models on low-resolution datasets)",
+ "split": "DCID's own split: each class divided 8:2 (the article, section 2: 4,000 training and 1,000 test images per DCID-7 class, 800 and 200 per DCID-35 class); how images were assigned to a side is not stated. The data study measured that test image j sits next to training image 4j in the source sequence (docs/architecture/10_dcid-data-study.md), so the split is not grouped",
+ "resolution": "32 x 32 px (DCID-32-7, DCID-32-35); the noisy columns on DCID-32-7-0.4-A and DCID-32-35-0.4-A",
+ "training": "trained from scratch (no pre-trained weights) for 50 epochs, 5 of warm-up then cosine annealing, on an RTX 4080 (the article, section 3.5)",
+ "in_statistics": false,
+ "columns": {
+  "ACC7": "test accuracy, DCID-32-7",
+  "ACC35": "test accuracy, DCID-32-35",
+  "NDA7": "test accuracy, DCID-32-7-0.4-A (defects added at level 0.4)",
+  "NDA35": "test accuracy, DCID-32-35-0.4-A",
+  "train_seconds": "TT, s",
+  "size_mb": "MS, MB"
+ },
+ "rows": [
+  {
+   "model": "VGG-11",
+   "ACC7": 0.996,
+   "ACC35": 0.979,
+   "NDA7": 0.991,
+   "NDA35": 0.946,
+   "train_seconds": 931.463,
+   "size_mb": 506.8
+  },
+  {
+   "model": "ResNet-18",
+   "ACC7": 0.997,
+   "ACC35": 0.98,
+   "NDA7": 0.989,
+   "NDA35": 0.951,
+   "train_seconds": 549.225,
+   "size_mb": 44.7
+  },
+  {
+   "model": "DenseNet-121",
+   "ACC7": 0.997,
+   "ACC35": 0.986,
+   "NDA7": 0.992,
+   "NDA35": 0.96,
+   "train_seconds": 1204.375,
+   "size_mb": 30.8
+  },
+  {
+   "model": "MobileNet_v2",
+   "ACC7": 0.997,
+   "ACC35": 0.979,
+   "NDA7": 0.985,
+   "NDA35": 0.944,
+   "train_seconds": 911.428,
+   "size_mb": 13.6
+  },
+  {
+   "model": "ViT-Patch16",
+   "ACC7": 0.987,
+   "ACC35": 0.963,
+   "NDA7": 0.977,
+   "NDA35": 0.912,
+   "train_seconds": 1329.579,
+   "size_mb": 326.0
+  },
+  {
+   "model": "Mixer-B16",
+   "ACC7": 0.989,
+   "ACC35": 0.962,
+   "NDA7": 0.97,
+   "NDA35": 0.914,
+   "train_seconds": 1313.181,
+   "size_mb": 218.0
+  }
+ ],
+ "lighting": {
+  "source": "the same article, section 5.2 text",
+  "setting": "Combination (brightness, contrast, saturation and hue changed together)",
+  "DCID-32-7": {
+   "origin": 0.996,
+   "combination": 0.81
+  },
+  "DCID-32-35": {
+   "origin": 0.981,
+   "combination": 0.647
+  }
+ }
+}

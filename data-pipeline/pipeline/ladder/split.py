@@ -145,3 +145,16 @@ def min_rank_distance(rank: np.ndarray, a: np.ndarray, b: np.ndarray) -> int:
     left = np.abs(ra - rb[np.clip(j - 1, 0, len(rb) - 1)])
     right = np.abs(rb[np.clip(j, 0, len(rb) - 1)] - ra)
     return int(min(left.min(), right.min()))
+
+
+def members_from_splits(variant: str, path: Path = SPLITS) -> list[str]:
+    """The readable images of a base variant, rebuilt from the split file alone (any order; layout() aligns)."""
+    rec = json.loads(path.read_text(encoding="utf-8"))["variants"][variant]
+    out = []
+    for c, sides in rec["classes"].items():
+        for side in ("train", "test"):
+            first = sides["first_index"][side]
+            for j, ch in enumerate(sides[side][0]):
+                if ch != "-":
+                    out.append(f"DCID/{variant}/{side}/{c}/{c}_{first + j}.jpg")
+    return out

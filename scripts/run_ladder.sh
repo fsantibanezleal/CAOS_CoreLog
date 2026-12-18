@@ -5,7 +5,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 export CORELOG_TRAINING="$1" CORELOG_DATA="$2" CORELOG_MODELS="$3"
-export CORELOG_DCID_CACHE="$2/dcid/study" HF_HOME="$3/hf" TORCH_HOME="$3/torch" HF_HUB_DISABLE_SYMLINKS_WARNING=1
+export PYTHONUNBUFFERED=1 CORELOG_DCID_CACHE="$2/dcid/study" HF_HOME="$3/hf" TORCH_HOME="$3/torch" HF_HUB_DISABLE_SYMLINKS_WARNING=1
 shift 3
 families=("$@")
 [ ${#families[@]} -eq 0 ] && families=(resnet50 mobilenetv3_large efficientnet_b0 convnext_tiny dinov2_vits14_lora)

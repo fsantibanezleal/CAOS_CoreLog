@@ -211,7 +211,11 @@ def infer(net, x: np.ndarray, idx: np.ndarray, data: Data | None = None, light: 
     return np.concatenate(logits)[sel], np.concatenate(feats)[sel]
 
 
-def fit(family: str, data: Data, split: str, seed: int, lr: float, null: bool, epochs: int, batch: int, log=print):
+def fit(family: str, data: Data, split: str, seed: int, lr: float, null: bool, epochs: int, batch: int, log=print,
+        keep: list[int] | None = None):
+    """Train one network. `keep`: train on these classes only, relabelled 0..len(keep)-1 in that order (the
+    held-out-lithology runs of L-8). Returns the network, the roles, the loss curve, the training seconds, the peak GPU
+    memory and the training images used."""
     import torch
     import torch.nn.functional as F
 
@@ -224,12 +228,17 @@ def fit(family: str, data: Data, split: str, seed: int, lr: float, null: bool, e
     role = S.roles(lay, split)
     tr = np.flatnonzero(role == S.TRAIN)
     y_all = lay.label.copy()
-    y_train = y_all[tr]
+    n_out, remap = len(lay.classes), np.arange(len(lay.classes))
+    if keep is not None:
+        tr = tr[np.isin(y_all[tr], keep)]
+        n_out, remap = len(keep), np.full(len(lay.classes), -1)
+        remap[keep] = np.arange(len(keep))
+    y_train = remap[y_all[tr]]
     if null:
         y_train = np.random.default_rng(seed + 1000).permutation(y_train)
     ylut = np.zeros(len(y_all), dtype=np.int64)
     ylut[tr] = y_train
-    net = models.build(family, len(lay.classes)).cuda().to(memory_format=torch.channels_last)
+    net = models.build(family, n_out).cuda().to(memory_format=torch.channels_last)
     params = [p for p in net.parameters() if p.requires_grad]
     decay = [p for p in params if p.ndim > 1]
     rest = [p for p in params if p.ndim <= 1]
@@ -260,7 +269,7 @@ def fit(family: str, data: Data, split: str, seed: int, lr: float, null: bool, e
         curve.append(round(tot / max(nb, 1), 5))
         log(f"  epoch {ep + 1}/{epochs} loss {curve[-1]:.4f} ({time.time() - t0:.0f} s)")
     train_s = time.time() - t0
-    return net, role, curve, train_s, torch.cuda.max_memory_allocated() / 2 ** 20
+    return net, role, curve, train_s, torch.cuda.max_memory_allocated() / 2 ** 20, tr
 
 
 def run(family: str, data: Data, split: str, seed: int, lr: float, null: bool, epochs: int, batch: int,
@@ -269,7 +278,7 @@ def run(family: str, data: Data, split: str, seed: int, lr: float, null: bool, e
 
     from pipeline.ladder import models
     t0 = time.time()
-    net, role, curve, train_s, peak = fit(family, data, split, seed, lr, null, epochs, batch, log)
+    net, role, curve, train_s, peak, tr = fit(family, data, split, seed, lr, null, epochs, batch, log)
     lay = data.lay
     val, test = np.flatnonzero(role == S.VAL), np.flatnonzero(role == S.TEST)
     keep_f = seed == 0 and not null
@@ -280,7 +289,6 @@ def run(family: str, data: Data, split: str, seed: int, lr: float, null: bool, e
         out["light_logits"], _ = infer(net, data.x, test, data=data, light=True)
         out["defect_logits"], fd = infer(net, data.noise_x, np.arange(len(data.noise_x)))
         if keep_f:
-            tr = np.flatnonzero(role == S.TRAIN)
             _, ftr = infer(net, data.x, tr)
             out.update(f_train=ftr, train_idx=tr, f_val=fv, f_test=ft, f_defect=fd)
     outputs.mkdir(parents=True, exist_ok=True)

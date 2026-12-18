@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "corelog.train-manifest/v1",
+  "title": "One run of the ladder: what it trained on, how, with what software, and where its outputs are",
+  "type": "object",
+  "required": [
+    "schema",
+    "run",
+    "method",
+    "ladder_id",
+    "method_name",
+    "variant",
+    "split",
+    "seed",
+    "null",
+    "classes",
+    "counts_per_class",
+    "excluded",
+    "subset_reason",
+    "preprocessing",
+    "hyperparameters",
+    "software",
+    "wall_seconds",
+    "peak_gpu_mb",
+    "splits_sha256",
+    "weights_sha256",
+    "weights_saved",
+    "outputs"
+  ],
+  "properties": {
+    "schema": {
+      "const": "corelog.train-manifest/v1"
+    },
+    "run": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+__DCID-512-(7|35)__(block-[0-4]|published)__s[0-9]+(__null)?(__lr[0-9.e-]+|__grid[0-9]+|__lolo[0-4])?$"
+    },
+    "method": {
+      "type": "string"
+    },
+    "ladder_id": {
+      "type": "string",
+      "pattern": "^L-[0-9]+$"
+    },
+    "method_name": {
+      "type": "string",
+      "minLength": 3
+    },
+    "variant": {
+      "enum": [
+        "DCID-512-7",
+        "DCID-512-35"
+      ]
+    },
+    "split": {
+      "type": "string",
+      "pattern": "^(block-[0-4]|published)$"
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "null": {
+      "type": "boolean",
+      "description": "true: the label-permutation null of this split"
+    },
+    "classes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 2
+    },
+    "counts_per_class": {
+      "type": "object",
+      "required": [
+        "train",
+        "validation",
+        "test"
+      ],
+      "properties": {
+        "train": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "validation": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "test": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "excluded": {
+      "type": "object",
+      "required": [
+        "guard",
+        "validation_guard"
+      ],
+      "properties": {
+        "guard": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "validation_guard": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "subset_reason": {
+      "type": "string",
+      "minLength": 20
+    },
+    "defect_set": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "light": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "preprocessing": {
+      "type": "object"
+    },
+    "hyperparameters": {
+      "type": "object"
+    },
+    "software": {
+      "type": "object"
+    },
+    "wall_seconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "train_seconds": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "peak_gpu_mb": {
+      "type": "number",
+      "minimum": 0
+    },
+    "splits_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "weights_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "weights_saved": {
+      "type": "boolean"
+    },
+    "outputs": {
+      "type": "string",
+      "pattern": "^<data root>/"
+    },
+    "deterministic": {
+      "type": "boolean"
+    },
+    "reused_from": {
+      "type": "string"
+    },
+    "selection_run": {
+      "type": "boolean"
+    },
+    "held_out_classes": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "L-8 held-out-lithology runs: the classes left out of training"
+    }
+  }
+}
