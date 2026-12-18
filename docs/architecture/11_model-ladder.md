@@ -50,16 +50,16 @@ test image.
 The fine-tuning recipe is the same for every family (`pipeline/ladder/train.py`, `RECIPE`): 8 epochs, batch 64, AdamW
 with weight decay 0.05 on the weight matrices, a linear warm-up over the first 5 percent of the steps then a cosine decay
 to zero, bf16 autocast. The augmentation is one affine resample per image: a random quarter turn, a horizontal flip with
-probability one half, and a crop of area $U(0.5, 1)$ and aspect ratio log-uniform in $[3/4, 4/3]$ resized back to
+probability one half, and a crop of area $`U(0.5, 1)`$ and aspect ratio log-uniform in $`[3/4, 4/3]`$ resized back to
 224 px. The learning rate is chosen per family on the validation block of DCID-512-35 fold 0, seed 0, from
-$\{10^{-4}, 3 \cdot 10^{-4}, 10^{-3}\}$ (LoRA: $\{3 \cdot 10^{-4}, 10^{-3}, 3 \cdot 10^{-3}\}$), by macro-F1, and reused
+$`\{10^{-4}, 3 \cdot 10^{-4}, 10^{-3}\}`$ (LoRA: $`\{3 \cdot 10^{-4}, 10^{-3}, 3 \cdot 10^{-3}\}`$), by macro-F1, and reused
 on every other split, variant and seed.
 
 ## 4. Test conditions
 
 - **Clean:** the test side of the split.
 - **R-LIGHT:** the same test crops under the article's Combination setting (Li et al. 2025, section 5.2 and Fig. 20):
-  brightness, contrast and saturation factors uniform in $[0.5, 1.5]$ and a hue shift uniform in $[-0.1, 0.1]$, in a
+  brightness, contrast and saturation factors uniform in $`[0.5, 1.5]`$ and a hue shift uniform in $`[-0.1, 0.1]`$, in a
   random order per image, drawn once per variant from a fixed seed, rounded to 8 bits and cached, so every method reads
   the same images (`pipeline/ladder/light.py`).
 - **R-DEFECT:** the variant's defect set (`noise-512-7` or `noise-512-35`): every image except the 4 and 10 that are
@@ -68,24 +68,26 @@ on every other split, variant and seed.
 ## 5. Metrics and statistics
 
 Per run and condition (`pipeline/ladder/metrics.py`): accuracy; macro-F1; per-class recall; the confusion matrix; and
-the expected calibration error over $B = 15$ equal-width confidence bins,
+the expected calibration error over $`B = 15`$ equal-width confidence bins,
 
-$$\mathrm{ECE} = \sum_{b=1}^{B} \frac{|S_b|}{n} \left| \mathrm{acc}(S_b) - \mathrm{conf}(S_b) \right| ,$$
+```math
+\mathrm{ECE} = \sum_{b=1}^{B} \frac{|S_b|}{n} \left| \mathrm{acc}(S_b) - \mathrm{conf}(S_b) \right| ,
+```
 
-before and after a temperature $T$ that minimises the negative log-likelihood of the validation block,
-$T^\star = \arg\min_T -\sum_{i \in V} \log \mathrm{softmax}(z_i / T)_{y_i}$ (golden-section search on $\log T$). The
+before and after a temperature $`T`$ that minimises the negative log-likelihood of the validation block,
+$`T^\star = \arg\min_T -\sum_{i \in V} \log \mathrm{softmax}(z_i / T)_{y_i}`$ (golden-section search on $`\log T`$). The
 label-permutation null of each split is the same method trained on permuted training labels (seed 0); a method that beats
 its null by less than its interval has learned nothing. Across runs, the record gives the mean over folds and seeds with
-a 95 percent Student-$t$ interval, $\bar{x} \pm t_{0.975, n-1}\, s / \sqrt{n}$. Between methods, a paired bootstrap of
+a 95 percent Student-$`t`$ interval, $`\bar{x} \pm t_{0.975, n-1}\, s / \sqrt{n}`$. Between methods, a paired bootstrap of
 accuracy over the test images of the five folds pooled (each image once): 2,000 resamples, the 2.5 and 97.5 percent
 quantiles of the difference.
 
 Out-of-distribution scores (higher means more novel; `pipeline/ladder/ood.py`): the Mahalanobis score
-$\min_c (f - \mu_c)^\top \Sigma^{-1} (f - \mu_c)$ with a tied covariance (Lee et al. 2018); the energy
-$-\log \sum_c e^{z_c}$ (Liu et al. 2020); the distance to the 50th nearest training feature after L2 normalisation
+$`\min_c (f - \mu_c)^\top \Sigma^{-1} (f - \mu_c)`$ with a tied covariance (Lee et al. 2018); the energy
+$`-\log \sum_c e^{z_c}`$ (Liu et al. 2020); the distance to the 50th nearest training feature after L2 normalisation
 (Sun et al. 2022). For each, AUROC, AUPR with the novel images positive, and the false-positive rate at 95 percent
 true-positive rate, on three families: held-out lithologies (DCID-512-35 fold 0; the 35 classes in five groups of seven,
-group $g$ holding the classes numbered $n$ with $(n - 1) \bmod 5 = g$; five networks, each trained without one group),
+group $`g`$ holding the classes numbered $`n`$ with $`(n - 1) \bmod 5 = g`$; five networks, each trained without one group),
 the defect sets, and the DTD textures as non-core images.
 
 ## 6. Gates
