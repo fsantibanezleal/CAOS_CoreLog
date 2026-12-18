@@ -656,7 +656,7 @@ classes, each centre-cropped to a square and resized to 224 pixels with bicubic 
 \subsection{Data contracts}\label{sec:contracts}
 
 Every boundary between two stages is a contract: a schema with an example and a test on each side, so that a producer
-that drifts or a consumer that misreads fails a test instead of silently changing a result. The catalog has eleven rows,
+that drifts or a consumer that misreads fails a test instead of silently changing a result. The catalog has twelve rows,
 gathered in Table~\ref{tab:contracts}, and the schemas are summarised in Appendix~\ref{app:schemas}. Each contract
 below states its purpose, its fields with their types and units, its producer and consumers, its version and what it
 does when data are missing. Versions start at 1.0.0 and change only with the schema. A run whose record is incomplete
@@ -664,7 +664,7 @@ is never counted as a result: it is absent, and the page that would show it says
 
 \begin{table*}[!t]
 \centering
-\caption{The data contracts of the system: identifier, version, producer, consumers and behaviour on missing data. The first six are written by the offline evaluation pipeline, the next two bound the browser models, and the last three belong to the synthetic lane and the shipped samples.}
+\caption{The data contracts of the system: identifier, version, producer, consumers and behaviour on missing data. The first seven are written by the offline evaluation pipeline, the next two bound the browser models, and the last three belong to the synthetic lane and the shipped samples.}
 \label{tab:contracts}
 \small
 \begin{tabular}{@{}p{3.1cm}p{0.9cm}p{3.4cm}p{3.6cm}p{5.0cm}@{}}
@@ -673,10 +673,11 @@ Contract & Version & Producer & Consumers & Missing-data behaviour \\
 \midrule
 \texttt{corelog.dcid-splits/v2} & 2.0.0 & the data study (\texttt{study}) & every training and evaluation run & unreadable index is \texttt{-}, in neither side \\
 \texttt{corelog.train-manifest/v1} & 1.0.0 & each training run & the ladder record, the report & run without a manifest is not recorded \\
-\texttt{corelog.ladder/v1} & 1.0.0 & the evaluation stage & Benchmark page, docs, report & method with no record shown as not measured \\
-\texttt{corelog.sequence/v1} & 1.0.0 & the sequence evaluation & strip-log views, report & lane not run is absent; pooled outcome only from one run over all lanes \\
-\texttt{corelog.bs1/v1} & 1.0.0 & the pretraining analysis & the report, its manuscript & fold or seed without a run is left out and counted \\
-\texttt{corelog.ood/v1} & 1.0.0 & the out-of-distribution scoring & feature-space view, report & family without networks is not scored \\
+\texttt{corelog.ladder/v1} & 1.1.0 & the evaluation stage & Benchmark page, docs, report & method with no record shown as not measured \\
+\texttt{corelog.sequence/v1} & 1.2.0 & the sequence evaluation & strip-log views, report & lane not run is absent; pooled outcome only from one run over all lanes \\
+\texttt{corelog.bs1/v1} & 1.2.0 & the pretraining analysis & the report, its manuscript & fold or seed without a run is left out and counted \\
+\texttt{corelog.bs1-run/v1} & 1.0.0 & each pretraining-arm run & the reuse check, the report & run without a matching manifest is run again \\
+\texttt{corelog.ood-ladder/v1} & 1.0.0 & the out-of-distribution scoring & feature-space view, report & family without networks is not scored \\
 parity record & 1.0.0 & the parity check & the shipping check, Benchmark page & a model without parity does not ship \\
 browser model input and output & 1.0.0 & the ONNX export & the page, the parity check & a different name or shape fails the export \\
 case manifest and trace & existing & the bake & the application & ill-formed records rejected with a reason \\
@@ -750,17 +751,37 @@ Required fields are the network family and variant, the folds and seeds used, th
 the labelled crops per class of the largest count, the uncalibrated generator's ranges, the \texttt{curve}, the
 \texttt{macro\_f1\_gain\_over\_imagenet} and the \texttt{ablation}. The curve has one entry per arm
 (ImageNet initialisation, calibrated with alignment, calibrated alone, uncalibrated with alignment and uncalibrated
-alone) and per label count (10, 100, 1000 or all), each with a mean and a 95 percent interval of the macro-F1 and of the
+alone) and per label count (0, 10, 100, 1000 or all; the ImageNet arm has no count of 0), each with a mean and a 95 percent interval of the macro-F1 and of the
 accuracy on the clean, lighting-change and defect conditions. A gain has a difference, an interval, the runs
 counted and the resamples (at least 100). The first hypothesis block carries its outcome (supported or refuted), the label
 counts with a gain and the rule as text of at least 40 characters; the second carries the ladder method compared, the
 two accuracy-drop differences and its outcome. The producer is the analysis command of the pretraining module and the
 consumers are the report and the proposed method's manuscript. A fold or seed without a run is left out of the curve and
-counted in \texttt{runs}, and the second hypothesis is absent until the ladder record names its best method.
+counted in \texttt{runs}, and the second hypothesis is absent until the ladder record names its best method. The
+ablation's three contrasts are given at every label count, 0 included, because the heads after pretraining alone are
+where calibration should matter most. An optional \texttt{feature\_gap} block holds, per arm and analogue set, the mean
+gap and the covariance gap between generated and real training-side features with their intervals over folds and seeds,
+the share of classes where the calibrated set lies closer than the uncalibrated one, and the share of cases where the
+bound of the pretraining manuscript's proposition holds; it is absent until the feature measurement has run.
+
+\subsubsection{The pretraining run manifest}\label{sec:contract-bs1-run}
+
+The manifest \texttt{corelog.bs1-run/v1} is one JSON file per fine-tuning run of a pretraining arm, in
+\texttt{data/derived/ladder/bs1-runs/}, named after the run: the arm, the labelled crops per class, the block fold and
+the seed. Its required fields are the run name, the arm, the label count (an integer or ``all''), the fold, the seed, the
+network family and variant, the learning rate the ladder chose on that fold's validation block, the pretraining it
+started from (the weights file, the SHA-256 of the weights and the pretraining seed, or null for the ImageNet arm), the
+SHA-256 of the sorted indices of the labelled crops (null at a count of 0), the optimiser steps, the wall time in seconds,
+the peak GPU memory in megabytes, the software versions, the path of the stored outputs and their SHA-256, and a flag that
+says whether the manifest was written at run time. The producer is the run itself, which writes the manifest right
+after its outputs, and a backfill command that writes one for an older output from the output and the ladder's
+selection, with the peak memory null and the flag false. The consumers are the reuse check, which keeps an output only
+when its manifest names the same learning rate and the same pretraining weights as the run asked for now, and the
+report's cost table. An output without a manifest, or whose manifest disagrees, is run again.
 
 \subsubsection{The out-of-distribution record}\label{sec:contract-ood}
 
-The record \texttt{corelog.ood/v1} holds three scores on three families of novel images. Its fields are
+The record \texttt{corelog.ood-ladder/v1} holds three scores on three families of novel images. Its fields are
 the backbone, the scores (Mahalanobis, energy and nearest-neighbour distance, each defined by its method) and the
 description of the non-core source, with a note of its archive hash. The families are held-out lithologies,
 defect sets and non-core textures. Each family has the mean of every score over its networks and one entry per network,
@@ -768,8 +789,8 @@ and each score is an object with the AUROC, the AUPR and the false-positive rate
 $[0,1]$. The producer is the scoring command of the out-of-distribution module, and the record is copied into the
 ladder record. Its consumers are the feature-space view of the application and the report. A family whose networks are
 missing is not scored, and then the ladder record has no \texttt{ood} key. The shipped detector statistics of
-Section~\ref{sec:contract-detector} carry the same schema string for a different content, a difference recorded in
-Section~\ref{sec:limitations}.
+Section~\ref{sec:contract-detector} keep the identifier \texttt{corelog.ood/v1} for their different content; the
+evaluation's record was renamed so that the two never share an identifier.
 
 \subsubsection{The parity record}\label{sec:contract-parity}
 
@@ -2201,8 +2222,7 @@ The shipped lithology network is trained on synthetic core and reaches 0.8878 on
 the 0.9916 of the frozen ImageNet backbone, so the page's own network is not the strongest model of the report; it is kept
 because it runs in the browser within the size budget. The nearest-centroid logits in the offline port omit the factor 0.6
 that the browser applies to the squared distance, so the two rank classes identically and differ in the softmax; the parity
-record, not yet written, is the place where this difference will be measured. Two artefacts carry the schema string of the
-out-of-distribution contract (Section~\ref{sec:contract-ood}), and the exported lithology network emits its feature vector
+record, not yet written, is the place where this difference will be measured. The exported lithology network emits its feature vector
 only after the benchmark re-exports it, which makes the run order of the training and the benchmark part of the contract
 (Section~\ref{sec:repro}). The dollar figures of the introduction come from the cited agencies' pages in their own currency
 and are not converted.
@@ -2257,14 +2277,15 @@ corelog.train-manifest/v1 & Training run provenance & \ref{sec:contract-manifest
 corelog.ladder/v1 & Per-method, per-fold metrics & \ref{sec:contract-ladder} \\
 corelog.sequence/v1 & Contact localisation results & \ref{sec:contract-sequence} \\
 corelog.bs1/v1 & Pretraining arms and hypotheses & \ref{sec:contract-bs1} \\
-corelog.ood/v1 & Out-of-distribution scores & \ref{sec:contract-ood} \\
+corelog.bs1-run/v1 & One pretraining-arm run & \ref{sec:contract-bs1-run} \\
+corelog.ood-ladder/v1 & Out-of-distribution scores & \ref{sec:contract-ood} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 Table~\ref{tab:schema-ids} gives the identifiers, and the remaining contracts, those of the browser model, the case manifest and trace, the real-image attribution
 and the detector statistics, are described in Section~\ref{sec:contracts} but have no schema file of their own at the time of writing; the contracts catalog marks the parity schema as still to be written.
-A consumer of the records therefore validates the six listed schemas mechanically and the others by the tests that read them. The version suffix of every identifier is part of
+A consumer of the records therefore validates the seven listed schemas mechanically and the others by the tests that read them. The version suffix of every identifier is part of
 the contract: a change that removes or renames a field raises the suffix, a change that adds an optional field does not, and a record with a suffix that the reader does not know is refused instead of being read as the nearest version.
 The split schema carries the suffix v2 in the catalog and in the schema file, and Table~\ref{tab:schema-ids} lists that identifier.
 
