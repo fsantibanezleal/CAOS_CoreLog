@@ -12,8 +12,8 @@ methods=("$@")
 [ ${#methods[@]} -eq 0 ] && methods=(nearest_centroid dinov2_vits14_linear random_forest svm_rbf)
 py="$here/.venv-precompute/Scripts/python.exe"; [ -x "$py" ] || py="$here/.venv-precompute/bin/python"
 cd "$here/data-pipeline"
-timeout 14400 "$py" -m pipeline.ladder.light
-timeout 14400 "$py" -m pipeline.ladder.classical features --dino
+timeout 14400 "$py" -m pipeline.ladder.light --workers "${CORELOG_LIGHT_WORKERS:-4}"   # each worker imports torch: about 1.5 GB of commit
+timeout 14400 "$py" -m pipeline.ladder.classical features --dino --workers "${CORELOG_FEATURE_WORKERS:-12}"
 for m in "${methods[@]}"; do
   echo "== $m select $(date -Is)"
   timeout 21600 "$py" -m pipeline.ladder.classical select --method "$m"

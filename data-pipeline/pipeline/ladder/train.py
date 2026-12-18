@@ -99,12 +99,12 @@ class Data:
     """One variant in memory: its crops, layout, the defect set and the R-LIGHT factors."""
 
     def __init__(self, training: Path, variant: str):
-        arr, members = load_cache(training, variant)
-        self.x = np.ascontiguousarray(arr)            # ~5.3 GB of uint8 in memory: random batches without disk reads
+        # memory maps: the crops are read through the page cache, so a run commits no private copy of them
+        self.x, members = load_cache(training, variant)
         self.lay = S.layout(members, variant)
-        narr, nmem = load_cache(training, NOISE[variant])
+        self.noise_x, nmem = load_cache(training, NOISE[variant])
         keep = ~defect_duplicates(variant, nmem)
-        self.noise_x = np.ascontiguousarray(narr[keep])
+        self.noise_idx = np.flatnonzero(keep)
         pos = {c: k for k, c in enumerate(self.lay.classes)}
         self.noise_y = np.array([pos[m.split("/")[3]] for m, k in zip(nmem, keep) if k], dtype=np.int64)
         self.noise_excluded = int((~keep).sum())
@@ -266,7 +266,7 @@ def run(family: str, data: Data, split: str, seed: int, lr: float, null: bool, e
     out["test_logits"], ft = infer(net, data.x, test)
     if not null:
         out["light_logits"], _ = infer(net, data.light_x, test)
-        out["defect_logits"], fd = infer(net, data.noise_x, np.arange(len(data.noise_x)))
+        out["defect_logits"], fd = infer(net, data.noise_x, data.noise_idx)
         if keep_f:
             _, ftr = infer(net, data.x, tr)
             out.update(f_train=ftr, train_idx=tr, f_val=fv, f_test=ft, f_defect=fd)
@@ -293,7 +293,7 @@ def run(family: str, data: Data, split: str, seed: int, lr: float, null: bool, e
         "subset_reason": "the validation block and its guard are taken from the training side (SDD Statistics: "
                          "hyperparameters and the temperature are chosen on it only); the guard images of the block "
                          "split are in neither side by construction",
-        "defect_set": {"variant": NOISE[data.lay.variant], "n": int(len(data.noise_x)),
+        "defect_set": {"variant": NOISE[data.lay.variant], "n": int(len(data.noise_idx)),
                        "excluded_byte_identical_to_base": data.noise_excluded} if not null else None,
         "light": {**LIGHT, "input": "cache"} if not null else None,
         "preprocessing": {"input": "224 px crops from crops224-<variant> (PIL bicubic from 512 px), RGB in [0, 1], "

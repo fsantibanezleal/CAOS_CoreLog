@@ -1,0 +1,49 @@
+"""The sequence lane (pipeline/ladder/sequences.py): R-SEQ is built as the SDD states, and the baselines and contact
+metrics give known answers on planted sequences."""
+import numpy as np
+import pytest
+
+from pipeline.ladder import sequences as Q
+from pipeline.ladder import split as S
+
+
+def test_contact_metrics_on_a_planted_sequence():
+    truth = np.array([0] * 10 + [1] * 10 + [2] * 10)          # contacts at 10 and 20
+    seq = Q.Sequence(np.arange(30), truth, np.array([10, 20]))
+    exact = Q.score(seq, truth)
+    assert exact == {"contact_error": 0.0, "false_contacts_per_100": 0.0, "interval_f1": 1.0, "accuracy": 1.0}
+    shifted = np.array([0] * 12 + [1] * 10 + [2] * 8)          # both contacts 2 late
+    s = Q.score(seq, shifted)
+    assert s["contact_error"] == 2.0 and s["false_contacts_per_100"] == 0.0 and s["interval_f1"] == 1.0
+    noisy = truth.copy()
+    noisy[5] = 2                                               # one stray crop: two false contacts, one extra interval
+    s = Q.score(seq, noisy)
+    assert s["false_contacts_per_100"] == pytest.approx(100 * 2 / 30, abs=1e-4)
+    assert s["interval_f1"] == pytest.approx(2 * (3 / 5) * 1.0 / (3 / 5 + 1.0), abs=1e-4)
+
+
+def test_majority_and_viterbi_remove_a_stray_crop_and_keep_the_contact():
+    truth = np.array([0] * 15 + [1] * 15)
+    pred = truth.copy()
+    pred[[4, 22]] = [1, 0]
+    assert (Q.majority(pred, 5, 2) == truth).all()
+    prob = np.full((30, 2), 0.1)
+    prob[np.arange(30), pred] = 0.9
+    assert (Q.viterbi(prob, np.array([0.5, 0.5]), 0.95) == truth).all()
+
+
+def test_rseq_uses_one_side_only_has_exact_contacts_and_never_reuses_a_crop():
+    variant = "DCID-512-35"
+    lay = S.layout(S.members_from_splits(variant), variant)
+    role = S.roles(lay, "block-1")
+    seqs = Q.build(lay.label, lay.rank, role, S.TEST, n_seq=40, seed=0)
+    assert len(seqs) == 40
+    used = np.concatenate([s.idx for s in seqs])
+    assert len(used) == len(set(used.tolist()))
+    for s in seqs:
+        assert (role[s.idx] == S.TEST).all()
+        assert (lay.label[s.idx] == s.label).all()
+        assert (s.contacts == np.flatnonzero(np.diff(s.label) != 0) + 1).all()
+        for a, b, c in Q.intervals_of(s.label):           # each interval is consecutive in its class's source order
+            r = np.sort(lay.rank[s.idx[a:b]])
+            assert (np.diff(r) == 1).all()

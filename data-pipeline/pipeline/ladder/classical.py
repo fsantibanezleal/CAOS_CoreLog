@@ -102,37 +102,31 @@ def l2_features(img: np.ndarray) -> np.ndarray:
 
 
 _ARR: np.ndarray | None = None
-_LIGHT: tuple | None = None
 
 
-def _init(path: str, n: int, lit_factors: tuple | None) -> None:
-    global _ARR, _LIGHT
-    import torch
-    torch.set_num_threads(1)
+def _init(path: str, n: int) -> None:
+    global _ARR
     _ARR = np.memmap(path, dtype=np.uint8, mode="r", shape=(n, SIZE, SIZE, 3))
-    _LIGHT = lit_factors
 
 
 def _both(i: int) -> tuple[np.ndarray, np.ndarray]:
     img = np.array(_ARR[i])
-    if _LIGHT is not None:
-        img = light.apply(img, i, _LIGHT)
     return l1_features(img), l2_features(img)
 
 
 def hand_features(training: Path, out: Path, variant: str, workers: int) -> None:
     """L-1 and L-2 features of the clean crops, of the crops under R-LIGHT (base variants) and of the defect set."""
     out.mkdir(parents=True, exist_ok=True)
-    jobs = [(variant, False, "clean"), (variant, True, "light"), (T.NOISE[variant], False, "defect")]
-    for v, lit, tag in jobs:
+    jobs = [(variant, "clean"), (variant, "light"), (T.NOISE[variant], "defect")]
+    for v, tag in jobs:
         dest = out / f"hand-{variant}-{tag}.npz"
         if dest.exists():
             continue
-        arr_p, _ = cache_paths(training, v)
+        arr_p = light.light_path(training, v) if tag == "light" else cache_paths(training, v)[0]
         _, members = load_cache(training, v)
         n = len(members)
         t0 = time.time()
-        with Pool(workers, initializer=_init, initargs=(str(arr_p), n, light.factors(n) if lit else None)) as pool:
+        with Pool(workers, initializer=_init, initargs=(str(arr_p), n)) as pool:
             res = pool.map(_both, range(n), chunksize=64)
         np.savez(dest, l1=np.stack([r[0] for r in res]), l2=np.stack([r[1] for r in res]),
                  member=np.array(members))
@@ -153,7 +147,7 @@ def dino_features(training: Path, out: Path, variant: str) -> None:
     idx = np.arange(len(data.x))
     _, clean = T.infer(net, data.x, idx)
     _, lit = T.infer(net, data.light_x, idx)
-    _, defect = T.infer(net, data.noise_x, np.arange(len(data.noise_x)))
+    _, defect = T.infer(net, data.noise_x, data.noise_idx)
     np.savez(dest, clean=clean, light=lit, defect=defect)
     print(f"{variant} dino: {len(idx)} crops", flush=True)
 
