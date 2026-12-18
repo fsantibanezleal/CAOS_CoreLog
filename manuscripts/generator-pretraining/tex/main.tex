@@ -788,8 +788,8 @@ of its targets and the earlier measurement that a head over the features of a ne
 differed in backbone and resolution~\cite{santibanez2026corelog}. The measurements that decide it are the ablation contrasts of Section~\ref{sec:design}, which credit calibration with and without alignment, and a measurement of the feature
 distances of Equation~\eqref{eq:w2gauss} between generated and real crops for each arm.
 % PLANNED: figure fig:feature-gap, the mean gap and the covariance gap of Equation (w2gauss) between generated and real
-% training-side features, per arm and fold. It needs the pretrained weights of the five arms (models root, pretrain-<arm>-<fold>.pt)
-% and the cached crops, and a script that is not yet written; it is listed in figures/PLANNED.md as an analysis the record does not hold.
+% training-side features, per arm, from bs1.json feature_gap (written by `python -m pipeline.ladder.bs1 gap` and `bs1 analyse`;
+% drawn by scripts/manuscript_results.py fig_feature_gap). The text then states cal_closer_than_uncal and bound_holds_share.
 
 \subsection{Conditions and limits of the argument}\label{sec:theory-limits}
 
@@ -905,7 +905,7 @@ The interval treats test crops as the sampling unit within each fold and does no
 
 \subsection{Ablation contrasts}\label{sec:ablation-design}
 
-Beside the gain of each arm over the ImageNet arm, three paired contrasts at every label count credit each part of the method (Table~\ref{tab:contrasts}). The same bootstrap and the same fold, seed and crop pairing serve every contrast: both arms of a contrast see the same labelled crops at a given fold and seed and the same resampled test crops in every draw, so the interval measures the difference and not the sum of two independent variances. The first contrast says whether measuring the target adds anything once alignment is present, the second whether alignment adds anything once the generator is calibrated, and the third whether calibration matters without alignment. If calibration mattered only without alignment, the first contrast would be near zero and the third positive, meaning that alignment removes the shift that calibration removes; if alignment helped only with the uncalibrated generator, the second contrast would be near zero.
+Beside the gain of each arm over the ImageNet arm, three paired contrasts at every label count, 0 included, credit each part of the method (Table~\ref{tab:contrasts}). The same bootstrap and the same fold, seed and crop pairing serve every contrast: both arms of a contrast see the same labelled crops at a given fold and seed and the same resampled test crops in every draw, so the interval measures the difference and not the sum of two independent variances. The first contrast says whether measuring the target adds anything once alignment is present, the second whether alignment adds anything once the generator is calibrated, and the third whether calibration matters without alignment. If calibration mattered only without alignment, the first contrast would be near zero and the third positive, meaning that alignment removes the shift that calibration removes; if alignment helped only with the uncalibrated generator, the second contrast would be near zero. At a count of 0 the network is the pretrained one with the head it learned on generated crops, so the contrasts there measure what calibration and alignment give before any real label is seen.
 
 \begin{table}[!t]
 \caption{The three paired ablation contrasts. Each row subtracts a reference arm from a comparison arm in macro-F1 at every label count, using the interval of Equation~\eqref{eq:delta}; the last column names what a positive contrast credits.}
@@ -936,7 +936,7 @@ Calibrated & Uncalibrated & calibration alone \\
 %  - Figure fig:robust: the accuracy drop from clean to lighting and to defects, per method, with the interval of D_c.
 %  - Section Results: the reading of each table and figure, and whether each hypothesis held, with the rule of Section hypotheses.
 %  - Section Ablation: table tab:ablation from ablation.cal_coral_minus_uncal_coral, ablation.cal_coral_minus_cal and ablation.cal_minus_uncal,
-%    each at k in {10,100,1000,all}, fields diff, lo, hi; one paragraph per contrast; the credit statement of Section ablation-design.
+%    each at k in {0,10,100,1000,all}, fields diff, lo, hi; one paragraph per contrast; the credit statement of Section ablation-design.
 %  - Section Discussion: why the results are what they are, per-class recall of the arms (to be read from the stored logits), failure cases,
 %    the negative results, what the result implies for a site with few labels. Written only after the Results section exists.
 %  - Section Conclusions: the finding with its numbers and the next steps. The Abstract result sentences and the title are re-derived from the same record.
