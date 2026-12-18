@@ -98,7 +98,8 @@ def plan(kind: str, fold: int, classes: list[str]) -> dict:
     for it in items:
         it["family"] = FAMILIES[it["cls"]]
         it["seed"] = int(rng.integers(1, 2**31 - 1))
-    return {"size": SIZE, "kind": kind, "fold": fold, "items": items}
+    # the uncalibrated set is one file shared by every fold: a fold number in its plan would re-render it per fold
+    return {"size": SIZE, "kind": kind, "fold": fold if kind == "cal" else None, "items": items}
 
 
 source_hash = T.source_hash
