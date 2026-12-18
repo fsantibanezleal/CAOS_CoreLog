@@ -71,7 +71,10 @@ def render(procs: int = 6) -> tuple[np.ndarray, dict, dict]:
     n_strips = sum(h["trays"] * h["channels"] for h in p["holes"])
     if not (out.exists() and truth_p.exists() and plan_p.exists()
             and json.loads(plan_p.read_text(encoding="utf-8")) == p):
-        plan_p.write_text(json.dumps(p), encoding="utf-8")
+        # the plan is the key of the strips and the truth: put in place last (strips, then truth, then plan), so a render
+        # cut off at any step leaves the old key or none, never a new key over old data (re-review 2026-12-18, N3)
+        plan_tmp, truth_tmp = plan_p.with_suffix(".json.tmp"), truth_p.with_suffix(".json.tmp")
+        plan_tmp.write_text(json.dumps(p), encoding="utf-8")
         tmp = out.with_suffix(".tmp")
         np.memmap(tmp, dtype=np.uint8, mode="w+", shape=(n_strips, HEIGHT, WIDTH, 3)).flush()
         t0 = time.time()
@@ -79,7 +82,7 @@ def render(procs: int = 6) -> tuple[np.ndarray, dict, dict]:
         step = -(-n // procs)
         starts = list(range(0, n, step))
         jobs = [subprocess.Popen(["node", "--import", "tsx", "../data-pipeline/pipeline/science/gen_holes.mjs",
-                                  str(plan_p), str(tmp), str(s), str(min(s + step, n))], cwd=FRONTEND)
+                                  str(plan_tmp), str(tmp), str(s), str(min(s + step, n))], cwd=FRONTEND)
                 for s in starts]
         if any(j.wait(timeout=6 * 3600) != 0 for j in jobs):
             raise RuntimeError("rendering the S-SEQ holes failed")
@@ -88,8 +91,10 @@ def render(procs: int = 6) -> tuple[np.ndarray, dict, dict]:
             part = Path(f"{tmp}.truth-{s}.json")
             truth.update(json.loads(part.read_text(encoding="utf-8")))
             part.unlink()
-        truth_p.write_text(json.dumps(truth), encoding="utf-8")
+        truth_tmp.write_text(json.dumps(truth), encoding="utf-8")
         os.replace(tmp, out)
+        os.replace(truth_tmp, truth_p)
+        os.replace(plan_tmp, plan_p)
         print(f"S-SEQ: {n} holes, {n_strips} channels in {time.time() - t0:.0f} s", flush=True)
     strips = np.memmap(out, dtype=np.uint8, mode="r", shape=(n_strips, HEIGHT, WIDTH, 3))
     return strips, json.loads(truth_p.read_text(encoding="utf-8")), p

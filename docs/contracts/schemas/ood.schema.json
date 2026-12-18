@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "corelog.ood-ladder/v1",
+  "$id": "https://github.com/fsantibanezleal/CAOS_CoreLog/docs/contracts/schemas/ood.schema.json",
   "title": "L-8: three out-of-distribution scores on three families of novel images, per network and averaged",
   "type": "object",
   "required": [

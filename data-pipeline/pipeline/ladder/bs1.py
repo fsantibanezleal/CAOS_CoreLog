@@ -125,18 +125,23 @@ def render(kind: str, fold: int, classes: list[str], procs: int) -> tuple[np.nda
     p["generator_sha256"] = source_hash(FRONTEND / "src" / "cv" / "analogues.ts", FRONTEND / "src" / "cv" / "rng.ts",
                                         ROOT / "data-pipeline" / "pipeline" / "science" / "gen_analogues.mjs")
     if not (plan_p.exists() and out.exists() and json.loads(plan_p.read_text(encoding="utf-8")) == p):
-        plan_p.write_text(json.dumps(p), encoding="utf-8")
+        # the plan is the key of the data: the node jobs read it from a temporary name and it is put in place only after
+        # the data is, so a render cut off at any step leaves the old key (or none), never a new key over old data
+        # (re-review 2026-12-18, N3)
+        plan_tmp = plan_p.with_suffix(".json.tmp")
+        plan_tmp.write_text(json.dumps(p), encoding="utf-8")
         n = len(p["items"])
         tmp = out.with_suffix(".tmp")
         np.memmap(tmp, dtype=np.uint8, mode="w+", shape=(n, SIZE, SIZE, 3)).flush()
         t0 = time.time()
         step = -(-n // procs)
         jobs = [subprocess.Popen(["node", "--import", "tsx", "../data-pipeline/pipeline/science/gen_analogues.mjs",
-                                  str(plan_p), str(tmp), str(s), str(min(s + step, n))], cwd=FRONTEND)
+                                  str(plan_tmp), str(tmp), str(s), str(min(s + step, n))], cwd=FRONTEND)
                 for s in range(0, n, step)]
         if any(j.wait(timeout=6 * 3600) != 0 for j in jobs):
             raise RuntimeError(f"rendering {tag} failed")
         os.replace(tmp, out)
+        os.replace(plan_tmp, plan_p)
         print(f"analogues {tag}: {n} crops in {time.time() - t0:.0f} s", flush=True)
     p = json.loads(plan_p.read_text(encoding="utf-8"))
     pos = {c: k for k, c in enumerate(classes)}
@@ -168,6 +173,43 @@ def sha256_file(path: Path) -> str:
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
     return h.hexdigest()
+
+
+def analogue_plan_sha256(kind: str, fold: int) -> str:
+    """The SHA-256 of the plan file of an analogue set (its key, written after the set's data): what a pretraining on
+    that set records, so it is reused only for the same set."""
+    tag = f"{kind}-{fold}" if kind == "cal" else "uncal"
+    return sha256_file(dirs()[0] / f"analogues-{tag}.json")
+
+
+def pretrain_is_current(w: Path, arm: str, fold: int, seed: int, plan_sha: str) -> bool:
+    """Whether the weights file `w` are the pretraining of this arm, fold and seed on the analogue set whose plan hashes
+    to `plan_sha`, with today's PRETRAIN settings. A record without the keys (written before they existed) is stale
+    (re-review 2026-12-18, N5)."""
+    meta_p = w.with_suffix(".json")
+    if not (w.exists() and meta_p.exists()):
+        return False
+    meta = json.loads(meta_p.read_text(encoding="utf-8"))
+    return (meta.get("plan_sha256") == plan_sha and meta.get("settings") == PRETRAIN
+            and meta.get("pretrain_seed") == pretrain_seed(fold, seed))
+
+
+def output_is_current(name: str, lr: float, pretrain_file: str | None) -> bool:
+    """Whether the run's .npz is the result of the fine-tuning asked for now: its `corelog.bs1-run/v1` manifest exists
+    and records the same learning rate and, for a pretrained arm, the same pretraining file with the same SHA-256 of
+    its weights as the file on disk. No manifest, or a disagreement, means the run is redone (re-review N5)."""
+    _, data_dir, w_dir = dirs()
+    man_p = MANIFESTS / f"{name}.json"
+    if not ((data_dir / f"{name}.npz").exists() and man_p.exists()):
+        return False
+    man = json.loads(man_p.read_text(encoding="utf-8"))
+    if man.get("run") != name or not np.isclose(man.get("lr", -1.0), lr):
+        return False
+    pre = man.get("pretrain")
+    if pretrain_file is None:
+        return pre is None
+    w = w_dir / pretrain_file
+    return bool(pre) and w.exists() and pre.get("weights") == pretrain_file and pre.get("weights_sha256") == sha256_file(w)
 
 
 def run_manifest(name: str, arm: str, k, fold: int, seed: int, lr: float, steps: int, wall_seconds: float,
@@ -387,7 +429,8 @@ def run_fold(fold: int, seeds: list[int], procs: int, lr: float) -> list[dict]:
                 # one pretraining per fold and seed, so the fold's seeds are independent replicates of the whole arm
                 kind, use_coral = arm.split("_")[0], arm.endswith("coral")
                 w = w_dir / f"pretrain-{arm}-{fold}-s{seed}.pt"
-                if not w.exists():
+                plan_sha = analogue_plan_sha256(kind, fold)
+                if not pretrain_is_current(w, arm, fold, seed, plan_sha):
                     t0 = time.time()
                     net, curve = pretrain(*sets[kind], data.x, real_unlab, use_coral, seed=pretrain_seed(fold, seed),
                                           n_classes=n_c)
@@ -395,6 +438,7 @@ def run_fold(fold: int, seeds: list[int], procs: int, lr: float) -> list[dict]:
                     torch.save(net.state_dict(), w)
                     (w.with_suffix(".json")).write_text(json.dumps({"arm": arm, "fold": fold, "seed": seed,
                                                                     "pretrain_seed": pretrain_seed(fold, seed),
+                                                                    "plan_sha256": plan_sha, "settings": PRETRAIN,
                                                                     "loss_curve": curve,
                                                                     "seconds": round(time.time() - t0, 1),
                                                                     **PRETRAIN}), encoding="utf-8")
@@ -404,10 +448,11 @@ def run_fold(fold: int, seeds: list[int], procs: int, lr: float) -> list[dict]:
             for k in LABELS:
                 name = f"{arm}__k{k}__block-{fold}__s{seed}"
                 out_p = data_dir / f"{name}.npz"
-                if out_p.exists() and (arm == "imagenet" or "pretrain" in np.load(out_p).files):
+                # reused only when its manifest records this rate and this pretraining's weights (re-review N5); a
+                # result without a manifest, or that disagrees with it, is fine-tuned again
+                if output_is_current(name, lr, None if arm == "imagenet" else w.name):
                     rows.append({"arm": arm, "k": k, "fold": fold, "seed": seed, "outputs": out_p.name})
                     continue
-                # a pretrained arm's result without its pretraining's name came from the shared per-fold pretraining
                 if arm == "imagenet" and k == 0:
                     continue                       # an untrained head: chance by construction, not run
                 t0 = time.time()
@@ -479,7 +524,8 @@ def analyse(folds: list[int], seeds: list[int], ladder_best: str | None) -> dict
     h1a = [k for k in (10, 100) if tests.get("cal_coral", {}).get(str(k), {}).get("lo", -1) > 0]
     ablation = {}
     for arm, ref in ABLATION:
-        ablation[f"{arm}_minus_{ref}"] = {str(k): d for k in LABELS if k != 0
+        # every label count, k = 0 included: the heads after pretraining alone are where calibration matters most
+        ablation[f"{arm}_minus_{ref}"] = {str(k): d for k in LABELS
                                          for d in [boot_f1_diff(arm, ref, k, folds, seeds, lay, n_c, load)] if d}
     rec = {"schema": "corelog.bs1/v1", "family": FAMILY, "variant": VARIANT, "folds": folds, "seeds": seeds,
            "pretrain": PRETRAIN, "finetune": FINETUNE, "per_class": PER_CLASS, "uncal": {"colour": UNCAL,
@@ -555,9 +601,12 @@ def h1b(ladder_best: str, folds, lay, load, outputs: Path, training: Path, n: in
         if not np.array_equal(z["test_idx"], lz["test_idx"]):
             raise SystemExit(f"block-{fold}: BS-1 and {ladder_best} were scored on different test images")
         y = lay.label[z["test_idx"]]
+        # the ladder's defect scores are of every kept defect image, cache order; BS-1 scored the published test side:
+        # the same images, in the same order, or the paired comparison is of different images (re-review N7)
+        if not np.array_equal(z["defect_idx"], keep[side]):
+            raise SystemExit(f"block-{fold}: BS-1's defect images are not the published test side's "
+                             f"({len(z['defect_idx'])} against {int(side.sum())})")
         dl = lz["defect_logits"].argmax(1)[side]
-        if len(dl) != len(z["defect_y"]):
-            raise SystemExit(f"block-{fold}: the defect test sides differ ({len(dl)} against {len(z['defect_y'])})")
         per_fold.append({"bs1": {"clean": z["clean"].argmax(1) == y, "light": z["light"].argmax(1) == y,
                                  "defect": z["defect"].argmax(1) == z["defect_y"]},
                          "ladder": {"clean": lz["test_logits"].argmax(1) == y, "light": lz["light_logits"].argmax(1) == y,

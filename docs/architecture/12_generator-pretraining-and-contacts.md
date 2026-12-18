@@ -59,8 +59,11 @@ whose octave sum of value noise has a lattice step of $`1.6\,\ell`$ (the step of
 correlation length, which is about the step divided by 1.6) and the measured banding direction and coherence. It adds the planar shading
 and, above a share of 0.005, dark marks, then picks the blur whose sharpness is nearest the measured one by bisection
 over $`\sigma \in \{0, 0.5, 0.75, 1, 1.5, 2, 3\}`$. Last, it rescales contrast on the unmarked pixels and shifts the
-mean back to the measured colour. On 42 measured vectors the rendered crops' own measurements correlate with the
-targets at 0.999 for the mean, 0.974 for the contrast and 0.979 for the correlation length.
+mean back to the measured colour. On 350 calibrated analogues of fold 0 (50 per class), each measured as a real crop is,
+the rendered crops' measurements correlate with their target vectors at 1.000 for the mean colour, 0.947 for the
+contrast, 0.889 for the correlation length (which saturates above about 15 pixels), 0.879 for the shading, 0.912 for
+the dark-mark share and 0.792 for the sharpness, and only 0.18 for the banding coherence: the renderer follows colour,
+contrast, shading and marks, and the texture fields only loosely.
 
 The uncalibrated generator, the ablation, is the same renderer with each vector drawn from wide hand-set ranges
 around a colour chosen from the class name alone (`bs1.UNCAL`, `bs1.UNCAL_RANGES`). Each set holds 2,000 crops per
@@ -103,8 +106,7 @@ resample for both arms:
 ```
 
 H1a is supported when $`k = 10`$ or $`k = 100`$ gives an interval for the proposed arm whose lower end is above zero,
-and refuted otherwise. The ablations get the same test against ImageNet, and three paired contrasts at every $`k`$
-credit each part of the method: calibrated with CORAL against uncalibrated with CORAL (the calibration, given the
+and refuted otherwise. The ablations get the same test against ImageNet, and three paired contrasts at every $`k`$, including $`k = 0`$ (pretraining alone), credit each part of the method: calibrated with CORAL against uncalibrated with CORAL (the calibration, given the
 alignment), calibrated with CORAL against calibrated alone (the alignment), calibrated alone against uncalibrated alone
 (the calibration without alignment). A gain that the uncalibrated generator also reaches is credited to pretraining,
 not to calibration.
@@ -191,12 +193,17 @@ E = \frac{1}{|K|}\sum_{k \in K} \min_{\hat k \in \hat K} |k - \hat k| \quad (E =
 ```
 
 $`E`$ is one-sided: a path with a contact at every window has $`E = 0`$. The two-sided contact distance counts the
-predicted contacts too, and decides H2:
+predicted contacts too, divided by the number of true contacts, and decides H2:
 
 ```math
-D_K = \frac{\sum_{k \in K} \min_{\hat k \in \hat K} |k - \hat k| + \sum_{\hat k \in \hat K} \min_{k \in K} |k - \hat k|}{|K| + |\hat K|},
+D_K = \frac{\sum_{k \in K} \min_{\hat k \in \hat K} |k - \hat k| + \sum_{\hat k \in \hat K} \min_{k \in K} |k - \hat k|}{|K|},
 \qquad D_K = 0 \text{ if } K = \hat K = \emptyset, \qquad D_K = T \text{ if exactly one of them is empty.}
 ```
+
+Dividing by $`|K|`$ and not by $`|K| + |\hat K|`$ makes every added predicted contact add its non-negative distance: it
+lowers $`D_K`$ only by moving closer to a true contact. With a true contact at 20, a path that flickers across the
+boundary (contacts at 19, 20, 21) and a clean path one window late (a contact at 21) both score 2.0 and the exact path
+0; averaged over every contact, the flickering path scored 0.5 against the late path's 1.0.
 
 Interval F1 is the segmental F1 at IoU 0.5 (Lea et al. 2017, doi:10.1109/CVPR.2017.113): a predicted interval is a
 hit when its class equals a true interval's class and their intersection over union is at least one half, and each
@@ -206,7 +213,8 @@ true interval is matched once.
 smoothing's, each with a paired-bootstrap interval over test sequences (2,000 resamples) whose lower end is above zero,
 at an interval F1 not below either (neither F1 difference's interval lies below zero). $`E`$ and $`\mathrm{FC}_{100}`$
 are reported with the same bootstrap. The test is run on R-SEQ for each DCID variant and on S-SEQ, where each test hole
-is also listed, and once more over the test sequences of the three lanes pooled. This rule replaced, before any result,
+is also listed, and once more over the test sequences of the three lanes pooled; the per-lane verdicts are the primary ones, because
+DCID-512-7 and DCID-512-35 share photographs, so the pooled interval is not over independent sequences. This rule replaced, before any result,
 one judged on $`E`$ against the hidden Markov model alone (SDD, "Decisions recorded during the build").
 
 ### 2.5 Ablation

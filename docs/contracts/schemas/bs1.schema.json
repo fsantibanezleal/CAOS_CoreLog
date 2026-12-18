@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "corelog.bs1/v1",
+  "$id": "https://github.com/fsantibanezleal/CAOS_CoreLog/docs/contracts/schemas/bs1.schema.json",
   "title": "BS-1: defect-calibrated generator pretraining, its label-count curve, H1a, H1b and the ablation contrasts",
   "type": "object",
   "required": [
@@ -100,6 +100,22 @@
       "additionalProperties": {
         "$ref": "#/$defs/gain"
       }
+    },
+    "contrasts": {
+      "type": "object",
+      "description": "an ablation contrast per label count; k = 0 is included (pretraining alone), unlike the gain over ImageNet, which has no run at k = 0",
+      "propertyNames": {
+        "enum": [
+          "0",
+          "10",
+          "100",
+          "1000",
+          "all"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/gain"
+      }
     }
   },
   "properties": {
@@ -178,7 +194,7 @@
         "cal_minus_uncal"
       ],
       "additionalProperties": {
-        "$ref": "#/$defs/gains"
+        "$ref": "#/$defs/contrasts"
       }
     },
     "h1a": {

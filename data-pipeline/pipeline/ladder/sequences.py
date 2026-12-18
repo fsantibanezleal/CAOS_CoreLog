@@ -14,10 +14,14 @@ Baselines (L-9), both on a crop classifier's per-crop class probabilities:
 Metrics, per sequence (positions are crops along the sequence; a contact at position k lies between crops k-1 and k):
 - contact placement error: for every true contact, the distance to the nearest predicted contact (the sequence length
   when none is predicted), averaged over the true contacts. It is one-sided: a spurious predicted contact costs nothing;
-- two-sided contact distance: the mean, over every true and every predicted contact, of its distance to the nearest
-  contact of the other set (the sequence length when that set is empty): the average symmetric distance of boundary
-  evaluation, so a contact placed late and a spurious contact both cost. It chooses the baselines' and BS-2's settings
-  and decides H2 (review 2026-12-18, F2: with the one-sided error, a path that changes class at every position scores 0);
+- two-sided contact distance: the sum, over every true contact of its distance to the nearest predicted contact and
+  over every predicted contact of its distance to the nearest true one, divided by the number of true contacts (the
+  sequence length when exactly one set is empty, zero when both are): the symmetric boundary distance, so a contact
+  placed late and a spurious contact both cost, and an added predicted contact adds its non-negative distance and can
+  lower the score only by moving closer to a true contact (re-review 2026-12-18, N2: divided by every contact, a path
+  that flickers across a boundary scored 0.5 where a clean path one window late scored 1.0). It chooses the baselines'
+  and BS-2's settings and decides H2 (review 2026-12-18, F2: with the one-sided error, a path that changes class at
+  every position scores 0);
 - false contacts per 100 positions: predicted contacts farther than `tol` from every true contact;
 - interval F1 at IoU 0.5 (the segmental F1 of action segmentation, Lea et al. 2017): a predicted interval is a hit when
   its class equals a true interval's class and their intersection over union is at least 0.5, each true interval
@@ -142,13 +146,14 @@ def contact_error(true_c: np.ndarray, pred_c: np.ndarray, length: int) -> float:
 
 
 def contact_distance(true_c: np.ndarray, pred_c: np.ndarray, length: int) -> float:
-    """Average symmetric distance between the true and the predicted contacts."""
+    """Symmetric distance between the true and the predicted contacts per true contact: every true contact's distance to
+    the nearest predicted one plus every predicted contact's distance to the nearest true one, over the true count."""
     if len(true_c) == 0 and len(pred_c) == 0:
         return 0.0
     if len(true_c) == 0 or len(pred_c) == 0:
         return float(length)
     d = np.abs(true_c[:, None] - pred_c[None, :])
-    return float((d.min(axis=1).sum() + d.min(axis=0).sum()) / (len(true_c) + len(pred_c)))
+    return float((d.min(axis=1).sum() + d.min(axis=0).sum()) / len(true_c))
 
 
 def false_contacts_per_100(true_c: np.ndarray, pred_c: np.ndarray, length: int, tol: int = 2) -> float:
