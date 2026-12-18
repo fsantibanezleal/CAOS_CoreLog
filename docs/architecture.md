@@ -10,5 +10,6 @@
 - [08, the two data contracts](architecture/08_data-contracts.md)
 - [09, feature-space OOD + the DCID-fine-tuned real head](architecture/09_feature-space-ood.md)
 - [10, the DCID data study and the contiguous-block split](architecture/10_dcid-data-study.md)
+- [11, the model ladder on DCID: methods, protocol and records](architecture/11_model-ladder.md)
 
 Binding decision: [ADR-0057](../../conventions/architecture/0-archetype/ADR-0057-product-repo-archetype.md).

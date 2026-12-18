@@ -24,6 +24,7 @@ from pipeline.ladder.cache import SIZE, cache_paths
 
 SEED = 20250413
 _ARR: np.ndarray | None = None
+_OUT: np.ndarray | None = None
 _F: tuple | None = None
 
 
@@ -52,16 +53,22 @@ def light_path(training: Path, variant: str) -> Path:
     return training / f"crops{SIZE}-{variant}-light.u8"
 
 
-def _init(path: str, n: int) -> None:
-    global _ARR, _F
+def _init(path: str, out: str, n: int) -> None:
+    global _ARR, _OUT, _F
     import torch
     torch.set_num_threads(1)
     _ARR = np.memmap(path, dtype=np.uint8, mode="r", shape=(n, SIZE, SIZE, 3))
+    _OUT = np.memmap(out, dtype=np.uint8, mode="r+", shape=(n, SIZE, SIZE, 3))
     _F = factors(n)
 
 
-def _one(i: int) -> np.ndarray:
-    return apply(_ARR[i], i, _F)
+def _span(span: tuple[int, int]) -> int:
+    """Light images lo..hi-1 and write them in place (no image crosses the process boundary)."""
+    lo, hi = span
+    for i in range(lo, hi):
+        _OUT[i] = apply(_ARR[i], i, _F)
+    _OUT.flush()
+    return hi - lo
 
 
 def build(training: Path, variant: str, workers: int) -> None:
@@ -72,11 +79,13 @@ def build(training: Path, variant: str, workers: int) -> None:
     n = len(json.loads(idx_p.read_text(encoding="utf-8"))["member"])
     t0 = time.time()
     out = np.memmap(dest.with_suffix(".tmp"), dtype=np.uint8, mode="w+", shape=(n, SIZE, SIZE, 3))
-    with Pool(workers, initializer=_init, initargs=(str(arr_p), n)) as pool:
-        for k, im in enumerate(pool.imap(_one, range(n), chunksize=64)):
-            out[k] = im
     out.flush()
     del out
+    spans = [(s, min(s + 500, n)) for s in range(0, n, 500)]
+    with Pool(workers, initializer=_init, initargs=(str(arr_p), str(dest.with_suffix(".tmp")), n)) as pool:
+        done = sum(pool.imap_unordered(_span, spans))
+    if done != n:
+        raise RuntimeError(f"{variant}: {done} of {n} lit crops written")
     os.replace(dest.with_suffix(".tmp"), dest)
     print(f"{variant}: {n} lit crops in {time.time() - t0:.0f} s", flush=True)
 
