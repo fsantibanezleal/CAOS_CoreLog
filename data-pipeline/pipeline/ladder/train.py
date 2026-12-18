@@ -135,6 +135,8 @@ def defect_duplicates(variant: str, noise_members: list[str]) -> np.ndarray:
 class Batches:
     """Background gathering of uint8 batches from memory into pinned tensors (one thread, a few batches ahead)."""
 
+    RETRIES, WAIT = 20, 15.0
+
     def __init__(self, x: np.ndarray, order: np.ndarray, batch: int, drop_last: bool):
         import torch
         self.torch = torch
@@ -153,15 +155,31 @@ class Batches:
                 continue
         return False
 
+    def _gather(self, c: np.ndarray):
+        """One batch from memory; a memory shortage on the host is waited out (other jobs share it), up to RETRIES."""
+        for attempt in range(self.RETRIES + 1):
+            try:
+                return self.torch.from_numpy(self.x[c]).pin_memory()
+            except MemoryError:
+                if attempt == self.RETRIES or self.stop.is_set():
+                    raise
+                time.sleep(self.WAIT)
+
     def _fill(self) -> None:
-        for c in self.chunks:
-            if not self._put((c, self.torch.from_numpy(self.x[c]).pin_memory())):
-                return
-        self._put(None)
+        # any failure reaches the consumer: a thread that died silently would leave it waiting on the queue forever
+        try:
+            for c in self.chunks:
+                if not self._put((c, self._gather(c))):
+                    return
+            self._put(None)
+        except BaseException as e:      # noqa: BLE001
+            self._put(e)
 
     def __iter__(self):
         try:
             while (item := self.q.get()) is not None:
+                if isinstance(item, BaseException):
+                    raise RuntimeError("gathering a batch failed") from item
                 yield item
         finally:
             self.close()
