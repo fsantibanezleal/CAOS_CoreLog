@@ -1822,12 +1822,14 @@ E = \frac{1}{|\mathcal{K}|}\sum_{k \in \mathcal{K}} \min_{\hat k \in \hat{\mathc
 \end{equation}
 with $E = T$ when $\hat{\mathcal{K}}$ is empty, and
 \begin{equation}
-D_K = \frac{\sum_{k \in \mathcal{K}} \min_{\hat k \in \hat{\mathcal{K}}} |k - \hat k| + \sum_{\hat k \in \hat{\mathcal{K}}} \min_{k \in \mathcal{K}} |k - \hat k|}{|\mathcal{K}| + |\hat{\mathcal{K}}|},
+D_K = \frac{1}{|\mathcal{K}|}\Big(\sum_{k \in \mathcal{K}} \min_{\hat k \in \hat{\mathcal{K}}} |k - \hat k| + \sum_{\hat k \in \hat{\mathcal{K}}} \min_{k \in \mathcal{K}} |k - \hat k|\Big),
 \label{eq:contact-distance}
 \end{equation}
 with $D_K = 0$ when both sets are empty and $D_K = T$ when exactly one is. The one-sided error $E$ is reported but cannot
 decide a comparison: a path that places a contact at every window has $E = 0$. The two-sided distance charges a contact
-placed late and a spurious contact alike, and it chooses the baselines' and the network's settings and decides
+placed late and a spurious contact alike; it is divided by the number of true contacts, not by the number of both sets,
+so that no added contact lowers it except by bringing a true contact's nearest prediction closer (a flicker across a
+boundary would otherwise score better than a clean contact one window late), and it chooses the baselines' and the network's settings and decides
 Hypothesis 3. The interval F1 is the segmental F1 at an intersection over union of 0.5~\cite{lea2017}: a predicted interval
 is a hit when its class equals a true interval's class and
 $|I \cap \hat I| / |I \cup \hat I| \ge 0.5$, each true interval being matched once, and

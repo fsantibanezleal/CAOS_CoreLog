@@ -783,30 +783,38 @@ mean distance from each true contact to the nearest predicted one,
 E(K,\hat K)=\frac{1}{|K|}\sum_{k\in K}d(k,\hat K),\qquad d(a,S)=\min_{s\in S}|a-s|,
 \end{equation}
 with $E=T$ when $\hat K=\emptyset$ and $E=0$ when $K=\emptyset$. The two-sided contact distance adds the distance from
-each predicted contact to the nearest true one, the average symmetric distance used in boundary evaluation,
+each predicted contact to the nearest true one and divides by the number of true contacts,
 \begin{equation}\label{eq:dk}
-D_K(K,\hat K)=\frac{\sum_{k\in K}d(k,\hat K)+\sum_{\hat k\in\hat K}d(\hat k,K)}{|K|+|\hat K|},
+D_K(K,\hat K)=\frac{1}{|K|}\Big(\sum_{k\in K}d(k,\hat K)+\sum_{\hat k\in\hat K}d(\hat k,K)\Big),
 \end{equation}
-with $D_K=0$ when $K=\hat K=\emptyset$ and $D_K=T$ when exactly one of the sets is empty. The convention $T$ exceeds
-every distance two nonempty sets can attain, which is at most $T-2$, so missing every contact, or inventing contacts in
-a sequence that has none, costs at least as much as any placement.
+with $D_K=0$ when $K=\hat K=\emptyset$ and $D_K=T$ when exactly one of the sets is empty. The normaliser is the number
+of true contacts, fixed by the sequence, and not the number of both: with $|K|+|\hat K|$ in the denominator, as in the
+average symmetric distance of boundary evaluation, an extra contact placed nearer than the current mean lowers the
+average, and a path that flickers across a boundary scores better than a clean one placed one window late (truth $0^{20}1^{40}$:
+contacts at $19, 20, 21$ give $0.5$ against $1.0$ for a single contact at $21$). Under Eq.~\eqref{eq:dk} both give $2$.
+The convention $T$ charges a sequence whose contacts are all missed as one displacement of its whole length.
 
 \begin{proposition}\label{prop:one-sided}
 (i) For every $K$, the path with a contact at every position, $\hat K=\{1,\dots,T-1\}$, has $E(K,\hat K)=0$.
 (ii) For nonempty $K$ and $\hat K$, $D_K(K,\hat K)=0$ if and only if $\hat K=K$.
-(iii) For $|K|=m\ge1$ and $\hat K=\{1,\dots,T-1\}$, $D_K\ge (T-1-m)/(T-1+m)$.
+(iii) For $|K|=m\ge1$ and $\hat K=\{1,\dots,T-1\}$, $D_K\ge (T-1-m)/m$.
+(iv) For nonempty $K$ and $\hat K$ and a position $x\notin\hat K$,
+$|K|\big(D_K(K,\hat K\cup\{x\})-D_K(K,\hat K)\big)=d(x,K)-\sum_{k\in K}\big(d(k,\hat K)-d(k,\hat K\cup\{x\})\big)$, so an added
+contact that is the nearest prediction of no true contact never lowers $D_K$.
 \end{proposition}
 \begin{proof}
 (i) Every $k\in K$ lies in $\{1,\dots,T-1\}$, so its distance to the nearest predicted contact is $0$. (ii) $D_K=0$ if
 and only if every term of both sums is $0$, that is every true contact is a predicted contact and every predicted
 contact is a true contact, so the sets are equal. (iii) The first sum is $0$ by (i). In the second sum a predicted
-contact in $K$ contributes $0$ and each of the other $T-1-m$ contributes at least $1$, and the denominator is
-$m+T-1$.
+contact in $K$ contributes $0$ and each of the other $T-1-m$ contributes at least $1$, and the normaliser is $m$.
+(iv) The second sum gains the term $d(x,K)$, and each term of the first sum changes from $d(k,\hat K)$ to
+$d(k,\hat K\cup\{x\})\le d(k,\hat K)$, with equality unless $x$ is nearer to $k$ than every element of $\hat K$.
 \end{proof}
 
 Proposition~\ref{prop:one-sided}(i) is the reason the one-sided error cannot decide a comparison: a method that cuts the
 sequence at every position cannot be beaten on it, and a method that cuts more often, whatever its reason, is never
-penalised for the extra cuts. By (ii) and (iii) the two-sided distance has no such degenerate optimum, and the
+penalised for the extra cuts. By (ii) to (iv) the two-sided distance has no such degenerate optimum, and an extra cut
+pays for itself only by bringing a true contact's nearest cut closer by more than its own distance from the truth. The
 false-contacts rate (Section~\ref{sec:ed-metrics}) and the segmental F1 are reported beside it because each answers
 what the distance averages away (the count of spurious contacts, and the agreement of whole intervals).
 
