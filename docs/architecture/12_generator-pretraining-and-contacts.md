@@ -65,6 +65,8 @@ contrast, 0.889 for the correlation length (which saturates above about 15 pixel
 the dark-mark share and 0.792 for the sharpness, and only 0.18 for the banding coherence: the renderer follows colour,
 contrast, shading and marks, and the texture fields only loosely.
 
+The distance that matters for pretraining is in feature space, so `bs1 gap` measures it. For every fold, seed and arm the arm's network (eval mode, no augmentation, bf16) maps one fixed sample of real training-side crops and a sample of each analogue set to the pooled penultimate feature $`\Phi`$, at most 300 crops per class from each source, drawn with seed $`1000\cdot\text{fold}+\text{seed}`$ and the same real sample for every arm. With Gaussian surrogates $`(\mu,\Sigma)`$ of the two feature sets it reports the mean gap $`\lVert\mu_G-\mu_R\rVert^2`$, the Bures term $`d_B^2`$ and their sum, the 2-Wasserstein distance $`W_2^2`$, the CORAL value $`\lVert\Sigma_G-\Sigma_R\rVert_F^2/(4d^2)`$, and whether $`d_B^2\le\lVert\Sigma_G-\Sigma_R\rVert_F^2/(4\lambda_{\min})`$ holds, pooled and per class. The ImageNet arm gives the comparison under one fixed $`\Phi`$; each pretrained arm is measured on its own set and on the other one. `analyse` summarises the files as `feature_gap` in `bs1.json`, over the folds and seeds that have one.
+
 The uncalibrated generator, the ablation, is the same renderer with each vector drawn from wide hand-set ranges
 around a colour chosen from the class name alone (`bs1.UNCAL`, `bs1.UNCAL_RANGES`). Each set holds 2,000 crops per
 class, rendered once per fold.
