@@ -39,7 +39,7 @@ def _ladder():
                    for c in ("clean", "light", "defect")}}
     sc = {"auroc": 0.9, "aupr": 0.8, "fpr_at_95_tpr": 0.3}
     fam = {s: sc for s in ("mahalanobis", "energy", "knn")}
-    ood = {"schema": "corelog.ood/v1", "backbone": "resnet50", "scores": {k: "" for k in fam}, "non_core_source": "DTD",
+    ood = {"schema": "corelog.ood-ladder/v1", "backbone": "resnet50", "scores": {k: "" for k in fam}, "non_core_source": "DTD",
            "families": {f: {**fam, "networks": [{"network": "n", **fam}]}
                         for f in ("held_out_lithologies", "defect_sets", "non_core")}}
     pub = {"source": "Li et al. 2025", "split": "DCID's own 8:2 split", "resolution": "32 px", "in_statistics": False,

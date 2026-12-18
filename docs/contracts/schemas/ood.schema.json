@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "corelog.ood/v1",
+  "$id": "corelog.ood-ladder/v1",
   "title": "L-8: three out-of-distribution scores on three families of novel images, per network and averaged",
   "type": "object",
   "required": [
@@ -90,7 +90,7 @@
   },
   "properties": {
     "schema": {
-      "const": "corelog.ood/v1"
+      "const": "corelog.ood-ladder/v1"
     },
     "backbone": {
       "type": "string"
