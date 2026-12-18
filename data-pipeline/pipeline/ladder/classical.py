@@ -25,6 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
+from pipeline.ladder import light
 from pipeline.ladder import split as S
 from pipeline.ladder import train as T
 from pipeline.ladder.cache import SIZE, cache_paths
@@ -104,47 +105,26 @@ _ARR: np.ndarray | None = None
 _LIGHT: tuple | None = None
 
 
-def _init(path: str, n: int, light: tuple | None) -> None:
+def _init(path: str, n: int, lit_factors: tuple | None) -> None:
     global _ARR, _LIGHT
     import torch
     torch.set_num_threads(1)
     _ARR = np.memmap(path, dtype=np.uint8, mode="r", shape=(n, SIZE, SIZE, 3))
-    _LIGHT = light
-
-
-def _lit(img: np.ndarray, i: int) -> np.ndarray:
-    """R-LIGHT on one crop, the same torchvision calls and factors as train.lighting."""
-    import torch
-    import torchvision.transforms.v2.functional as TF
-    bcs, hue, order = _LIGHT
-    t = torch.from_numpy(img).permute(2, 0, 1).float() / 255.0
-    b, c, s = bcs[i]
-    ops = (lambda u: TF.adjust_brightness(u, float(b)), lambda u: TF.adjust_contrast(u, float(c)),
-           lambda u: TF.adjust_saturation(u, float(s)), lambda u: TF.adjust_hue(u, float(hue[i])))
-    for o in order[i]:
-        t = ops[o](t).clamp(0, 1)
-    return (t.permute(1, 2, 0).numpy() * 255.0 + 0.5).astype(np.uint8)
+    _LIGHT = lit_factors
 
 
 def _both(i: int) -> tuple[np.ndarray, np.ndarray]:
     img = np.array(_ARR[i])
     if _LIGHT is not None:
-        img = _lit(img, i)
+        img = light.apply(img, i, _LIGHT)
     return l1_features(img), l2_features(img)
-
-
-def light_factors(n: int) -> tuple:
-    rng = np.random.default_rng(T.LIGHT_SEED)
-    bcs = rng.uniform(0.5, 1.5, size=(n, 3))
-    h = rng.uniform(-0.1, 0.1, size=n)
-    return bcs, h, np.argsort(rng.random((n, 4)), axis=1)
 
 
 def hand_features(training: Path, out: Path, variant: str, workers: int) -> None:
     """L-1 and L-2 features of the clean crops, of the crops under R-LIGHT (base variants) and of the defect set."""
     out.mkdir(parents=True, exist_ok=True)
     jobs = [(variant, False, "clean"), (variant, True, "light"), (T.NOISE[variant], False, "defect")]
-    for v, light, tag in jobs:
+    for v, lit, tag in jobs:
         dest = out / f"hand-{variant}-{tag}.npz"
         if dest.exists():
             continue
@@ -152,7 +132,7 @@ def hand_features(training: Path, out: Path, variant: str, workers: int) -> None
         _, members = load_cache(training, v)
         n = len(members)
         t0 = time.time()
-        with Pool(workers, initializer=_init, initargs=(str(arr_p), n, light_factors(n) if light else None)) as pool:
+        with Pool(workers, initializer=_init, initargs=(str(arr_p), n, light.factors(n) if lit else None)) as pool:
             res = pool.map(_both, range(n), chunksize=64)
         np.savez(dest, l1=np.stack([r[0] for r in res]), l2=np.stack([r[1] for r in res]),
                  member=np.array(members))
@@ -172,7 +152,7 @@ def dino_features(training: Path, out: Path, variant: str) -> None:
     data = T.Data(training, variant)
     idx = np.arange(len(data.x))
     _, clean = T.infer(net, data.x, idx)
-    _, lit = T.infer(net, data.x, idx, data=data, light=True)
+    _, lit = T.infer(net, data.light_x, idx)
     _, defect = T.infer(net, data.noise_x, np.arange(len(data.noise_x)))
     np.savez(dest, clean=clean, light=lit, defect=defect)
     print(f"{variant} dino: {len(idx)} crops", flush=True)

@@ -57,7 +57,8 @@ LIGHT = {"source": "Li et al. 2025, Petroleum Science 22:3207-3228, doi:10.1016/
          "brightness": [0.5, 1.5], "contrast": [0.5, 1.5], "saturation": [0.5, 1.5], "hue": [-0.1, 0.1],
          "implementation": "torchvision.transforms.v2.functional adjust_brightness, adjust_contrast, "
                            "adjust_saturation, adjust_hue, per image, in a random order, factors uniform in the "
-                           "ranges, drawn once per variant from seed 20250413 and shared by every method"}
+                           "ranges, drawn once per variant from seed 20250413, rounded to uint8 and cached "
+                           "(pipeline/ladder/light.py); every method reads the same images"}
 LIGHT_SEED = 20250413
 
 
@@ -107,11 +108,8 @@ class Data:
         pos = {c: k for k, c in enumerate(self.lay.classes)}
         self.noise_y = np.array([pos[m.split("/")[3]] for m, k in zip(nmem, keep) if k], dtype=np.int64)
         self.noise_excluded = int((~keep).sum())
-        rng = np.random.default_rng(LIGHT_SEED)
-        n = len(self.x)
-        self.light_bcs = rng.uniform(0.5, 1.5, size=(n, 3))
-        self.light_h = rng.uniform(-0.1, 0.1, size=n)
-        self.light_order = np.argsort(rng.random((n, 4)), axis=1)
+        from pipeline.ladder import light
+        self.light_x = light.load(training, variant, len(self.x))   # R-LIGHT, read from disk at evaluation only
 
 
 def defect_duplicates(variant: str, noise_members: list[str]) -> np.ndarray:
@@ -173,35 +171,16 @@ def augment(x, gen):
     return F.grid_sample(x, grid, mode="bilinear", padding_mode="reflection", align_corners=False)
 
 
-def lighting(x, idx: np.ndarray, data: Data):
-    """R-LIGHT on a batch of clean test crops (x in [0, 1]), with the factors fixed per image."""
-    import torchvision.transforms.v2.functional as TF
-    out = []
-    for j, i in enumerate(idx):
-        im = x[j]
-        b, c, s = data.light_bcs[i]
-        ops = (lambda t: TF.adjust_brightness(t, float(b)), lambda t: TF.adjust_contrast(t, float(c)),
-               lambda t: TF.adjust_saturation(t, float(s)), lambda t: TF.adjust_hue(t, float(data.light_h[i])))
-        for o in data.light_order[i]:
-            im = ops[o](im).clamp(0, 1)
-        out.append(im)
-    import torch
-    return torch.stack(out).contiguous(memory_format=torch.channels_last)
-
-
 # ------------------------------------------------------------------------------------------------------- training
 
-def infer(net, x: np.ndarray, idx: np.ndarray, data: Data | None = None, light: bool = False, batch: int = 256):
+def infer(net, x: np.ndarray, idx: np.ndarray, batch: int = 256):
     import torch
     logits, feats = [], []
     net.eval()
     batches = Batches(x, idx, batch, drop_last=False)
     with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
         for chunk, u8 in batches:
-            xb = to_gpu(u8)
-            if light:
-                xb = lighting(xb, chunk, data)
-            lo, f = net(xb)
+            lo, f = net(to_gpu(u8))
             logits.append(lo.float().cpu().numpy())
             feats.append(f.float().cpu().numpy().astype(np.float16))
     # Batches sorts each chunk for read locality; put the outputs back in the order of idx
@@ -286,7 +265,7 @@ def run(family: str, data: Data, split: str, seed: int, lr: float, null: bool, e
     out["val_logits"], fv = infer(net, data.x, val)
     out["test_logits"], ft = infer(net, data.x, test)
     if not null:
-        out["light_logits"], _ = infer(net, data.x, test, data=data, light=True)
+        out["light_logits"], _ = infer(net, data.light_x, test)
         out["defect_logits"], fd = infer(net, data.noise_x, np.arange(len(data.noise_x)))
         if keep_f:
             _, ftr = infer(net, data.x, tr)
@@ -316,7 +295,7 @@ def run(family: str, data: Data, split: str, seed: int, lr: float, null: bool, e
                          "split are in neither side by construction",
         "defect_set": {"variant": NOISE[data.lay.variant], "n": int(len(data.noise_x)),
                        "excluded_byte_identical_to_base": data.noise_excluded} if not null else None,
-        "light": LIGHT if not null else None,
+        "light": {**LIGHT, "input": "cache"} if not null else None,
         "preprocessing": {"input": "224 px crops from crops224-<variant> (PIL bicubic from 512 px), RGB in [0, 1], "
                                    "normalised with the ImageNet mean and std", "augment": AUGMENT},
         "hyperparameters": {**RECIPE, "epochs": epochs, "batch": batch, "lr": lr, "weights": fam.weights,
@@ -392,6 +371,37 @@ def runs(family: str, variants: list[str], splits: list[str], seeds: list[int], 
             run(family, data, split, seed, lr, null, epochs, batch, outputs, weights, name)
 
 
+def relight() -> None:
+    """Re-score R-LIGHT from the cached lit crops for the runs scored before the cache existed (the first selection
+    runs; seed 0, so their weights are saved), so every run reads the same uint8 images."""
+    import torch
+
+    from pipeline.ladder import models
+    training, outputs, weights = roots()
+    data: dict = {}
+    for p in sorted(MANIFESTS.glob("*.json")):
+        man = json.loads(p.read_text(encoding="utf-8"))
+        if man.get("light") is None or man["light"].get("input") == "cache" or man["method"] not in models.FAMILIES:
+            continue
+        if not man["weights_saved"]:
+            raise SystemExit(f"{man['run']}: scored without the lit cache and its weights are not saved; run it again")
+        v = man["variant"]
+        if v not in data:
+            data = {v: Data(training, v)}
+        d = data[v]
+        net = models.build(man["method"], len(man["classes"])).cuda().to(memory_format=torch.channels_last)
+        net.load_state_dict(torch.load(weights / f"{man['run']}.pt", map_location="cuda"))
+        z = dict(np.load(outputs / f"{man['run']}.npz"))
+        z["light_logits"], _ = infer(net, d.light_x, z["test_idx"])
+        np.savez(outputs / f"{man['run']}.tmp.npz", **z)
+        os.replace(outputs / f"{man['run']}.tmp.npz", outputs / f"{man['run']}.npz")
+        man["light"] = {**LIGHT, "input": "cache"}
+        p.write_text(json.dumps(man, indent=1), encoding="utf-8")
+        print(f"{man['run']}: R-LIGHT re-scored from the lit cache", flush=True)
+        del net
+        torch.cuda.empty_cache()
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -405,9 +415,12 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--splits", nargs="*", default=list(SPLITS))
     r.add_argument("--seeds", nargs="*", type=int, default=list(SEEDS))
     r.add_argument("--no-nulls", action="store_true")
+    sub.add_parser("relight")
     a = ap.parse_args(argv)
     if a.cmd == "select":
         select(a.family, a.epochs, a.batch)
+    elif a.cmd == "relight":
+        relight()
     else:
         runs(a.family, a.variants, a.splits, a.seeds, not a.no_nulls)
 

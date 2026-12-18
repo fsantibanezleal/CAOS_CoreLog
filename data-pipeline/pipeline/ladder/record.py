@@ -97,14 +97,58 @@ def build(outputs: Path) -> dict:
         methods.append({"method": method, "ladder_id": ms[0]["ladder_id"], "method_name": ms[0]["method_name"],
                         "selection": json.loads(sel_p.read_text(encoding="utf-8")) if sel_p.exists() else {},
                         "runs": runs, "summary": summary(runs)})
+    comps = comparisons(methods, outputs, labels)
     pub = json.loads(PUBLISHED.read_text(encoding="utf-8"))
     return {"schema": "corelog.ladder/v1", "splits_sha256": sha, "conditions": CONDITIONS,
             "statistics": {"interval": "mean over runs (folds x seeds) with a 95 percent Student-t interval",
                            "ece_bins": M.ECE_BINS,
                            "temperature": "fitted on the validation block by minimising its negative log-likelihood",
                            "null": "the same method trained on permuted training labels, seed 0 of each split"},
-           "methods": methods, "published_reference": pub,
+           "methods": methods, "comparisons": comps, "published_reference": pub,
            **({"ood": json.loads(OOD.read_text(encoding="utf-8"))} if OOD.exists() else {})}
+
+
+def comparisons(methods: list[dict], outputs: Path, labels: dict) -> dict:
+    """Per variant and condition, on the block folds: the method with the highest mean macro-F1 against every other,
+    by a paired bootstrap of accuracy over the test images of the five folds pooled (each image once, seed 0)."""
+    out: dict = {}
+    for v in labels:
+        out[v] = {}
+        for c in ("clean", "light", "defect"):
+            ranked = [(m["summary"].get(v, {}).get("block", {}).get(c, {}).get("macro_f1", {}).get("mean"), m)
+                      for m in methods]
+            ranked = sorted([r for r in ranked if r[0] is not None], key=lambda r: -r[0])
+            if len(ranked) < 2:
+                continue
+            best = ranked[0][1]
+            ref = _correct(best["method"], v, c, outputs, labels)
+            rows = []
+            for _, m in ranked[1:]:
+                other = _correct(m["method"], v, c, outputs, labels)
+                if other is None or ref is None or len(other) != len(ref):
+                    continue
+                rows.append({"method": m["method"], **M.paired_bootstrap(ref, other, n=2000, seed=0)})
+            out[v][c] = {"best": best["method"], "against": rows,
+                         "reading": "diff is the best method's accuracy minus the other's; an interval that excludes "
+                                    "zero is a difference the test images support"}
+    return out
+
+
+def _correct(method: str, variant: str, cond: str, outputs: Path, labels: dict) -> np.ndarray | None:
+    """Whether each test image (five block folds pooled, seed 0) was classified right; for the defect set, the defect
+    images once per fold."""
+    y = labels[variant]
+    parts = []
+    for f in range(5):
+        p = outputs / f"{method}__{variant}__block-{f}__s0.npz"
+        if not p.exists():
+            return None
+        z = np.load(p)
+        if cond == "defect":
+            parts.append(z["defect_logits"].argmax(1) == y["defect_y"])
+        else:
+            parts.append(z[f"{'test' if cond == 'clean' else 'light'}_logits"].argmax(1) == y["label"][z["test_idx"]])
+    return np.concatenate(parts)
 
 
 def summary(runs: list[dict]) -> dict:

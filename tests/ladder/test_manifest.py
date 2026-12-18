@@ -36,7 +36,9 @@ def test_manifest_matches_the_split_and_the_record():
         role = S.roles(lay, man["split"])
         held = man.get("held_out_classes", [])
         for side, code in (("train", S.TRAIN), ("validation", S.VAL), ("test", S.TEST)):
-            used = (role == code) & ~(np.isin(lay.label, held) if side == "train" else False)
+            used = role == code
+            if side == "train" and held:
+                used &= ~np.isin(lay.label, held)
             want = np.bincount(lay.label[used], minlength=len(lay.classes)).tolist()
             assert man["counts_per_class"][side] == want, f"{man['run']}: {side} counts differ from the split"
         assert man["excluded"] == {"guard": int((role == S.GUARD).sum()),
