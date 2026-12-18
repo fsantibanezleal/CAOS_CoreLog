@@ -88,7 +88,8 @@ crops per class from the training side, $`k \in \{0, 10, 100, 1000, \text{all}\}
 at a given fold and seed, at the learning rate the ladder selected for the family on that fold's own validation
 block. A small $`k`$ trains for at least
 300 steps. The ImageNet arm is not run at $`k = 0`$: its head is untrained, so it is at chance by construction. Five
-block folds and three seeds give fifteen runs per arm and label count. Each run is scored on the fold's clean test
+block folds and three seeds give fifteen runs per arm and label count, each pretrained arm's run starting from a
+pretraining of its own fold and seed, so the fifteen are independent replicates of the whole arm. Each run is scored on the fold's clean test
 blocks, on the same blocks under the article's combined lighting change, and on the defect set's published test side.
 
 **H1a.** At each $`k`$, the macro-F1 difference between an arm and the ImageNet baseline is averaged over folds and

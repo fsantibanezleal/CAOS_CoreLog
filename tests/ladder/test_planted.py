@@ -212,3 +212,9 @@ def test_uncalibrated_plan_is_one_set_for_every_fold():
     # the uncalibrated analogues are one file shared by the folds: their plan must not depend on the fold
     classes = sorted(bs1.FAMILIES)[:3]
     assert bs1.plan("uncal", 0, classes) == bs1.plan("uncal", 3, classes)
+
+
+def test_each_fold_and_seed_has_its_own_pretraining():
+    # the 15 runs of an arm and label count are independent replicates only if no two share a pretraining
+    seeds = {bs1.pretrain_seed(f, s) for f in range(5) for s in range(3)}
+    assert len(seeds) == 15

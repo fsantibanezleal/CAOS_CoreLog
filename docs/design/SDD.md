@@ -292,6 +292,10 @@ code review of that day (CAOS_MANAGE `wip/corelog/review-ladder-code-2026-12-18.
 - **Ablation contrasts.** Beside each arm's gain over ImageNet, three paired contrasts at every label count credit each
   part of BS-1: calibrated with CORAL against uncalibrated with CORAL (the calibration, given alignment), calibrated with
   CORAL against calibrated alone (the alignment), calibrated against uncalibrated (the calibration alone).
+- **One pretraining per fold and seed.** Each of a pretrained arm's fifteen runs per label count starts from its own
+  pretraining (seed 100 times the fold plus the seed), so the interval over the fifteen runs covers the pretraining's
+  variation as well as the fine-tuning's. A first version pretrained once per fold, which made the three seeds of a fold
+  share one network and the interval narrower than five independent pretrainings justify (draft review, 2026-12-18).
 - **The calibration reads clean defects only.** The defect images whose bytes equal a base image are left out of the
   calibration as they are out of R-DEFECT.
 - **Comparisons in the ladder record.** Every method is compared with each L-1 baseline (the RBF SVM and the random

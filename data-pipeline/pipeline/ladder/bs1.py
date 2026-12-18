@@ -55,6 +55,11 @@ ABLATION = (("cal_coral", "uncal_coral"), ("cal_coral", "cal"), ("cal", "uncal")
 LADDER_RESULTS = ROOT / "data" / "derived" / "ladder" / "results.json"
 PRETRAIN = {"epochs": 4, "batch": 64, "lr": 1e-3, "coral_weight": 1.0}
 FINETUNE = {"min_steps": 300, "epochs": 8, "batch": 64}
+
+
+def pretrain_seed(fold: int, seed: int) -> int:
+    """The seed of the pretraining that a fold's fine-tuning seed starts from: one pretraining per fold and seed."""
+    return 100 * fold + seed
 # a colour per class chosen from its name alone, and wide ranges around it: the uncalibrated generator
 UNCAL = {"1.Red sandstone": (150, 85, 70), "2.Light sandstone": (200, 180, 150), "3.Gray siltstone": (125, 125, 125),
          "4.Mudstone": (100, 95, 90), "5.Granite": (180, 165, 160), "6.Basalt": (75, 75, 80),
@@ -281,28 +286,34 @@ def run_fold(fold: int, seeds: list[int], procs: int, lr: float) -> list[dict]:
     sets = {"cal": render("cal", fold, lay.classes, procs), "uncal": render("uncal", fold, lay.classes, procs)}
     rows = []
     for arm in ARMS:
-        if arm == "imagenet":
-            base_state = None
-        else:
-            kind, use_coral = arm.split("_")[0], arm.endswith("coral")
-            w = w_dir / f"pretrain-{arm}-{fold}.pt"
-            if not w.exists():
-                t0 = time.time()
-                net, curve = pretrain(*sets[kind], data.x, real_unlab, use_coral, seed=fold, n_classes=n_c)
-                w.parent.mkdir(parents=True, exist_ok=True)
-                torch.save(net.state_dict(), w)
-                (w.with_suffix(".json")).write_text(json.dumps({"arm": arm, "fold": fold, "loss_curve": curve,
-                                                                "seconds": round(time.time() - t0, 1),
-                                                                **PRETRAIN}), encoding="utf-8")
-                del net
-            base_state = torch.load(w, map_location="cuda")
-        for k in LABELS:
-            for seed in seeds:
+        for seed in seeds:
+            if arm == "imagenet":
+                base_state = None
+            else:
+                # one pretraining per fold and seed, so the fold's seeds are independent replicates of the whole arm
+                kind, use_coral = arm.split("_")[0], arm.endswith("coral")
+                w = w_dir / f"pretrain-{arm}-{fold}-s{seed}.pt"
+                if not w.exists():
+                    t0 = time.time()
+                    net, curve = pretrain(*sets[kind], data.x, real_unlab, use_coral, seed=pretrain_seed(fold, seed),
+                                          n_classes=n_c)
+                    w.parent.mkdir(parents=True, exist_ok=True)
+                    torch.save(net.state_dict(), w)
+                    (w.with_suffix(".json")).write_text(json.dumps({"arm": arm, "fold": fold, "seed": seed,
+                                                                    "pretrain_seed": pretrain_seed(fold, seed),
+                                                                    "loss_curve": curve,
+                                                                    "seconds": round(time.time() - t0, 1),
+                                                                    **PRETRAIN}), encoding="utf-8")
+                    del net
+                    print(f"pretrain-{arm}-{fold}-s{seed}", f"{time.time() - t0:.0f} s", flush=True)
+                base_state = torch.load(w, map_location="cuda")
+            for k in LABELS:
                 name = f"{arm}__k{k}__block-{fold}__s{seed}"
                 out_p = data_dir / f"{name}.npz"
-                if out_p.exists():
+                if out_p.exists() and (arm == "imagenet" or "pretrain" in np.load(out_p).files):
                     rows.append({"arm": arm, "k": k, "fold": fold, "seed": seed, "outputs": out_p.name})
                     continue
+                # a pretrained arm's result without its pretraining's name came from the shared per-fold pretraining
                 if arm == "imagenet" and k == 0:
                     continue                       # an untrained head: chance by construction, not run
                 t0 = time.time()
@@ -317,7 +328,8 @@ def run_fold(fold: int, seeds: list[int], procs: int, lr: float) -> list[dict]:
                 lo = score(net, data, test, defect_test)
                 data_dir.mkdir(parents=True, exist_ok=True)
                 np.savez(out_p, test_idx=test, clean=lo["clean"], light=lo["light"], defect_idx=defect_test,
-                         defect_y=y_defect, defect=lo["defect"], steps=steps, seconds=time.time() - t0)
+                         defect_y=y_defect, defect=lo["defect"], steps=steps, seconds=time.time() - t0,
+                         pretrain="" if arm == "imagenet" else w.name)
                 rows.append({"arm": arm, "k": k, "fold": fold, "seed": seed, "outputs": out_p.name})
                 print(name, f"{time.time() - t0:.0f} s", flush=True)
                 del net
