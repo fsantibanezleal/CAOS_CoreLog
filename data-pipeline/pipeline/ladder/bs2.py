@@ -9,8 +9,9 @@ and gives each interval the class with the largest summed class probability over
 Inputs are frozen: the penultimate features and the logits of the best ladder family's seed-0 network of each block fold
 (`train.py` saves them), so the crop classifier of the baselines and the embeddings of BS-2 come from the same network.
 Per fold: training sequences from the training side, validation sequences from the validation block (the baselines'
-window and stickiness, BS-2's threshold and epoch count are chosen there), test sequences from the test blocks; all
-R-SEQ (`sequences.build`). Hypothesis H2 is refuted unless BS-2's contact error is lower than the hidden Markov model's
+window and stickiness and BS-2's threshold are chosen there), test sequences from the test blocks; all R-SEQ
+(`sequences.build`). The synthetic lane, S-SEQ (`sseq.py`), runs the same comparison on the generator's holes, with
+held-out holes for testing, and is recorded with the same shape plus its test holes one by one. Hypothesis H2 is refuted unless BS-2's contact error is lower than the hidden Markov model's
 with a paired-bootstrap interval over sequences that excludes zero, at equal or better interval F1.
 
 Usage (precompute venv, GPU): python -m pipeline.ladder.bs2 --family <best family>
@@ -190,55 +191,94 @@ def mean(rows: list[dict]) -> dict:
     return {k: round(float(np.mean([r[k] for r in rows])), 4) for k in rows[0]}
 
 
-def run(family: str) -> dict:
-    training, outputs, _ = T.roots()
-    rec = {"schema": "corelog.sequence/v1", "family": family, "arch": ARCH, "n_sequences": N_SEQ,
-           "metrics": {"contact_error": "mean over true contacts of the distance to the nearest predicted contact, in "
-                                        "windows", "false_contacts_per_100": "predicted contacts more than 2 windows "
-                                                                             "from every true contact, per 100 windows",
-                       "interval_f1": "segmental F1 at IoU 0.5"}, "variants": {}}
-    for variant in T.VARIANTS:
-        per_fold = []
-        paired = {m: {"bs2": [], "hmm": [], "majority": []} for m in ("contact_error", "interval_f1")}
-        for fold in range(5):
-            lay, feats, logits, seqs, prior = fold_data(family, variant, fold, training, outputs)
-            n_c = len(lay.classes)
-            soft = lambda q: M.softmax(logits[q.idx])                     # noqa: E731
-            w = max(WIDTHS, key=lambda w: -np.mean([Q.score(q, Q.majority(soft(q).argmax(1), w, n_c))
-                                                   ["contact_error"] for q in seqs["val"]]))
-            p = max(STAY, key=lambda p: -np.mean([Q.score(q, Q.viterbi(soft(q), prior, p))["contact_error"]
-                                                 for q in seqs["val"]]))
-            net = train_model(seqs["train"], feats, n_c, seed=fold)
-            vals = {t: np.mean([r["contact_error"] for r in evaluate(predict(net, seqs["val"], feats, t),
-                                                                       seqs["val"])]) for t in THRESH}
-            t = min(vals, key=vals.get)
-            res = {"argmax": evaluate([soft(q).argmax(1) for q in seqs["test"]], seqs["test"]),
-                   "majority": evaluate([Q.majority(soft(q).argmax(1), w, n_c) for q in seqs["test"]], seqs["test"]),
-                   "hmm": evaluate([Q.viterbi(soft(q), prior, p) for q in seqs["test"]], seqs["test"]),
-                   "bs2": evaluate(predict(net, seqs["test"], feats, t), seqs["test"])}
-            for m in paired:
-                for k in paired[m]:
-                    paired[m][k] += [r[m] for r in res[k]]
-            per_fold.append({"fold": fold, "chosen": {"majority_width": w, "hmm_stay": p, "bs2_threshold": t},
-                             "n_test_sequences": len(seqs["test"]),
-                             "n_test_contacts": int(sum(len(q.contacts) for q in seqs["test"])),
-                             **{k: mean(v) for k, v in res.items()}})
-            print(variant, fold, {k: per_fold[-1][k] for k in ("majority", "hmm", "bs2")}, flush=True)
-        ce = paired["contact_error"]
-        # lower is better: the HMM's error minus BS-2's, so a positive interval supports H2
-        h2 = M.paired_bootstrap(np.array(ce["hmm"]), np.array(ce["bs2"]), n=2000, seed=0)
-        h2_maj = M.paired_bootstrap(np.array(ce["majority"]), np.array(ce["bs2"]), n=2000, seed=0)
-        f1 = paired["interval_f1"]
-        f1_d = M.paired_bootstrap(np.array(f1["bs2"]), np.array(f1["hmm"]), n=2000, seed=0)
-        rec["variants"][variant] = {
-            "folds": per_fold,
-            "mean": {k: mean([f[k] for f in per_fold]) for k in ("argmax", "majority", "hmm", "bs2")},
+def lane(folds) -> dict:
+    """One lane's record: per fold, the baselines' window and stickiness and BS-2's threshold chosen on the validation
+    sequences, the four methods scored on the test sequences; H2 by paired bootstrap over all test sequences.
+    `folds` yields (fold, n_classes, feats, soft, prior, seqs, extra): `soft(q)` gives the crop classifier's class
+    probabilities along sequence q, `extra` is added to the fold's row."""
+    per_fold, rows = [], {k: [] for k in ("argmax", "majority", "hmm", "bs2")}
+    for fold, n_c, feats, soft, prior, seqs, extra in folds:
+        w = max(WIDTHS, key=lambda w: -np.mean([Q.score(q, Q.majority(soft(q).argmax(1), w, n_c))
+                                               ["contact_error"] for q in seqs["val"]]))
+        p = max(STAY, key=lambda p: -np.mean([Q.score(q, Q.viterbi(soft(q), prior, p))["contact_error"]
+                                             for q in seqs["val"]]))
+        net = train_model(seqs["train"], feats, n_c, seed=fold)
+        vals = {t: np.mean([r["contact_error"] for r in evaluate(predict(net, seqs["val"], feats, t),
+                                                                   seqs["val"])]) for t in THRESH}
+        t = min(vals, key=vals.get)
+        res = {"argmax": evaluate([soft(q).argmax(1) for q in seqs["test"]], seqs["test"]),
+               "majority": evaluate([Q.majority(soft(q).argmax(1), w, n_c) for q in seqs["test"]], seqs["test"]),
+               "hmm": evaluate([Q.viterbi(soft(q), prior, p) for q in seqs["test"]], seqs["test"]),
+               "bs2": evaluate(predict(net, seqs["test"], feats, t), seqs["test"])}
+        for k in rows:
+            rows[k] += res[k]
+        per_fold.append({"fold": fold, "chosen": {"majority_width": w, "hmm_stay": p, "bs2_threshold": t},
+                         "n_test_sequences": len(seqs["test"]),
+                         "n_test_contacts": int(sum(len(q.contacts) for q in seqs["test"])),
+                         **{k: mean(v) for k, v in res.items()}, **extra(res)})
+        print(fold, {k: per_fold[-1][k] for k in ("majority", "hmm", "bs2")}, flush=True)
+    ce = {k: np.array([r["contact_error"] for r in v]) for k, v in rows.items()}
+    f1 = {k: np.array([r["interval_f1"] for r in v]) for k, v in rows.items()}
+    # lower is better: the HMM's error minus BS-2's, so a positive interval supports H2
+    h2 = M.paired_bootstrap(ce["hmm"], ce["bs2"], n=2000, seed=0)
+    h2_maj = M.paired_bootstrap(ce["majority"], ce["bs2"], n=2000, seed=0)
+    f1_d = M.paired_bootstrap(f1["bs2"], f1["hmm"], n=2000, seed=0)
+    return {"folds": per_fold,
+            "mean": {k: mean([f[k] for f in per_fold]) for k in rows},
             "h2": {"hmm_minus_bs2_contact_error": h2, "majority_minus_bs2_contact_error": h2_maj,
                    "bs2_minus_hmm_interval_f1": f1_d,
                    "verdict": "supported" if h2["lo"] > 0 and f1_d["hi"] >= 0 else "refuted",
                    "rule": "refuted unless BS-2's contact error is lower than the hidden Markov model's with a "
                            "paired-bootstrap interval over test sequences that excludes zero, at equal or better "
                            "interval F1 (the F1 difference's interval does not lie below zero)"}}
+
+
+def real_folds(family: str, variant: str, training: Path, outputs: Path):
+    for fold in range(5):
+        lay, feats, logits, seqs, prior = fold_data(family, variant, fold, training, outputs)
+        yield (fold, len(lay.classes), feats, lambda q, lo=logits: M.softmax(lo[q.idx]), prior, seqs,
+               lambda res: {})
+
+
+def synthetic_folds(family: str):
+    from pipeline.ladder import sseq
+    for fold in range(sseq.FOLDS):
+        d = sseq.fold_data(family, fold)
+        holes = d["test_holes"]
+
+        def extra(res, holes=holes, c=d["C"]):
+            return {"crop_classifier_C": c,
+                    "holes": [{"hole": h["id"], "suite": h["suite"], "quality": h["quality"],
+                               **{k: res[k][i] for k in ("majority", "hmm", "bs2")}} for i, h in enumerate(holes)]}
+        yield fold, len(sseq.LITHOLOGIES), d["feats"], lambda q, pr=d["proba"]: pr(q.idx), d["prior"], d["seqs"], extra
+
+
+def run(family: str, lanes: tuple[str, ...] = ("R-SEQ", "S-SEQ")) -> dict:
+    from pipeline.ladder import sseq
+    training, outputs, _ = T.roots()
+    rec = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
+    if rec.get("family") != family:
+        rec = {}
+    rec.update({"schema": "corelog.sequence/v1", "family": family, "arch": ARCH, "n_sequences": N_SEQ,
+                "metrics": {"contact_error": "mean over true contacts of the distance to the nearest predicted "
+                                             "contact, in windows",
+                            "false_contacts_per_100": "predicted contacts more than 2 windows from every true "
+                                                      "contact, per 100 windows",
+                            "interval_f1": "segmental F1 at IoU 0.5"}})
+    rec.setdefault("variants", {})
+    if "R-SEQ" in lanes:
+        for variant in T.VARIANTS:
+            print("R-SEQ", variant, flush=True)
+            rec["variants"][variant] = lane(real_folds(family, variant, training, outputs))
+    if "S-SEQ" in lanes:
+        print("S-SEQ", flush=True)
+        rec["variants"]["S-SEQ"] = lane(synthetic_folds(family))
+        rec["synthetic"] = {"suites": sseq.SUITES, "qualities": sseq.QUALITIES, "holes_per_suite": sseq.HOLES_PER_SUITE,
+                            "trays": sseq.TRAYS, "channels": sseq.CHANNELS, "window": sseq.HEIGHT,
+                            "stride": sseq.STRIDE, "channel_length": sseq.WIDTH, "classes": sseq.LITHOLOGIES,
+                            "embedding": {"family": family, "variant": sseq.LADDER_SPLIT[0],
+                                          "split": sseq.LADDER_SPLIT[1], "seed": 0},
+                            "train_spans": sseq.TRAIN_SPANS, "crop_classifier_C_grid": sseq.C_GRID}
     OUT.write_text(json.dumps(rec, indent=1), encoding="utf-8")
     return rec
 
@@ -246,10 +286,11 @@ def run(family: str) -> dict:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--family", required=True)
+    ap.add_argument("--lanes", nargs="*", default=["R-SEQ", "S-SEQ"], choices=["R-SEQ", "S-SEQ"])
     a = ap.parse_args(argv)
     if not os.environ.get("CORELOG_TRAINING"):
         raise SystemExit("set CORELOG_TRAINING, CORELOG_DATA and CORELOG_MODELS")
-    run(a.family)
+    run(a.family, tuple(a.lanes))
 
 
 if __name__ == "__main__":
