@@ -206,3 +206,9 @@ def test_null_summary_counts_each_null_once():
     out = record.summary(runs)["V"]["block"]
     assert out["null_runs"] == 2 and out["null_accuracy"]["n"] == 2
     assert out["null_accuracy"]["mean"] == pytest.approx(0.15)
+
+
+def test_uncalibrated_plan_is_one_set_for_every_fold():
+    # the uncalibrated analogues are one file shared by the folds: their plan must not depend on the fold
+    classes = sorted(bs1.FAMILIES)[:3]
+    assert bs1.plan("uncal", 0, classes) == bs1.plan("uncal", 3, classes)
