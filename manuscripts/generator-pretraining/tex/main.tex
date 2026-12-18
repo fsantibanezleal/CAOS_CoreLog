@@ -303,7 +303,19 @@ generator reproduces the class-conditional structure of a rock (bedded, laminate
 veined texture) but not the sensor, the light or the damage of a photograph, so $p_{\mathrm{s}} \neq p_{\mathrm{t}}$. Two
 test conditions probe the part of that gap that matters at a new site: the combined lighting change, a random brightness,
 contrast and saturation factor in $[0.5, 1.5]$ and a hue shift in $[-0.1, 0.1]$ applied to every test crop, and the
-defect test side $\mathcal{N}^{\mathrm{te}}$.
+defect test side $\mathcal{N}^{\mathrm{te}}$. Figure~\ref{fig:split} shows the folds: in each, the test blocks (black) are
+separated from the training side (light grey) by a guard (white), and the validation block (mid grey) lies on the training
+side beyond the guard of every test block, in the same relative place in every class.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.78\textwidth]{fig-split-dcid-512-7.pdf}
+\caption{The five contiguous-block folds of the seven-class variant. Each panel is one fold and each row one class, drawn along
+the class's source sequence (rank, resampled to a common axis): training side (light grey), test block (black), guard (white),
+validation block (mid grey) and the validation block's own guard (very light grey). Drawn from
+\texttt{data/derived/dcid/splits.json} (\texttt{corelog.dcid-splits/v2}).}
+\label{fig:split}
+\end{figure*}
 
 \subsection{The learning problem}
 
@@ -456,7 +468,25 @@ The measurement is part of the method and is written, for each fold, as a record
 training crops and from the defect crops, the threshold $\tau_c$ of every class and the share of defect vectors. It reads no
 test-side crop and no crop of the defect set's published test side, which is where robustness is scored. The defect images
 whose bytes equal a base image are left out of the measurement as they are out of the defect test, because they are clean
-crops that arrived through the defect folder.
+crops that arrived through the defect folder. Figure~\ref{fig:appearance} shows the measured fields for fold 0. The median colour
+of the calibrated analogues lies within 0.13 of the interquartile range of the real clean crops of the class (mean over
+classes), against 1.1 for the uncalibrated analogues; the contrast is 0.91 against 1.98 interquartile ranges away. The defect
+crops sit apart from the clean ones in contrast (1.7 interquartile ranges) and in the share of marks (7.1), and the
+calibrated set, which draws about one vector in three from them, inherits part of that offset (2.4 for the marks). In the
+contrast-sharpness plane the calibrated analogues follow the real crops' negative association, which the uncalibrated
+analogues, drawn from independent ranges, spread across the plane.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig-appearance.pdf}
+\caption{The ten appearance fields per class of fold 0. In each of the ten upper panels a mark is the median and a bar the
+interquartile range, per class, of the real clean training crops, of the crops of the defect set's training side, and of
+60 calibrated and 60 uncalibrated analogues per class measured with the same measurement as the real crops. The five lower
+panels plot contrast against sharpness (logarithmic) for 60 real clean crops and for the calibrated and uncalibrated
+analogues of five classes. Drawn from \texttt{calibration-0.json} and the generated sets of fold 0 and of the
+uncalibrated generator.}
+\label{fig:appearance}
+\end{figure*}
 
 \subsection{Calibrated sampling of the generator}\label{sec:sampling}
 
@@ -483,6 +513,20 @@ perturbed uniformly by up to $40$ per channel. Contrast is uniform in $[5, 45]$,
 $[0, 0.3]$, direction in $[-\pi, \pi]$, log sharpness uniform between $\log 0.2$ and $\log 6$, shading in $[0, 0.5]$, and marks absent
 with probability $0.7$ and uniform in $[0.005, 0.3]$ otherwise. A single uncalibrated set serves every fold. The ranges are generous
 on purpose, so the comparison measures what the measurement adds to a generator that already covers a wide appearance space.
+Figure~\ref{fig:analogues} sets the two generated sets beside real crops. The calibrated analogues take the colour and grain scale
+of the class (reddish sandstone, grey siltstone and basalt) but are smoother than the real crops and carry none of their crystals,
+bedding surfaces or broken rock, which is the part of the appearance that the ten fields do not describe; the uncalibrated
+analogues cover a wider range of colour and include colours that no crop of the class has (green siltstone, blue basalt, pink
+granite, yellow light sandstone).
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.84\textwidth]{fig-analogues.pdf}
+\caption{Two crops per class (columns) from four sources (row groups): real clean crops of the training side of fold 0, real
+crops of the defect set's training side, calibrated analogues of fold 0 and uncalibrated analogues. Seeded draws from the
+crop cache and from the two generated sets; every analogue is a $224\times224$ crop rendered from a vector and a seed.}
+\label{fig:analogues}
+\end{figure*}
 
 \subsection{The analogue renderer}\label{sec:renderer}
 
@@ -515,7 +559,19 @@ $0.35\,\bar m_c$. A bisection over the blur widths $\{0, 0.5, 0.75, 1, 1.5, 2, 3
 Equation~\eqref{eq:sharpshade}, is nearest the target on a logarithmic scale. Blur lowers contrast, so the unmarked pixels are rescaled about their mean by
 $g_\sigma = \sigma_Y/\hat\sigma$, with $\hat\sigma$ the luma standard deviation after blur, and three passes shift the unmarked pixels so the mean of the clipped crop returns to the
 measured colour. On $42$ measured vectors the rendered crops' own measurements correlate with the targets at $0.999$ for the mean, $0.974$ for the contrast and
-$0.979$ for the correlation length.
+$0.979$ for the correlation length. Figure~\ref{fig:renderer-fidelity} repeats the check on 350 calibrated analogues of fold 0 (50 per class).
+The mean colour is reproduced almost exactly ($r=1.000$), the contrast at $r=0.947$ and the correlation length at $r=0.889$,
+lower than on the 42 vectors above; the scatter widens with the value of the field, and the coherence, not drawn, is reproduced
+poorly ($r=0.18$). The renderer therefore follows the targets for colour and contrast and only loosely for the texture fields.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{fig-renderer-fidelity.pdf}
+\caption{Fidelity of the renderer. Each point is one calibrated analogue of fold 0 (350 crops, 50 per class): the value of
+the field in the vector it was rendered from against the value measured on the rendered crop by the calibration's own
+measure; the line is equality and $r$ is the Pearson correlation. Drawn from the generated set of fold 0 and its plan file.}
+\label{fig:renderer-fidelity}
+\end{figure*}
 
 Table~\ref{tab:recipe} lists the numerical choices of the renderer and of the two training stages that follow.
 
@@ -593,6 +649,21 @@ T(\text{all}) &= 8\,\lfloor |\mathcal{T}_f| / 64 \rfloor,
 which gives $300$ steps at $k = 10$ and $k = 100$ and $872$ steps at $k = 1000$ (derived from $\lfloor 7000/64 \rfloor = 109$). At $k = 0$ no
 fine-tuning takes place: the head trained during pretraining on the generated classes, which are the seven real classes, classifies the real crops directly,
 which measures how much the pretraining alone transfers. The reference arm is not run at $k = 0$, since its head is untrained and its accuracy is chance by construction.
+Figure~\ref{fig:schedule} draws the two schedules as the code evaluates them: in (a) the learning rate climbs to $10^{-3}$ in 43 steps and
+falls to zero at step 872 while the alignment weight is one for the arms that align and zero for the others; in (b) the label
+counts $k=10$ and $k=100$ run the same 300-step schedule, $k=1000$ runs 872 steps, as in pretraining, and all labels run 2,496
+steps, and no alignment term acts in fine-tuning.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{fig-schedule.pdf}
+\caption{The training schedules as the code evaluates them. (a) Pretraining: the learning rate over the 872 steps and the
+alignment weight of the arms that align and of those that do not. (b) Fine-tuning: the learning rate relative to its peak
+(chosen per fold on the validation block) at each label count; $k=10$ and $k=100$ share one schedule. Drawn from
+\texttt{PRETRAIN} and \texttt{FINETUNE} of \texttt{bs1.py}, \texttt{RECIPE} of \texttt{train.py} and the training side of
+fold 0 in \texttt{splits.json}, with the scheduler of \texttt{bs1.schedule}.}
+\label{fig:schedule}
+\end{figure*}
 
 \begin{algorithm}[!t]
 \caption{Calibrate, render, pretrain with alignment and fine-tune for one fold $f$ and one arm.}

@@ -15,6 +15,8 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{orcidlink}
 \usepackage{balance}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
 
 \graphicspath{{../figures/}}
 
@@ -339,7 +341,10 @@ matter of two statements that differ: the README and the dataset card state CC B
 open-access line reads CC BY-NC-ND~\cite{dcid,dcidcard}. The distribution licence governs the data and every model
 trained on it, so CoreLog has no commercial use and lists every DCID-derived file with its attribution; if the
 publisher states the no-derivatives clause for the data, models trained on it are to be removed from the site.
-Table~\ref{tab:dcid-variants} gathers the variants.
+Table~\ref{tab:dcid-variants} gathers the variants. Figure~\ref{fig:examples} shows one crop per class under the three
+test conditions of Section~\ref{sec:prob-robust}: the lighting change alters brightness, contrast and saturation of the
+same crop without altering its texture, whereas the defect crops add fractures, dark marks and missing sections that the
+clean crops of the same class do not carry.
 
 \begin{table}[!t]
 \centering
@@ -357,6 +362,15 @@ noise-512-35 & 35 & 14,000 & 320 & 80 \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.84\textwidth]{fig-crops-conditions.pdf}
+\caption{One crop per class of DCID-512-7 under the three test conditions: a clean crop of the test side of fold 0, the
+same crop under the lighting change, and a crop of the test side of the defect set of the same class (seeded draws).
+Crops are the 224-pixel crops of the cache that every run reads.}
+\label{fig:examples}
+\end{figure*}
 
 \subsection{The data study}\label{sec:data-study}
 
@@ -409,6 +423,21 @@ random pairs of one class, and the excess decays with the index lag. For gray si
 training indices is 0.6745, against 0.6648 for random pairs, so the excess has vanished; for red sandstone the cosine
 at a lag of 500 is 0.8081, still above the random level of 0.7982, and it falls below it between lags of 500 and
 1,000. The long reach of red sandstone and granite is the expected signature of a long interval of one rock.
+Figure~\ref{fig:lag-similarity} draws the decay: on DCID-512-7 the excess over random pairs, averaged over the classes, is
+0.129 at a lag of one index, 0.043 at 50, 0.027 at 200 and 0.010 at 500, and all seven classes lie above the random
+level at each of those lags; on DCID-512-35 the mean excess is 0.079 at a lag of one and 0.017 at 50 and has vanished by 200,
+where only 11 of the 35 classes remain above the random level.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.96\textwidth]{fig-lag-similarity.pdf}
+\caption{Similarity of crops along the file index. (a) and (b): for every class, the mean cosine similarity of the
+ResNet-50 embeddings of two crops a given lag of file indices apart, minus the mean similarity of random pairs of the
+same class, on DCID-512-7 and on DCID-512-35 (mean of the 35 classes in black); zero is no excess. (c) The mean over
+classes of the similarity at each lag and of random pairs. Drawn from \texttt{lag\_similarity} in
+\texttt{data/derived/dcid/measure.json}.}
+\label{fig:lag-similarity}
+\end{figure*}
 
 The third is the alignment of the two sides. If test image $j$ of $n$ in a class sits where training image $j\,m/n$ of
 $m$ sits in the same ordered sequence, the nearest training image of a test image falls within 100 training indices of
@@ -436,7 +465,20 @@ of that side in the class. The rank interleaves the two sides by relative positi
 ordered sequence of $N_c$ images. The sequence is cut into $K B$ contiguous blocks of equal length, with $K = 5$ folds
 and $B$ blocks per fold: $B = 2$ blocks of 500 images per fold for DCID-512-7, and $B = 1$ block of 200 images per
 fold for DCID-512-35. Block $b$ is tested in fold $b \bmod K$, so every image is tested exactly once over the five folds,
-and the two test blocks of a fold in DCID-512-7 lie far apart.
+and the two test blocks of a fold in DCID-512-7 lie far apart. Figure~\ref{fig:split-layout} draws the five folds of
+DCID-512-7: the test blocks are the black runs, a guard of 200 ranks (white) separates each from the training side
+(light grey), and the validation block (mid grey) lies on the training side beyond the guard of every test block. The
+layout is the same in every class because every class is cut at the same relative positions.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.84\textwidth]{fig-split-dcid-512-7.pdf}
+\caption{Layout of the five contiguous-block folds of DCID-512-7. Each panel is one fold and each row one class, drawn
+along the class's source sequence (the rank of Equation~\eqref{eq:rank}, resampled to a common axis): training side
+(light grey), test block (black), guard (white), validation block (mid grey) and the validation block's own guard
+(very light grey). Drawn from \texttt{data/derived/dcid/splits.json} and \texttt{pipeline.ladder.split}.}
+\label{fig:split-layout}
+\end{figure*}
 
 A guard separates the two roles. An image of the training side that lies within $g$ ranks of a test block of the fold
 belongs to neither side,
@@ -537,7 +579,9 @@ published split of DCID-512-7 it reaches an accuracy of 0.9970 and on random fiv
 training size 0.9968, with 0.9961 to 0.9980 per fold. On the contiguous-block folds it reaches 0.9903, with 0.9860 to
 0.9946 per fold. On DCID-512-35 the three accuracies are 0.9770, 0.9780 and 0.9486 (0.9354 to 0.9626 per fold). The
 median cosine of a test image to its nearest training image falls from 0.9412 to 0.9290 (7 classes) and from 0.9334 to
-0.9226 (35 classes). Table~\ref{tab:nn-reader} collects the numbers.
+0.9226 (35 classes). Table~\ref{tab:nn-reader} collects the numbers, and Figure~\ref{fig:nn-reader} draws them: only the bar of the contiguous
+blocks moves, and every block fold has a larger error than every random fold, from 0.54 to 1.40 percent against 0.20 to
+0.39 percent on DCID-512-7 and from 3.7 to 6.5 percent against 2.1 to 2.4 percent on DCID-512-35.
 
 \begin{table}[!t]
 \centering
@@ -565,6 +609,16 @@ marble (0.9772) in DCID-512-7 and, in DCID-512-35, dark green calc-silicate (0.8
 siltstone (0.857) and skarn (0.866). Because a reader that learned nothing already reaches 0.990 on the 7-class block
 folds, that variant leaves little room between methods, and the comparison between methods rests mainly on the 35-class
 variant, the lighting change, the defect set, the held-out lithologies and the sequences.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.84\textwidth]{fig-nn-reader.pdf}
+\caption{The nearest-neighbour reader on ResNet-50 embeddings under the three splits of each variant. (a) Error of the
+reader in percent; dots are the five folds of the random and of the block split. (b) Median cosine similarity of a test
+crop to its nearest training crop. Drawn from \texttt{block\_split.<variant>.nearest\_neighbour\_reader} in
+\texttt{data/derived/dcid/measure.json}.}
+\label{fig:nn-reader}
+\end{figure*}
 
 \subsection{Synthetic and constructed sets}\label{sec:data-sequences}
 
@@ -790,13 +844,45 @@ light computation live in the browser. The base of folders, the two stage contra
 live-or-replay gate and the determinism rule are fixed by the archetype. What is specific to this product is the
 computer-vision engine, the visualisations, the cases and the content. Table~\ref{tab:lanes} lists the four lanes and
 what runs where. The flow of data from a tray photograph, real or generated, to the
-records that the page and this report read is described in the stages below.
+records that the page and this report read is described in the stages below and drawn in Figure~\ref{fig:dataflow}: the upper
+row is the path of a tray through the two contracts to the page, the lower row the path of the archive through the ladder,
+and the two meet in the committed records.
 
-% PLANNED: figure fig:dataflow, the data flow of the system (core-tray photograph or generated tray, ingestion contract,
-% the engine in the page and in the bake, the committed records, the page; the ladder branch from the archive through the
-% crop cache, features and runs to the ladder record). Data: docs/architecture/01_overview.md and
-% docs/architecture/11_model-ladder.md for the nodes; no numeric content. Drawn by a committed script
-% (manuscripts/corelog-vision/figures/make_dataflow.py, to write) from a node and edge list; not included until it exists.
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, thick, rounded corners=1pt, minimum height=0.95cm, text width=1.9cm, align=center, font=\scriptsize, fill=white},
+  rec/.style={box, fill=black!14},
+  contract/.style={box, dashed},
+  arr/.style={-{Stealth[length=4pt]}, thick},
+  lane/.style={font=\scriptsize\itshape, anchor=west}]
+\node[box] (t) {core tray: generated or photographed};
+\node[contract, right=0.38cm of t] (c1) {ingestion contract (Contract 1)};
+\node[box, right=0.38cm of c1] (e) {CV engine, TypeScript: the same source in the page and in the Node bake};
+\node[box, right=0.38cm of e] (r) {case results file (JSON)};
+\node[contract, right=0.38cm of r] (c2) {manifest and trace (Contract 2)};
+\node[rec, right=0.38cm of c2] (d) {committed records in \texttt{data/derived}};
+\node[box, right=0.38cm of d] (p) {page: replay of the records and live re-segmentation};
+\node[box, below=1.35cm of t] (a) {DCID archive, four variants};
+\node[box, right=0.38cm of a] (k) {crop cache, 224 px, one file per variant};
+\node[rec, right=0.38cm of k] (s) {block split with guard, split record};
+\node[box, right=0.38cm of s] (m) {features and networks: the eleven methods of the ladder};
+\node[box, right=0.38cm of m] (u) {training manifests, one per run};
+\node[box, right=0.38cm of u] (g) {ladder, pretraining, out-of-distribution and sequence analyses};
+\node[rec, right=0.38cm of g] (l) {ladder, pretraining, sequence and novelty records (JSON)};
+\foreach \x/\y in {t/c1, c1/e, e/r, r/c2, c2/d, d/p, a/k, k/s, s/m, m/u, u/g, g/l} \draw[arr] (\x) -- (\y);
+\draw[arr, solid] (l.north west) -- (d.south east);
+\node[lane] at ([yshift=0.75cm]t.north west) {live, offline and replay lanes: the tray to the page};
+\node[lane] at ([yshift=0.75cm]a.north west) {offline lane: the archive to the ladder records};
+\end{tikzpicture}
+\caption{Data flow of the system. The upper row is the path of a tray, generated by the product or photographed, through
+the ingestion contract, the computer-vision engine, the manifest and trace contract and the committed records to the page;
+the lower row is the path of the Drill Core Image Dataset through the crop cache, the contiguous-block split, the
+networks and the analyses to the ladder records. Dashed boxes are contracts, grey boxes are committed records, and the
+two rows meet in the committed records that the page and this report read. Drawn from the architecture documents
+\texttt{01\_overview.md} and \texttt{11\_model-ladder.md}; no number is drawn.}
+\label{fig:dataflow}
+\end{figure*}
 
 \begin{table}[!t]
 \centering

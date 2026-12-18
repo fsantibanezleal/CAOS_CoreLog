@@ -1,0 +1,16 @@
+{
+ "fold": 0,
+ "crops": 350,
+ "per_class": 50,
+ "pearson_r": {
+  "mean colour": 1.0,
+  "contrast": 0.947,
+  "scale": 0.8892,
+  "coherence": 0.1821,
+  "sharpness": 0.7922,
+  "shading": 0.879,
+  "marks": 0.9121
+ },
+ "measure": "bs1_calibrate.appearance with the class's dark threshold",
+ "source": "analogues-cal-0 and calibration-0"
+}

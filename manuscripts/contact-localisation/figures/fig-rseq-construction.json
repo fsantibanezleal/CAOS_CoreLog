@@ -1,0 +1,17 @@
+{
+ "variant": "DCID-512-7",
+ "fold": 0,
+ "seed": 38,
+ "contacts": [
+  16,
+  44,
+  53
+ ],
+ "length": 77,
+ "classes": [
+  "4.Mudstone",
+  "6.Basalt",
+  "7.Marble"
+ ],
+ "source": "pipeline.ladder.sequences.build on the test side of the split record"
+}

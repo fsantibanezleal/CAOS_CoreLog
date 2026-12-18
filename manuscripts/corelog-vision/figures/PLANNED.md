@@ -1,6 +1,6 @@
 # Planned figures and tables of the CoreLog Vision technical report
 
-Status: planned. The figure files do not exist yet; each is produced by `make_figs.py` (to be extended) from the records named
+Status: the figures that do not read results are drawn by `scripts/manuscript_figures.py` (state column); each other one is produced by `make_figs.py` (to be extended) from the records named
 below, after the ladder, the pretraining and the sequence runs finish. Tables marked "written" are already in `tex/main.tex`
 from committed records or from the design; tables marked "result" are filled from the records when they exist (the matching
 `% PLANNED` comments in `tex/main.tex` name the same keys).
@@ -10,17 +10,17 @@ Records (paths from the repository root): `data/derived/dcid/measure.json` (data
 `data/derived/ladder/sequence.json` (corelog.sequence/v1), `data/derived/ladder/published.json`, `data/derived/cl-learned.json`,
 `data/derived/ood-bench.json`.
 
-## Figures (15 planned; 2 exist)
+## Figures (15 planned; 7 drawn and placed, 6 more read results)
 
 | Label | Content | Data source and keys | State |
 |---|---|---|---|
 | fig:litho | Shipped network against the nearest-centroid baseline, per-class recall | `cl-learned.json` | exists (`fig-litho.pdf`, in main.tex) |
 | fig:ood | Nine novelty detectors, AUPR | `ood-bench.json` detectors[] | exists (`fig-ood.pdf`, in main.tex) |
-| fig:dataflow | System data flow, tray photograph to records | architecture (docs/architecture/01..12), no data | planned (SVG or TikZ) |
-| fig:split-layout | Contiguous-block layout of folds, blocks, guards and validation block along the ordered sequence | `dcid/splits.json` (folds, roles) | planned |
-| fig:lag-similarity | Cosine similarity of neighbours against lag in the inferred source order | `dcid/measure.json` (lag curves, KS and Mann-Whitney values) | planned |
-| fig:nn-reader | Nearest-neighbour reader accuracy on published, random-fold and block splits | `dcid/measure.json` (reader accuracies, `random_folds_same_size`) | planned |
-| fig:examples | Example crops per class of the 7-class variant and the defect set | DCID archive via the cache (no record) | planned |
+| fig:dataflow | System data flow, tray photograph to records | architecture (docs/architecture/01..12), no data | drawn in TikZ in `main.tex`, placed in System architecture |
+| fig:split-layout | Contiguous-block layout of folds, blocks, guards and validation block along the ordered sequence | `dcid/splits.json` (folds, roles) | drawn (`scripts/manuscript_figures.py split`, `fig-split-dcid-512-7.pdf`), placed in the split section |
+| fig:lag-similarity | Cosine similarity of neighbours against lag in the inferred source order | `dcid/measure.json` (lag curves, KS and Mann-Whitney values) | drawn (`manuscript_figures.py lag`, `fig-lag-similarity.pdf`), placed in the leak section |
+| fig:nn-reader | Nearest-neighbour reader accuracy on published, random-fold and block splits | `dcid/measure.json` (reader accuracies, `random_folds_same_size`) | drawn (`manuscript_figures.py reader`, `fig-nn-reader.pdf`), placed in the effect section |
+| fig:examples | Example crops per class of the 7-class variant and the defect set | DCID archive via the cache (no record) | drawn (`manuscript_figures.py crops`, `fig-crops-conditions.pdf`), placed in the dataset section |
 | fig:ladder-macrof1 | Macro-F1 with 95 percent intervals per method, both variants, block split | `results.json` methods[].summary | planned |
 | fig:size-latency | Macro-F1 against model size and measured browser latency | `results.json` summary; parity record sizes and latency | planned |
 | fig:confusion | Confusion matrix of the best method, 35-class block folds | `results.json` runs[].clean.confusion | planned |

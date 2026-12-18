@@ -11,6 +11,8 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{orcidlink}
 \usepackage{balance}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
 
@@ -410,6 +412,24 @@ recorded per fold. R-SEQ is built for each DCID variant and each of the five fol
 \end{algorithmic}
 \end{algorithm}
 
+Figure~\ref{fig:rseq-construction} follows the algorithm once, on fold 0 of DCID-512-7. The sequence has four intervals of three
+classes (mudstone, basalt, marble): each interval is cut from the test block of its class, the two basalt intervals from
+different stretches of it, and its contacts at positions 16, 44 and 53 are exactly the places where the intervals meet, so the
+truth needs no annotation. The marks on the strips are short against the strips because an interval of 8 to 40 crops is a
+small part of a class's 5,000 crops.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig-rseq-construction.pdf}
+\caption{Construction of one real-texture sequence. The three upper strips are the crops of three classes of DCID-512-7 in
+source order (rank), coloured by role in fold 0: training side (light grey), test block (black), guard (white), validation
+block (mid grey) and its guard. A numbered mark is the stretch of consecutive crops that an interval was cut from. The bar below
+is the sequence those four intervals make, with the class and number of crops of each and the contacts (dashed) where
+intervals meet. Built by \texttt{pipeline.ladder.sequences.build} from the test side of fold 0 of
+\texttt{data/derived/dcid/splits.json} (seed 38, the first that gives three contacts among three classes).}
+\label{fig:rseq-construction}
+\end{figure*}
+
 \subsection{Synthetic holes (S-SEQ)}\label{sec:pf-sseq}
 
 The synthetic lane uses the tray generator of the product, the same code that renders the trays of the interactive
@@ -425,6 +445,19 @@ never crosses a channel, and its class is the generator's lithology at its centr
 is the concatenation of its 12 channels in depth order, and its contacts are the class changes of
 Eq.~\eqref{eq:contacts}, including those at a seam between two channels. They are exact at window resolution: the
 continuous contact lies within half a stride of the boundary that the labels place.
+Figure~\ref{fig:sseq-tray} shows the first tray of one hole: the lithology runs are separated by sharp contacts, the windows
+of 224 pixels overlap by three quarters because they advance by 56, and a window that straddles a contact takes the class of
+the side that holds its centre column, so the label of a window changes at the first window whose centre has crossed the contact.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig-sseq-tray.pdf}
+\caption{The first tray of the synthetic hole \texttt{porphyry-00}, four channels of $1{,}792\times224$ pixels. The lithology
+runs of the generator's truth are named above each channel and the contacts between different lithologies are dashed; the
+ticks below a channel are the centres of the $224$-pixel windows taken every $56$ pixels, and the box on channel 1 is one
+window with its centre column dotted. Drawn from the generator output of \texttt{pipeline.ladder.sseq} (strips and truth).}
+\label{fig:sseq-tray}
+\end{figure*}
 
 The 60 holes (20 per suite, with the image quality cycling through clean, shadow and wet over the holes of a suite)
 fall into five folds balanced by suite: hole $j$ of a suite is in fold $j \bmod 5$, the test holes of a fold are its
@@ -492,7 +525,41 @@ number of layers at constant resolution, so that eight layers of kernel 3 cover 
 with a few hundred thousand parameters~\cite{yu2015}. The receptive field of one stage is $2^{L+1}-1=511$ positions, and that of the
 two stages $1+2(2^{L+1}-2)=1021$ positions (Proposition~\ref{prop:receptive}); the refinement stage lets an
 over-segmented first prediction be corrected using the context of the whole sequence, as in the original
-architecture.
+architecture. Figure~\ref{fig:network} draws the whole network and its inference: the class path runs through both stages, the
+contact probabilities $q_k$ branch off the first stage, and only the refinement step joins the two, giving a piecewise
+constant path whose contacts are the kept peaks.
+
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, thick, rounded corners=1pt, minimum height=1.45cm, text width=1.95cm, align=center, font=\scriptsize, fill=white},
+  head/.style={box, fill=black!14},
+  outn/.style={box, fill=black!30},
+  arr/.style={-{Stealth[length=4pt]}, thick},
+  lab/.style={font=\tiny, midway, fill=white, inner sep=1pt}]
+\node[box] (x) at (1.0,0) {embeddings $x_t$ of the $T$ windows, dimension $d$};
+\node[box] (i) at (3.3,0) {pointwise convolution to 64 channels};
+\node[box] (s1) at (5.6,0) {stage 1: 8 dilated residual layers, kernel 3, dilations $1,2,4,\dots,128$, dropout 0.3};
+\node[head] (h1) at (7.9,0) {class output: pointwise convolution to $C$ logits $z^{(1)}$, softmax};
+\node[box] (s2) at (10.2,0) {stage 2: the same 8 layers on the class posterior, own parameters};
+\node[head] (h2) at (12.5,0) {class output $z^{(2)}$, softmax $\hat p^{(2)}$};
+\node[head] (b) at (5.6,-2.7) {boundary branch: two-tap convolution on $h_{k-1},h_k$, sigmoid $q_k$};
+\node[box] (pk) at (7.9,-2.7) {peaks: local maxima of $q_k\ge\tau$, at least 3 positions apart};
+\node[box] (kh) at (10.2,-2.7) {contacts $\hat K$ cut the sequence into intervals};
+\node[box] (rf) at (12.5,-2.7) {refinement: each interval takes the class of largest summed $\hat p^{(2)}$};
+\node[outn] (y) at (14.8,-2.7) {path $\hat y$: piecewise constant, contacts $\hat K$};
+\foreach \a/\c in {x/i, i/s1, s1/h1, h1/s2, s2/h2, b/pk, pk/kh, kh/rf, rf/y} \draw[arr] (\a) -- (\c);
+\draw[arr] (s1.south) -- (b.north) node[lab] {$h^{(L)}$};
+\draw[arr] (h2.south) -- (rf.north) node[lab] {$\hat p^{(2)}$};
+\node[font=\scriptsize\itshape, anchor=west, align=left] at (-0.2,-2.7) {training: class loss on both stages,\\ balanced contact loss on $q_k$};
+\end{tikzpicture}
+\caption{The proposed network and its inference. The embeddings of a sequence of windows pass through two stages of eight
+dilated residual layers with 64 channels (receptive field $1{,}021$ positions for the two stages); the first stage feeds the
+class output and the boundary branch, the second refines the class posterior of the first. At inference the contact
+probabilities $q_k$ give peaks above the threshold $\tau$, which cut the sequence into intervals that each take one class.
+Drawn from the constants of \texttt{ARCH} in \texttt{bs2.py} (64 channels, 8 layers, 2 stages, dropout 0.3, minimum gap 3).}
+\label{fig:network}
+\end{figure*}
 
 \subsection{Masked training on padded spans}\label{sec:pm-mask}
 
@@ -821,7 +888,24 @@ output can switch more than once; it says that the displacement of the placed co
 Proposition~\ref{prop:majority-noise} says the false contacts fall as $e^{-cw}$ and Proposition~\ref{prop:majority-exact}
 says the smallest representable interval grows linearly in $w$. No width removes the three effects together, and the
 width that minimises $D_K$ is an interior one, which is why it has to be chosen on validation sequences by that
-statistic.
+statistic. Figure~\ref{fig:majority-tradeoff} evaluates the three statements for classifier accuracies $q$ from 0.6 to 0.9. For
+$q=0.8$ the bound on false contacts per window is 0.40 at $w=9$ and 0.19 at $w=13$ while the displacement of the placed contact
+grows from 2.0 to 2.4 windows; for $q=0.9$ the bound falls to 0.11 and 0.03 and the displacement is 1.1 and 1.4. A classifier at
+$q=0.6$ gains little from any width of the grid (the bound is still above one, so it says nothing) and moves the contact by 8.8
+windows at $w=13$, and the shortest interval kept rises linearly to 7 windows at $w=13$, so the curves of (a) fall while those of
+(b) and (c) rise and no width of the grid improves all three.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig-majority-tradeoff.pdf}
+\caption{The trade-off of majority smoothing from the closed forms of this section, for a classifier correct with
+probability $q$ at each position. (a) The bound $2\exp(-2w(q-\tfrac12)^2)$ on false contacts per window
+(Proposition~\ref{prop:majority-noise}). (b) The displacement $\sqrt{q(1-q)w}/(2q-1)$ of the placed contact
+(Equation~\eqref{eq:displacement}). (c) The shortest interval that a window of width $w$ keeps, $(w+1)/2$
+(Proposition~\ref{prop:majority-exact}). The ticks on the axes are the widths of the search grid of the method
+(\texttt{bs2.WIDTHS}). The curves are evaluated by the equations, not measured.}
+\label{fig:majority-tradeoff}
+\end{figure*}
 
 \subsection{The hidden Markov model is a segmentation with a constant penalty}\label{sec:th-hmm}
 

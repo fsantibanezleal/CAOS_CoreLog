@@ -1,0 +1,50 @@
+{
+ "fold": 0,
+ "per_class": 60,
+ "classes_in_scatter": [
+  "1.Red sandstone",
+  "3.Gray siltstone",
+  "4.Mudstone",
+  "6.Basalt",
+  "7.Marble"
+ ],
+ "median_offset_from_real_clean_in_real_iqr": {
+  "real, defect set": {
+   "mean_r": 0.225,
+   "mean_g": 0.261,
+   "mean_b": 0.278,
+   "contrast": 1.737,
+   "scale": null,
+   "coherence": 1.068,
+   "angle": 0.195,
+   "sharpness": 0.98,
+   "shading": 1.034,
+   "marks": 7.081
+  },
+  "calibrated analogues": {
+   "mean_r": 0.127,
+   "mean_g": 0.137,
+   "mean_b": 0.132,
+   "contrast": 0.91,
+   "scale": null,
+   "coherence": 0.98,
+   "angle": 0.162,
+   "sharpness": 0.689,
+   "shading": 0.266,
+   "marks": 2.351
+  },
+  "uncalibrated analogues": {
+   "mean_r": 1.124,
+   "mean_g": 1.096,
+   "mean_b": 1.119,
+   "contrast": 1.981,
+   "scale": null,
+   "coherence": 1.258,
+   "angle": 0.265,
+   "sharpness": 1.142,
+   "shading": 0.475,
+   "marks": 4.949
+  }
+ },
+ "source": "calibration-0 and the analogue sets, measured with bs1_calibrate.appearance"
+}
