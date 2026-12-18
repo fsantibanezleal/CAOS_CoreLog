@@ -1,7 +1,7 @@
 # Software design document: CoreLog Vision
 
-Status: proposed on 2026-12-17; no training starts before Felipe validates it (CAOS_MANAGE `plans/corelog/plan.md`,
-step 4).
+Status: validated by Felipe on 2026-12-18 (proposed 2026-12-17; CAOS_MANAGE `plans/corelog/plan.md`, step 4); the
+ladder (BL-006) and the proposed methods (BL-007) are built from it.
 
 CoreLog Vision reads drill-core lithology from core-tray photographs: per crop, along the hole, with an honest measure of
 how far each answer can be trusted. This document is written after the research (CAOS_MANAGE
