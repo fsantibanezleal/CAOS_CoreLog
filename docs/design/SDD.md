@@ -230,6 +230,40 @@ Each proposal gets a manuscript of its own and a level 4 notebook in each langua
 ladder, the study and both proposals. T-BS0, the prior-art search (`wip/corelog/prior-art-bs-2026-12-17.md`), found both INCREMENTAL: neither is called a
 new model; each is stated by its difference from the closest work above, and the manuscripts carry that comparison.
 
+## Decisions recorded during the build
+
+Settled on 2026-12-18 while BL-006 and BL-007 were implemented; each one fills a detail the sections above leave open
+and changes none of their hypotheses or rules.
+
+- **BS-1's network.** Every arm uses MobileNetV3-Large from ImageNet weights (L-6, the browser candidate), on the block
+  folds of DCID-512-7, with the learning rate the ladder selected for that family. Arms: the ImageNet baseline, BS-1
+  (calibrated generator with CORAL) and the three ablations (calibration without CORAL, CORAL without calibration,
+  neither). Each pretraining set holds 2,000 analogue crops per class, rendered once by the page's own generator
+  (`frontend/src/cv/analogues.ts`); pretraining runs 4 epochs at learning rate 1e-3 with CORAL weight 1.
+- **What the calibration reads.** The appearance vectors come from the fold's training side and the defect set's
+  published training side. H1b's defect condition is scored on the defect set's published test side, so no scored image
+  was measured.
+- **Label counts.** k in {0, 10, 100, 1,000, all} per class, the same crops for every arm at a given fold and seed. A
+  small k trains for at least 300 steps. "all" is the upper reference and the arm H1b uses. The ImageNet arm is not run
+  at k = 0: its head is untrained, so it is at chance by construction.
+- **R-SEQ inputs.** BS-2 and the baselines read the seed-0 network of the best ladder family on each block fold of both
+  DCID variants.
+- **S-SEQ.** The holes:
+  - 60 holes, 20 for each of the generator's three lithology suites (porphyry, sedimentary, volcanic). Image quality
+    cycles through clean, shadow and wet.
+  - Each hole is 3 trays of 4 channels, each channel 224 x 1,792 px. Windows are 224 px squares every 56 px, labelled
+    by the generator's lithology at their centre column, so contacts are exact at window resolution.
+  - Five folds of holes, balanced by suite: test holes, validation holes from the next fold, training holes from the
+    other three.
+
+  The methods:
+  - The embeddings come from the best family's seed-0 network on DCID-512-7's published split, a network that never
+    saw a generated tray.
+  - The generator's six lithologies are not DCID's classes, so the baselines' crop classifier is a logistic regression
+    on those embeddings. It is fitted on the training holes, with its regularisation chosen on the validation holes.
+  - BS-2 trains on 600 spans of 40 to 120 windows cut from the training holes. Validation and test sequences are whole
+    holes, and the record lists every test hole.
+
 ## Deploy driver
 
 GitHub Pages (ADR-0054): a static site with committed records and ONNX models, no secret and no server. The models' budget
