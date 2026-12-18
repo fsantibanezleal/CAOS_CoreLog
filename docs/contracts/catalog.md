@@ -4,7 +4,7 @@ One row per boundary (ADR-0080). A row whose schema file is "to write" gets its 
 side in the unit named in its row, before any producer writes it; its version starts at 1.0.0. The design is
 [`../design/SDD.md`](../design/SDD.md), section Sizing and contracts.
 
-| contract | version | schema file | producer | consumers | missing-data behaviour | unit |
+| id | version | schema file | producer | consumers | missing-data behaviour | unit |
 |---|---|---|---|---|---|---|
 | `corelog.dcid-splits/v2` | 2.0.0 | [`schemas/dcid-splits.schema.json`](schemas/dcid-splits.schema.json) | `pipeline.science.dcid_analysis.study` | every training and evaluation run; the notebooks | an index the archive does not hold readable is `-`, in neither side | BL-006 (the file and its test exist: `tests/test_dcid_study.py`) |
 | `corelog.train-manifest/v1` | 1.0.0 | [`schemas/train-manifest.schema.json`](schemas/train-manifest.schema.json) | each training run (`pipeline/ladder/train.py`, `classical.py`, `ood.py`) | the ladder record; the report | a run without a complete manifest is not recorded | BL-006 |
