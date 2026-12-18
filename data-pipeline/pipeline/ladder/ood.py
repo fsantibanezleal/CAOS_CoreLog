@@ -219,7 +219,7 @@ def score(family: str) -> dict:
             fam["non_core"].append({"network": name, **r})
             del net
             torch.cuda.empty_cache()
-    out = {"schema": "corelog.ood/v1", "backbone": family, "scores": {"mahalanobis": "Lee et al. 2018, arXiv:1807.03888, tied covariance",
+    out = {"schema": "corelog.ood-ladder/v1", "backbone": family, "scores": {"mahalanobis": "Lee et al. 2018, arXiv:1807.03888, tied covariance",
                                           "energy": "Liu et al. 2020, arXiv:2010.03759, T = 1",
                                           "knn": f"Sun et al. 2022, arXiv:2204.06507, k = {K_NN}"},
            "non_core_source": DTD_NOTE, "families": {}}
