@@ -213,3 +213,47 @@ def test_an_output_whose_manifest_names_other_weights_than_the_pretraining_asked
     name, pre = _run_with_manifest(world)
     (world.weights / "pretrain-cal_coral-0-s2.pt").write_bytes(b"weights")
     assert not bs1.output_is_current(name, 1e-3, "pretrain-cal_coral-0-s2.pt")
+
+
+def _old_pretraining(world, arm="cal_coral", fold=0, seed=1, **over):
+    """A pretraining written before the reuse keys existed: weights, then a record with the settings spread in."""
+    world.train.mkdir(exist_ok=True)
+    kind = arm.split("_")[0]
+    tag = f"{kind}-{fold}" if kind == "cal" else "uncal"
+    (world.train / f"analogues-{tag}.u8").write_bytes(b"crops")
+    (world.train / f"analogues-{tag}.json").write_text('{"items": [2]}', encoding="utf-8")
+    w = world.weights / f"pretrain-{arm}-{fold}-s{seed}.pt"
+    w.write_bytes(b"weights")
+    meta = {"arm": arm, "fold": fold, "seed": seed, "pretrain_seed": bs1.pretrain_seed(fold, seed), "seconds": 3.0,
+            "loss_curve": [1.0], **bs1.PRETRAIN, **over}
+    w.with_suffix(".json").write_text(json.dumps(meta), encoding="utf-8")
+    later = (world.train / f"analogues-{tag}.json").stat().st_mtime + 5
+    import os
+    os.utime(w, (later, later))
+    return w, world.train / f"analogues-{tag}.json"
+
+
+def test_the_pretraining_backfill_completes_a_record_whose_set_predates_its_weights(world):
+    w, plan = _old_pretraining(world)
+    assert not bs1.pretrain_is_current(w, "cal_coral", 0, 1, bs1.sha256_file(plan))
+    assert bs1.backfill_pretrain() == 1
+    meta = json.loads(w.with_suffix(".json").read_text(encoding="utf-8"))
+    assert meta["keys_backfilled"] is True and meta["settings"] == bs1.PRETRAIN
+    assert bs1.pretrain_is_current(w, "cal_coral", 0, 1, bs1.analogue_plan_sha256("cal", 0))
+    assert bs1.backfill_pretrain() == 0                                 # a complete record is left alone
+
+
+def test_the_pretraining_backfill_leaves_stale_a_record_whose_set_was_rendered_after_it(world):
+    import os
+    w, plan = _old_pretraining(world, arm="uncal", fold=3, seed=2)
+    newer = w.stat().st_mtime + 5
+    os.utime(plan.with_suffix(".u8"), (newer, newer))                   # the set's data rewritten after the weights
+    assert bs1.backfill_pretrain() == 0
+    assert "plan_sha256" not in json.loads(w.with_suffix(".json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("over", [{"epochs": bs1.PRETRAIN["epochs"] + 1}, {"pretrain_seed": 999}])
+def test_the_pretraining_backfill_leaves_stale_a_record_of_other_settings_or_seed(world, over):
+    w, _ = _old_pretraining(world, **over)
+    assert bs1.backfill_pretrain() == 0
+    assert not bs1.pretrain_is_current(w, "cal_coral", 0, 1, bs1.analogue_plan_sha256("cal", 0))
