@@ -116,6 +116,37 @@
       "additionalProperties": {
         "$ref": "#/$defs/gain"
       }
+    },
+    "gapstats": {
+      "type": "object",
+      "required": [
+        "w2",
+        "mean_gap",
+        "bures",
+        "coral"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/ci"
+      },
+      "description": "the pooled gap statistics of one arm on one analogue set, each a mean with its interval over (fold, seed)"
+    },
+    "gapset": {
+      "type": "object",
+      "required": [
+        "pooled",
+        "per_class"
+      ],
+      "properties": {
+        "pooled": {
+          "$ref": "#/$defs/gapstats"
+        },
+        "per_class": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/gapstats"
+          }
+        }
+      }
     }
   },
   "properties": {
@@ -263,6 +294,134 @@
           "defect",
           "rule"
         ]
+      }
+    },
+    "feature_gap": {
+      "type": "object",
+      "description": "optional (1.2.0): the gap between the penultimate features of generated and real training-side crops per arm, from the gap-<fold>-s<seed>.json files; absent when none exists. w2 = mean_gap + bures (2-Wasserstein between Gaussian surrogates), coral = ||Sigma_G - Sigma_R||_F^2 / (4 d^2)",
+      "required": [
+        "per_arm",
+        "cal_closer_than_uncal",
+        "bound_holds_share",
+        "bound_holds_n",
+        "folds",
+        "seeds",
+        "per_class_n",
+        "feature_dim",
+        "classes"
+      ],
+      "properties": {
+        "per_arm": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "imagenet",
+              "cal_coral",
+              "cal",
+              "uncal_coral",
+              "uncal"
+            ]
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "enum": [
+                "cal",
+                "uncal"
+              ]
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/gapset"
+            }
+          }
+        },
+        "cal_closer_than_uncal": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "share",
+              "n",
+              "w2_diff"
+            ],
+            "properties": {
+              "share": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1
+              },
+              "n": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "w2_diff": {
+                "$ref": "#/$defs/ci"
+              }
+            }
+          }
+        },
+        "bound_holds_share": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "bound_holds_n": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "folds": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1
+        },
+        "seeds": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1
+        },
+        "per_class_n": {
+          "type": "object",
+          "required": [
+            "cap",
+            "min_real",
+            "min_gen"
+          ],
+          "properties": {
+            "cap": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "min_real": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "min_gen": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "feature_dim": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "classes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
       }
     }
   }

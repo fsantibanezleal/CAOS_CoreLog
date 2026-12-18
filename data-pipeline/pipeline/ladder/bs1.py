@@ -26,6 +26,8 @@ Usage (precompute venv): python -m pipeline.ladder.bs1 prepare   (CPU: calibrati
                          MobileNetV3-Large selection)
                          python -m pipeline.ladder.bs1 manifests   (CPU: a manifest for every run that has an .npz and
                          none, contract corelog.bs1-run/v1)
+                         python -m pipeline.ladder.bs1 gap --folds 0 --seeds 0 1 2   (GPU: the feature gap between
+                         generated and real crops per arm, files gap-<fold>-s<seed>.json, read by `analyse`)
 """
 from __future__ import annotations
 
@@ -572,6 +574,10 @@ def analyse(folds: list[int], seeds: list[int], ladder_best: str | None) -> dict
            "h1a": {"verdict": "supported" if h1a else "refuted", "label_counts_with_a_gain": h1a,
                    "rule": "refuted if no label count of at most 100 per class shows a macro-F1 gain over the ImageNet "
                            "baseline whose paired-bootstrap interval over test images excludes zero"}}
+    from pipeline.ladder import bs1_gap
+    gap = bs1_gap.summarise(folds, seeds)         # absent without any gap file (`bs1 gap` needs the GPU)
+    if gap:
+        rec["feature_gap"] = gap
     best = ladder_best_method(ladder_best)
     if best:
         rec["h1b"] = h1b(best, folds, lay, load, outputs, training)
@@ -683,7 +689,7 @@ def h1b(ladder_best: str, folds, lay, load, outputs: Path, training: Path, n: in
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["prepare", "all", "analyse", "manifests"])
+    ap.add_argument("cmd", choices=["prepare", "all", "analyse", "manifests", "gap"])
     ap.add_argument("--folds", nargs="*", type=int, default=[0, 1, 2, 3, 4])
     ap.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2])
     ap.add_argument("--procs", type=int, default=8, help="Node processes that render the analogues")
@@ -697,6 +703,12 @@ def main(argv: list[str] | None = None) -> None:
     if a.cmd == "manifests":
         print(f"{backfill_pretrain()} pretraining records completed", flush=True)
         print(f"{backfill()} manifests written to {MANIFESTS}", flush=True)
+        return
+    if a.cmd == "gap":
+        from pipeline.ladder import bs1_gap
+        for f in a.folds:
+            for sd in a.seeds:
+                bs1_gap.measure(f, sd, a.procs)
         return
     if a.cmd == "all":
         for f in a.folds:

@@ -343,6 +343,7 @@ code review of that day (CAOS_MANAGE `wip/corelog/review-ladder-code-2026-12-18.
   it started from (weights file, its sha256 and seed), the sha256 of the labelled crop indices, steps, wall time, peak
   GPU memory, software and the sha256 of the outputs. `bs1 manifests` writes one for every `.npz` that has none (peak
   memory null, `written_at_run_time` false), recomputing the labelled crops with the same function the run used.
+- **BS-1 feature gap.** `bs1 gap` measures, per fold, seed and arm, the mean gap and the covariance (Bures) gap between the penultimate features of generated and real training-side crops, under that arm's own network in eval mode: at most 300 crops per class from the real training side and from each analogue set, drawn with seed 1000 x fold + seed, the real sample identical for every arm of a fold and seed. It writes `gap-<fold>-s<seed>.json` (reused only while every arm's weights SHA-256 is unchanged; an arm without weights is recorded absent) and `analyse` adds the optional key `feature_gap` (`corelog.bs1/v1` 1.2.0), absent without a gap file. It serves the generator-pretraining manuscript's conjecture on the distance between calibrated crops and real ones and its bound on the Bures term.
 
 ## Deploy driver
 
