@@ -558,11 +558,12 @@ fractures of random direction, offset and half-width between $1$ and $6$ pixels,
 $0.35\,\bar m_c$. A bisection over the blur widths $\{0, 0.5, 0.75, 1, 1.5, 2, 3\}$ pixels finds the Gaussian blur whose sharpness, measured as in
 Equation~\eqref{eq:sharpshade}, is nearest the target on a logarithmic scale. Blur lowers contrast, so the unmarked pixels are rescaled about their mean by
 $g_\sigma = \sigma_Y/\hat\sigma$, with $\hat\sigma$ the luma standard deviation after blur, and three passes shift the unmarked pixels so the mean of the clipped crop returns to the
-measured colour. On $42$ measured vectors the rendered crops' own measurements correlate with the targets at $0.999$ for the mean, $0.974$ for the contrast and
-$0.979$ for the correlation length. Figure~\ref{fig:renderer-fidelity} repeats the check on 350 calibrated analogues of fold 0 (50 per class).
-The mean colour is reproduced almost exactly ($r=1.000$), the contrast at $r=0.947$ and the correlation length at $r=0.889$,
-lower than on the 42 vectors above; the scatter widens with the value of the field, and the coherence, not drawn, is reproduced
-poorly ($r=0.18$). The renderer therefore follows the targets for colour and contrast and only loosely for the texture fields.
+measured colour. Figure~\ref{fig:renderer-fidelity} checks the renderer on 350 calibrated analogues of fold 0 (50 per class),
+each measured as a real crop is and compared with the vector it was rendered from.
+The mean colour is reproduced almost exactly ($r=1.000$), the contrast at $r=0.947$, the correlation length at $r=0.889$,
+the shading at $r=0.879$, the dark-mark share at $r=0.912$ and the sharpness at $r=0.792$; the scatter widens with the value of the
+field, the correlation length saturates above about 15 pixels, and the coherence, not drawn, is barely reproduced ($r=0.18$).
+The renderer therefore follows the targets for colour, contrast, shading and marks, and only loosely for the texture fields.
 
 \begin{figure*}[!t]
 \centering
@@ -770,8 +771,9 @@ which is the part of the problem that calibration must carry.
 
 Let $\hat p_c$ be the empirical distribution of the appearance vectors of the real training crops of class $c$. By construction, the vector of a calibrated crop is a draw from $\hat p_c$ (or from the defect mixture), so the appearance
 vector of a generated crop and that of a real crop of the same class have the same law up to the sampling error of $\hat p_c$, which shrinks as the training side grows. For the uncalibrated sampler the appearance law is the product
-of independent ranges chosen by hand, whose joint support differs from that of the real vectors wherever the ten fields are correlated, for instance contrast with sharpness. The renderer introduces an error $\varepsilon(v)$ between the target vector and the vector of the rendered crop, which was measured on a set of $42$ vectors as a correlation of
-$0.999$ with the target for the mean colour, $0.974$ for the contrast and $0.979$ for the correlation length.
+of independent ranges chosen by hand, whose joint support differs from that of the real vectors wherever the ten fields are correlated, for instance contrast with sharpness. The renderer introduces an error $\varepsilon(v)$ between the target vector and the vector of the rendered crop, measured on 350 calibrated crops as a correlation with the target of
+$1.000$ for the mean colour, $0.947$ for the contrast, $0.889$ for the correlation length and $0.18$ for the coherence
+(Figure~\ref{fig:renderer-fidelity}), so $\varepsilon$ is small for colour and contrast and large for the orientation field.
 
 \begin{conjecture}\label{conj:cal}
 Let $\Phi$ map a crop to its penultimate feature and $\mathcal{D}_{\mathrm{cal}}$, $\mathcal{D}_{\mathrm{unc}}$ be the distributions of calibrated and uncalibrated generated crops of one class, $\mathcal{D}_{\mathrm{real}}$ that of
@@ -976,8 +978,8 @@ minibatch alignment loss is biased upwards by the variance of the covariance est
 \subsection{Construct validity}
 
 The labels are depth-interval descriptions propagated to every crop of the interval, so crops that straddle a contact carry the label of their interval and every score is bounded by that noise. The defect condition compares the clean test accuracy with the accuracy on a different set of photographs: the defect images are separate photographs and not damaged copies of the base crops, so the drop of Equation~\eqref{eq:drop} for the defect condition mixes a change of condition with a change of image set. The lighting condition is a random brightness, contrast, saturation and hue change of the same crops, a narrower stand-in
-for the lighting of a different site than a photograph taken there would be. The ten appearance fields stand for the appearance that matters to the network, which the renderer reproduces with a correlation of $0.999$, $0.974$ and $0.979$ for mean colour, contrast and correlation length on $42$ vectors; the other seven fields and the family structure
-were not measured against their targets in that check. The ImageNet reference is the \texttt{ra\_in1k} MobileNetV3-Large checkpoint of the timm library, trained with a particular augmentation recipe, and another checkpoint could move the reference.
+for the lighting of a different site than a photograph taken there would be. The ten appearance fields stand for the appearance that matters to the network, which the renderer reproduces well for colour, contrast, shading and marks ($r$ from $0.88$ to $1.00$ on 350 crops), loosely for the correlation length and
+sharpness ($0.89$ and $0.79$) and hardly for the orientation coherence ($0.18$); the family structure is not measured against a target. The ImageNet reference is the \texttt{ra\_in1k} MobileNetV3-Large checkpoint of the timm library, trained with a particular augmentation recipe, and another checkpoint could move the reference.
 
 The seven-class variant sits near its ceiling: a nearest-neighbour reader over frozen ResNet-50 embeddings reaches $0.9903$ on the block folds (Table~\ref{tab:leak}), and published convolutional networks reach $0.996$ to $0.997$ on the publisher's split~\cite{li2025dcid}. At $100$ labels per class an ImageNet-initialised network may already be close to that ceiling, which limits the gain that Hypothesis 1 can show. The $35$-class variant is harder, but the generator renders analogues of the seven classes only, so the study does not use it.
 
