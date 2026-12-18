@@ -33,8 +33,14 @@ engine, and the models trained only on them). Two parts of the repository are no
 |---|---|---|
 | `data/derived/real/dcid-*.jpg` (21 images), `data/derived/real/attribution.json` | Verbatim 512x512 samples from the DCID-512-7 test split, the real lane's patches | The dataset's licence, CC BY-NC 4.0 (its GitHub README and Hugging Face card): shipped unmodified, with attribution, for non-commercial use |
 | `data/derived/real-litho-cnn.onnx` | The real DCID-7 head: a linear head on a frozen MobileNetV3-Small, trained on a sample of DCID-7 | Distributed under the dataset's licence, CC BY-NC 4.0, like the images: attributed, non-commercial use |
+| `data/derived/dcid/*.json` | The data study's records: counts, duplicates, the defect sets' nearest base images and the committed block split, as DCID member names and measurements (no pixels) | Derived from the dataset, so under its licence, CC BY-NC 4.0: attributed, non-commercial use |
+| `data/derived/ladder/*.json`, `data/derived/ladder/*/*.json` | The model ladder's records and run manifests: metrics, member counts and DCID member names (no pixels, no weights) | as above |
+| `data/derived/models/dcid-*.onnx` | Models trained on DCID and shipped to the browser (BL-008) | as `real-litho-cnn.onnx` |
 
-The DCID images and the model trained on them follow the dataset's distribution terms as published with it:
+The models trained only on CoreLog's synthetic data, `data/derived/lithology-cnn.onnx` and `data/derived/core-ood.onnx`,
+are CoreLog's own and MIT.
+
+The DCID images and the models trained on them follow the dataset's distribution terms as published with it:
 attribution to its authors, and no commercial use. CoreLog has no commercial use. Anyone reusing these files must do
 the same.
 

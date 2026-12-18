@@ -1,0 +1,538 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fsantibanezleal/CAOS_CoreLog/docs/contracts/schemas/sequence.schema.json",
+  "title": "BS-2 and its baselines on the sequence lanes (R-SEQ per variant, S-SEQ), with H2 per lane and pooled",
+  "type": "object",
+  "required": [
+    "schema",
+    "family",
+    "arch",
+    "n_sequences_requested",
+    "selection_criterion",
+    "metrics",
+    "variants"
+  ],
+  "$defs": {
+    "ci": {
+      "type": "object",
+      "required": [
+        "diff",
+        "lo",
+        "hi",
+        "resamples"
+      ],
+      "properties": {
+        "diff": {
+          "type": "number"
+        },
+        "lo": {
+          "type": "number"
+        },
+        "hi": {
+          "type": "number"
+        },
+        "resamples": {
+          "type": "integer",
+          "minimum": 100
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "required": [
+        "contact_error",
+        "contact_distance",
+        "false_contacts_per_100",
+        "interval_f1",
+        "accuracy"
+      ],
+      "properties": {
+        "contact_error": {
+          "type": "number",
+          "minimum": 0
+        },
+        "contact_distance": {
+          "type": "number",
+          "minimum": 0,
+          "description": "(sum over true contacts of the distance to the nearest predicted one + sum over predicted contacts of the distance to the nearest true one) / number of true contacts, in windows; the sequence length when exactly one set is empty, 0 when both are"
+        },
+        "false_contacts_per_100": {
+          "type": "number",
+          "minimum": 0
+        },
+        "interval_f1": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "accuracy": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "h2": {
+      "type": "object",
+      "required": [
+        "n_sequences",
+        "verdict",
+        "rule",
+        "hmm_minus_bs2_contact_distance",
+        "hmm_minus_bs2_contact_error",
+        "hmm_minus_bs2_false_contacts_per_100",
+        "majority_minus_bs2_contact_distance",
+        "majority_minus_bs2_contact_error",
+        "majority_minus_bs2_false_contacts_per_100",
+        "bs2_minus_hmm_interval_f1",
+        "bs2_minus_majority_interval_f1"
+      ],
+      "properties": {
+        "n_sequences": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "verdict": {
+          "enum": [
+            "supported",
+            "refuted"
+          ]
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 40
+        },
+        "hmm_minus_bs2_contact_distance": {
+          "$ref": "#/$defs/ci"
+        },
+        "hmm_minus_bs2_contact_error": {
+          "$ref": "#/$defs/ci"
+        },
+        "hmm_minus_bs2_false_contacts_per_100": {
+          "$ref": "#/$defs/ci"
+        },
+        "majority_minus_bs2_contact_distance": {
+          "$ref": "#/$defs/ci"
+        },
+        "majority_minus_bs2_contact_error": {
+          "$ref": "#/$defs/ci"
+        },
+        "majority_minus_bs2_false_contacts_per_100": {
+          "$ref": "#/$defs/ci"
+        },
+        "bs2_minus_hmm_interval_f1": {
+          "$ref": "#/$defs/ci"
+        },
+        "bs2_minus_majority_interval_f1": {
+          "$ref": "#/$defs/ci"
+        }
+      }
+    },
+    "curve": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0
+      },
+      "description": "the validation criterion (mean two-sided contact distance) of every candidate setting, keyed by the setting"
+    },
+    "intlist": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "metric_columns": {
+      "type": "object",
+      "required": [
+        "contact_error",
+        "contact_distance",
+        "false_contacts_per_100",
+        "interval_f1",
+        "accuracy"
+      ],
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "ablation_entry": {
+      "type": "object",
+      "required": [
+        "change",
+        "question",
+        "mean",
+        "per_fold",
+        "threshold",
+        "ablation_minus_full_contact_distance",
+        "full_minus_ablation_interval_f1",
+        "ablation_minus_full_contact_error"
+      ],
+      "properties": {
+        "change": {
+          "type": "string",
+          "minLength": 20
+        },
+        "question": {
+          "type": "string",
+          "minLength": 20
+        },
+        "mean": {
+          "$ref": "#/$defs/metrics"
+        },
+        "per_fold": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/metrics"
+          }
+        },
+        "threshold": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "ablation_minus_full_contact_distance": {
+          "$ref": "#/$defs/ci"
+        },
+        "full_minus_ablation_interval_f1": {
+          "$ref": "#/$defs/ci"
+        },
+        "ablation_minus_full_contact_error": {
+          "$ref": "#/$defs/ci"
+        }
+      }
+    },
+    "example": {
+      "type": "object",
+      "required": [
+        "label",
+        "argmax",
+        "majority",
+        "hmm",
+        "bs2",
+        "contact_probability"
+      ],
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/intlist"
+        },
+        "argmax": {
+          "$ref": "#/$defs/intlist"
+        },
+        "majority": {
+          "$ref": "#/$defs/intlist"
+        },
+        "hmm": {
+          "$ref": "#/$defs/intlist"
+        },
+        "bs2": {
+          "$ref": "#/$defs/intlist"
+        },
+        "contact_probability": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    },
+    "ablation": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "enum": [
+          "argmax_head",
+          "fixed_threshold",
+          "no_boundary_loss",
+          "no_smoothing",
+          "one_stage",
+          "shallow",
+          "probabilities_input"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/ablation_entry"
+      }
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "corelog.sequence/v1"
+    },
+    "family": {
+      "type": "string"
+    },
+    "arch": {
+      "type": "object"
+    },
+    "n_sequences_requested": {
+      "type": "object"
+    },
+    "selection_criterion": {
+      "const": "contact_distance"
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "required": [
+        "contact_error",
+        "false_contacts_per_100",
+        "contact_distance",
+        "interval_f1"
+      ]
+    },
+    "variants": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "folds",
+          "mean",
+          "h2"
+        ],
+        "not": {
+          "required": [
+            "_rows"
+          ]
+        },
+        "properties": {
+          "folds": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "fold",
+                "chosen",
+                "n_sequences_built",
+                "n_test_sequences",
+                "n_test_contacts",
+                "argmax",
+                "majority",
+                "hmm",
+                "bs2"
+              ],
+              "properties": {
+                "fold": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "chosen": {
+                  "type": "object",
+                  "required": [
+                    "majority_width",
+                    "hmm_stay",
+                    "bs2_threshold"
+                  ]
+                },
+                "n_sequences_built": {
+                  "type": "object",
+                  "required": [
+                    "train",
+                    "val",
+                    "test"
+                  ]
+                },
+                "n_test_sequences": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "n_test_contacts": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "argmax": {
+                  "$ref": "#/$defs/metrics"
+                },
+                "majority": {
+                  "$ref": "#/$defs/metrics"
+                },
+                "hmm": {
+                  "$ref": "#/$defs/metrics"
+                },
+                "bs2": {
+                  "$ref": "#/$defs/metrics"
+                },
+                "curves": {
+                  "type": "object",
+                  "required": [
+                    "majority_width",
+                    "hmm_stay",
+                    "bs2_threshold"
+                  ],
+                  "properties": {
+                    "majority_width": {
+                      "$ref": "#/$defs/curve"
+                    },
+                    "hmm_stay": {
+                      "$ref": "#/$defs/curve"
+                    },
+                    "bs2_threshold": {
+                      "$ref": "#/$defs/curve"
+                    }
+                  }
+                },
+                "bs2_loss_curve": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "mean": {
+            "type": "object",
+            "required": [
+              "argmax",
+              "majority",
+              "hmm",
+              "bs2"
+            ],
+            "properties": {
+              "argmax": {
+                "$ref": "#/$defs/metrics"
+              },
+              "majority": {
+                "$ref": "#/$defs/metrics"
+              },
+              "hmm": {
+                "$ref": "#/$defs/metrics"
+              },
+              "bs2": {
+                "$ref": "#/$defs/metrics"
+              }
+            }
+          },
+          "h2": {
+            "$ref": "#/$defs/h2"
+          },
+          "per_sequence": {
+            "type": "object",
+            "required": [
+              "fold",
+              "n_windows",
+              "n_contacts",
+              "argmax",
+              "majority",
+              "hmm",
+              "bs2"
+            ],
+            "properties": {
+              "fold": {
+                "$ref": "#/$defs/intlist"
+              },
+              "n_windows": {
+                "$ref": "#/$defs/intlist"
+              },
+              "n_contacts": {
+                "$ref": "#/$defs/intlist"
+              },
+              "argmax": {
+                "$ref": "#/$defs/metric_columns"
+              },
+              "majority": {
+                "$ref": "#/$defs/metric_columns"
+              },
+              "hmm": {
+                "$ref": "#/$defs/metric_columns"
+              },
+              "bs2": {
+                "$ref": "#/$defs/metric_columns"
+              }
+            }
+          },
+          "examples": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/$defs/example"
+            }
+          },
+          "ablation": {
+            "$ref": "#/$defs/ablation"
+          }
+        }
+      }
+    },
+    "synthetic": {
+      "type": "object"
+    },
+    "h2": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/h2"
+        },
+        {
+          "type": "object",
+          "required": [
+            "lanes",
+            "scope"
+          ],
+          "properties": {
+            "lanes": {
+              "type": "array",
+              "minItems": 3
+            },
+            "scope": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "record_version": {
+      "const": "1.2.0",
+      "description": "present on a record written with the figures' fields and the contact distance per true contact (1.2.0); absent on a 1.0.0 record; a 1.1.0 record divided the distance by every contact and is rewritten, never mixed in"
+    }
+  },
+  "if": {
+    "required": [
+      "record_version"
+    ]
+  },
+  "then": {
+    "properties": {
+      "variants": {
+        "additionalProperties": {
+          "required": [
+            "per_sequence",
+            "examples"
+          ],
+          "properties": {
+            "folds": {
+              "items": {
+                "required": [
+                  "curves",
+                  "bs2_loss_curve"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

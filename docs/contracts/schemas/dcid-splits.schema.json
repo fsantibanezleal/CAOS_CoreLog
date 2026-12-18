@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fsantibanezleal/CAOS_CoreLog/docs/contracts/schemas/dcid-splits.schema.json",
+  "title": "The committed DCID splits: contiguous-block folds per variant, class and published side",
+  "type": "object",
+  "required": ["schema", "phash_near", "reading", "variants"],
+  "properties": {
+    "schema": {"const": "corelog.dcid-splits/v2"},
+    "phash_near": {"type": "integer", "minimum": 0, "description": "Hamming radius under which a near-duplicate of a test image is moved to the guard"},
+    "reading": {"type": "string"},
+    "variants": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["variant", "folds", "blocks_per_fold", "guard", "classes"],
+        "properties": {
+          "variant": {"type": "string"},
+          "folds": {"type": "integer", "minimum": 2},
+          "blocks_per_fold": {"type": "integer", "minimum": 1},
+          "guard": {"type": "integer", "minimum": 0},
+          "classes": {
+            "type": "object",
+            "minProperties": 2,
+            "additionalProperties": {
+              "type": "object",
+              "required": ["train", "test", "first_index"],
+              "properties": {
+                "train": {"type": "array", "items": {"type": "string", "pattern": "^[TEG-]+$"}},
+                "test": {"type": "array", "items": {"type": "string", "pattern": "^[TEG-]+$"}},
+                "first_index": {
+                  "type": "object",
+                  "required": ["train", "test"],
+                  "properties": {"train": {"type": "integer", "minimum": 0}, "test": {"type": "integer", "minimum": 0}}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

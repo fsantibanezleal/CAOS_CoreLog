@@ -22,10 +22,10 @@ commit `fd8bc79`). The feature pass reads every image once and keeps, per image:
 
 - the SHA-256 of its bytes (exact duplicates);
 - a 64-bit perceptual hash: the 8 x 8 low-frequency block of the two-dimensional DCT-II of the 32 x 32 grey image,
-  thresholded at its median, so that two images at Hamming distance $d_H(h_a, h_b) \le 8$ are called near-duplicates;
+  thresholded at its median, so that two images at Hamming distance $`d_H(h_a, h_b) \le 8`$ are called near-duplicates;
 - the mean and standard deviation of each RGB channel;
 - a 2,048-dimensional ResNet-50 embedding (torchvision `IMAGENET1K_V2`, global average pool), L2-normalised, so that the
-  similarity of two images is the cosine $s(a, b) = e_a^\top e_b$.
+  similarity of two images is the cosine $`s(a, b) = e_a^\top e_b`$.
 
 An image whose stored bytes fail the archive's CRC-32 is left out and named in the cache, never replaced. One image of the
 published archive fails it: `DCID-512-35/train/28.Banded iron formation/28.Banded iron formation_410.jpg`. That class
@@ -51,17 +51,17 @@ the 8:2 split was built (CoreLog's research dossier, D1). The data says it:
 
 - The cosine of a test image to its nearest training image is distributed as the cosine of a training image to its nearest
   other training image (medians 0.9412 and 0.9408; Kolmogorov-Smirnov statistic 0.0098; one-sided Mann-Whitney
-  $p = 0.35$). A split that kept a source apart would put test images farther away.
+  $`p = 0.35`$). A split that kept a source apart would put test images farther away.
 - The file index carries the source order. Images one index apart have a mean cosine above that of random pairs of the
   class in every class, and the excess decays with the index lag (`lag_similarity`): Gray siltstone falls to the random
   level (0.665) by a lag of 50 training indices, Red sandstone stays above it (0.7982) until a lag between 500 and 1,000.
-- Test image $j$ of $n$ sits where training image $j\,m/n$ of $m$ sits. The nearest training image of a test image falls
+- Test image $`j`$ of $`n`$ sits where training image $`j\,m/n`$ of $`m`$ sits. The nearest training image of a test image falls
   within 100 training indices of that place for 29.7 to 52.2 percent of the test images per class, against 4.9 percent by
   chance (`alignment`).
 
 The split therefore took about one image in five from each class's ordered sequence of crops. Crops next to each other
 along the core land on both sides. DCID-512-35 shows the same: test-to-train and train-to-train nearest cosines are
-indistinguishable (Kolmogorov-Smirnov 0.0069, $p = 0.51$), the excess similarity over random pairs falls from a median
+indistinguishable (Kolmogorov-Smirnov 0.0069, $`p = 0.51`$), the excess similarity over random pairs falls from a median
 0.079 at a lag of one index to the random level by about 200 indices, and a test image's nearest training image falls
 within 20 indices of its place for a median 27.5 percent of the classes' test images (3.5 to 45.5 percent), against 4.9
 percent by chance. Its Dolomite files are numbered from 4, on both sides; the rank below uses the position within a
@@ -79,20 +79,20 @@ the defect images are not damaged copies of the base crops. 4 and 10 of them are
 
 Each class's 5,000 images are put back in their source order by the rank
 
-$$
+```math
 r_i = \operatorname{rank}\left(\frac{\mathrm{idx}_i - 1/2}{n_{\mathrm{side}(i)}}\right),
-$$
+```
 
-which interleaves the two published sides by relative position. The sequence is cut into $K \cdot B$ contiguous
-blocks ($K = 5$ folds; for DCID-512-7 $B = 2$ blocks of 500 images per fold, for DCID-512-35 $B = 1$ block of 200); block $b$ is tested in fold $b \bmod K$, so every image is
-tested exactly once and the two test blocks of a fold lie far apart. An image within $g$ ranks of a test block ($g = 200$ for
+which interleaves the two published sides by relative position. The sequence is cut into $`K \cdot B`$ contiguous
+blocks ($`K = 5`$ folds; for DCID-512-7 $`B = 2`$ blocks of 500 images per fold, for DCID-512-35 $`B = 1`$ block of 200); block $`b`$ is tested in fold $`b \bmod K`$, so every image is
+tested exactly once and the two test blocks of a fold lie far apart. An image within $`g`$ ranks of a test block ($`g = 200`$ for
 DCID-512-7, 100 for DCID-512-35) joins neither side (the guard), and so does a training image whose perceptual hash is a
 near-duplicate of a test image of the fold, wherever it sits (139 and 22 such moves over the five folds). Each fold tests
 7,000 images and trains on 22,369 to 23,774 (DCID-512-7) or 20,993 to 24,496 (DCID-512-35).
 
 For DCID-512-7, the guard of 200 ranks covers the alignment's uncertainty: if the publisher drew the test side at random, the place of
-test image $j$ in the merged sequence wanders by a binomial standard deviation of at most
-$\sqrt{5000 \cdot 0.2 \cdot 0.8} \approx 28$ test images, about 140 ranks. It does not remove every long-range
+test image $`j`$ in the merged sequence wanders by a binomial standard deviation of at most
+$`\sqrt{5000 \cdot 0.2 \cdot 0.8} \approx 28`$ test images, about 140 ranks. It does not remove every long-range
 similarity. For DCID-512-35 the excess similarity is at the random level by about 200 training indices, and a guard of
 100 ranks with one block of 200 per fold leaves at least 600 training images per class. Neither guard removes every
 long-range similarity: in Red sandstone and Granite the excess over random pairs persists past 500 training indices, as in a long

@@ -52,7 +52,7 @@ four load-bearing claims were re-read at source on 2026-12-17.
 | Grouping follows the source, not the item | Tile-level splits of one subject inflate performance by up to 41 percent | Bussola et al. 2019, https://arxiv.org/abs/1909.06539 |
 | Contiguous blocks with a guard, not random folds | Block cross-validation wherever dependence exists, even when none is visible | Roberts et al. 2017, Ecography 40(8), https://doi.org/10.1111/ecog.02881 |
 | The fine-tuned CNN family is the reference to beat | ResNeSt-50 fine-tuned reaches 99.60 percent accuracy on 10 core lithologies, on a random image-level split | Fu et al. 2022, https://doi.org/10.1371/journal.pone.0270826 |
-| The published DCID numbers are near the ceiling on the 7-class variant and not on the 35-class one, the defect-injected sets or a lighting change | 0.996 to 0.997 (7 classes, 32 px), 0.979 to 0.986 (35 classes), 0.946 to 0.960 with 40 percent defects, 0.810 and 0.647 under combined lighting change | Li et al. 2025, Table 3 and section 5.2 |
+| The published DCID numbers are near the ceiling on the 7-class variant and not on the 35-class one, the defect-injected sets or a lighting change | 7 classes, 32 px: 0.996 to 0.997 for the four convolutional networks, 0.987 (ViT-Patch16) and 0.989 (Mixer-B16); 35 classes: 0.979 to 0.986 for the four convolutional networks, 0.963 (ViT-Patch16) and 0.962 (Mixer-B16); with 40 percent defects: 0.970 to 0.992 (7 classes) and 0.912 to 0.960 (35 classes) over the six networks; 0.810 and 0.647 under combined lighting change | Li et al. 2025, Table 3 and section 5.2 |
 | Out-of-distribution scores to compare | Class-conditional Mahalanobis on features; energy; nearest-neighbour distance | Lee et al. 2018, https://arxiv.org/abs/1807.03888 ; Liu et al. 2020, https://arxiv.org/abs/2010.03759 ; Sun et al. 2022, https://arxiv.org/abs/2204.06507 |
 | Feature alignment for synthetic-to-real transfer | CORAL aligns second-order statistics without target labels; DANN aligns adversarially | Sun and Saenko 2016, https://arxiv.org/abs/1607.01719 ; Ganin et al. 2016, https://arxiv.org/abs/1505.07818 |
 | Texture is a large part of the synthetic-to-real gap; randomising it widens the source domain | Global and local texture randomisation for segmentation | Peng et al. 2021, https://arxiv.org/abs/2108.02376 (as summarised in the dossier, D5) |
@@ -223,12 +223,123 @@ sequence of window embeddings along the hole (a dilated temporal convolution wit
 Markov model, at equal or better interval F1. Method: frozen embeddings from the best ladder backbone; a dilated temporal
 convolution predicting the class per position and a contact probability between positions; trained on S-SEQ and on
 R-SEQ built from training blocks only. Evaluation: on R-SEQ from test blocks and on held-out-hole S-SEQ, the mean absolute
-contact placement error, the false contacts per 100 windows and interval F1, with paired bootstrap over sequences;
-refuted if the contact error is not lower than the hidden Markov model's with its interval excluding zero.
+contact placement error, the two-sided contact distance, the false contacts per 100 windows and interval F1, with paired
+bootstrap over sequences; refuted unless the contact distance is lower than both the hidden Markov model's and majority
+smoothing's, each interval excluding zero, at an interval F1 not below either (amended on 2026-12-18 before any result,
+see "Decisions recorded during the build").
 
 Each proposal gets a manuscript of its own and a level 4 notebook in each language; the technical report covers the
 ladder, the study and both proposals. T-BS0, the prior-art search (`wip/corelog/prior-art-bs-2026-12-17.md`), found both INCREMENTAL: neither is called a
 new model; each is stated by its difference from the closest work above, and the manuscripts carry that comparison.
+
+## Decisions recorded during the build
+
+Settled on 2026-12-18 while BL-006 and BL-007 were implemented, before any ladder, BS-1 or BS-2 result existed. Each
+one fills a detail the sections above leave open; the one amendment of a rule (H2's statistic) is marked as such. The
+code review of that day (CAOS_MANAGE `wip/corelog/review-ladder-code-2026-12-18.md`) prompted the entries from
+"Selection per split" on.
+
+- **BS-1's network.** Every arm uses MobileNetV3-Large from ImageNet weights (L-6, the browser candidate), on the block
+  folds of DCID-512-7, with the learning rate the ladder selected for that family on the same fold. Arms: the ImageNet baseline, BS-1
+  (calibrated generator with CORAL) and the three ablations (calibration without CORAL, CORAL without calibration,
+  neither). Each pretraining set holds 2,000 analogue crops per class, rendered once by the page's own generator
+  (`frontend/src/cv/analogues.ts`); pretraining runs 4 epochs at learning rate 1e-3 with CORAL weight 1.
+- **What the calibration reads.** The appearance vectors come from the fold's training side and the defect set's
+  published training side. H1b's defect condition is scored on the defect set's published test side, so no scored image
+  was measured.
+- **Label counts.** k in {0, 10, 100, 1,000, all} per class, the same crops for every arm at a given fold and seed. A
+  small k trains for at least 300 steps. "all" is the upper reference and the arm H1b uses. The ImageNet arm is not run
+  at k = 0: its head is untrained, so it is at chance by construction.
+- **R-SEQ inputs.** BS-2 and the baselines read the seed-0 network of the best ladder family on each block fold of both
+  DCID variants.
+- **S-SEQ.** The holes:
+  - 60 holes, 20 for each of the generator's three lithology suites (porphyry, sedimentary, volcanic). Image quality
+    cycles through clean, shadow and wet.
+  - Each hole is 3 trays of 4 channels, each channel 224 x 1,792 px. Windows are 224 px squares every 56 px, labelled
+    by the generator's lithology at their centre column, so contacts are exact at window resolution.
+  - Five folds of holes, balanced by suite: test holes, validation holes from the next fold, training holes from the
+    other three.
+
+  The methods:
+  - The embeddings come from the best family's seed-0 network on DCID-512-7's published split, a network that never
+    saw a generated tray.
+  - The generator's six lithologies are not DCID's classes, so the baselines' crop classifier is a logistic regression
+    on those embeddings. It is fitted on the training holes, with its regularisation chosen on the validation holes.
+  - BS-2 trains on 600 spans of 40 to 120 windows cut from the training holes. Validation and test sequences are whole
+    holes, and the record lists every test hole.
+
+- **Selection per split.** Every hyperparameter is chosen on the validation block of the split it is used on: per
+  family or method, per variant and per split, seed 0, by validation macro-F1, and the choice is recorded per split in
+  `data/derived/ladder/selection/<method>.json`. A single choice on one fold's validation block and reused elsewhere
+  would leak: every image is a test image of exactly one block fold, so fold 0's validation block lies on another
+  fold's test side (on DCID-512-35, all 2,450 of its images are on fold 4's).
+- **H2's statistic (amendment).** H2 is decided by the two-sided contact distance: every true contact's distance to the
+  nearest predicted contact plus every predicted contact's distance to the nearest true one, divided by the number of
+  true contacts (zero when both sets are empty, the sequence length when only one is). It is divided by the true
+  contacts and not by every contact, because the average over every contact let an added predicted contact lower the
+  score: a path that flickers across a boundary (contacts at 19, 20 and 21 for a truth at 20) scored 0.5 where a clean
+  path one window late scored 1.0 (re-review 2026-12-18, N2); now both score 2.0, and an added predicted contact adds its
+  non-negative distance, lowering the score only when it moves closer to a true contact. The one-sided contact error,
+  from each true contact to the nearest predicted one, is still
+  reported, but it cannot decide H2: a path that places a contact at every window scores zero on it. The same distance
+  chooses the majority window, the hidden Markov stay probability and BS-2's contact threshold on the validation
+  sequences. H2 now has to beat both baselines, not the hidden Markov model alone, and its interval F1 must not fall
+  below either (neither F1 difference's interval lies below zero).
+- **Where H2 is judged.** One verdict per lane (R-SEQ on each DCID variant, S-SEQ) and one pooled verdict over every
+  test sequence of the three lanes, the latter written only from one run over all three. The per-lane verdicts are the
+  primary ones: DCID-512-7 and DCID-512-35 share photographs (8,209 images), so their sequences can hold the same images
+  and the pooled interval is not over independent sequences; the pooled record's `scope` says so (re-review N8). Whether H2 is also scored on
+  R-SEQ under R-LIGHT is decided after the DCID-512-35 runs and recorded here.
+- **H1a's label counts.** H1a is judged at k = 10 and k = 100 per class, the counts its statement names ("at most 100");
+  1,000 and "all" are reported on the curve.
+- **H1b.** BS-1 with all labels against the ladder method with the highest mean clean macro-F1 on the DCID-512-7 block
+  folds, read from the ladder record. The bootstrap is paired: one resample of each fold's test images is applied to both
+  methods and to the clean and lit copies of the same images; one resample of the defect test images is applied to both
+  methods. H1b holds only when both R-LIGHT and the defect condition hold.
+- **Ablation contrasts.** Beside each arm's gain over ImageNet, three paired contrasts at every label count, k = 0
+  included (the heads after pretraining alone, where calibration should matter most; there is no ImageNet run at k = 0,
+  so the gain table has none), credit each
+  part of BS-1: calibrated with CORAL against uncalibrated with CORAL (the calibration, given alignment), calibrated with
+  CORAL against calibrated alone (the alignment), calibrated against uncalibrated (the calibration alone).
+- **One pretraining per fold and seed.** Each of a pretrained arm's fifteen runs per label count starts from its own
+  pretraining (seed 100 times the fold plus the seed), so the interval over the fifteen runs covers the pretraining's
+  variation as well as the fine-tuning's. A first version pretrained once per fold, which made the three seeds of a fold
+  share one network and the interval narrower than five independent pretrainings justify (draft review, 2026-12-18).
+- **The calibration reads clean defects only.** The defect images whose bytes equal a base image are left out of the
+  calibration as they are out of R-DEFECT.
+- **Comparisons in the ladder record.** Every method is compared with each L-1 baseline (the RBF SVM and the random
+  forest) by a paired bootstrap of accuracy and of macro-F1; the best method's row against the others is kept and
+  labelled descriptive, since it is picked on the same test sides. The defect set holds the same images in every fold,
+  so each image's outcome is averaged over the folds before resampling. The label-permutation null is one run per
+  split; its interval counts each null run once, not once per seed.
+- **Caches and reuse.** A render cache writes its key after its data: the analogue plan (and S-SEQ's plan) goes to a
+  temporary name and is put in place only after the data file is, so a render cut off at any step leaves the old key or
+  none, never a new key over old data (re-review N3). A BS-1 pretraining is reused only when its record holds the SHA-256
+  of the analogue set's plan and the PRETRAIN settings it was trained with and both equal today's, and a fine-tuned
+  output only when its `corelog.bs1-run/v1` manifest records the same learning rate and the same pretraining file and
+  weights SHA-256; a record or output without them is stale and redone (re-review N5).
+- **Pairing is asserted.** Every paired comparison checks that both sides tested the same items: H1b compares the
+  `test_idx` of BS-1 and of the ladder method and BS-1's saved `defect_idx` with the published test side of the defect
+  set, and the ladder record's pairs compare the two methods' `test_idx` in every fold (re-review N7, N10). The record
+  gates check that an interval is ordered and its resample count recorded, not that it contains its point estimate
+  (N9).
+- **Out-of-distribution details.** AUPR is computed step-wise over distinct scores, so tied scores cannot change it. A
+  fitted temperature within 1 percent of its search bracket (0.05 to 20) is flagged in the record.
+- **BS-2 ablation set.** Seven contrasts, scored on the same test sequences in the same order as the full network and
+  recorded per lane under `ablation` (`corelog.sequence/v1` 1.1.0, whose record is now 1.2.0 for the contact distance; paired bootstrap, 2,000 resamples, seed 0):
+  `argmax_head` (the network read per position by the argmax, no cuts or vote), `fixed_threshold` (threshold 0.5
+  instead of chosen on validation), `no_boundary_loss` (boundary weight 0, read as `argmax_head`), `no_smoothing`
+  (smoothing weight 0), `one_stage` (no refinement stage), `shallow` (4 layers, a receptive field of 31 windows instead
+  of 511) and `probabilities_input` (the crop classifier's class probabilities as the input instead of the embedding).
+  Retrained variants use the full model's seed (the fold). The same record version adds what the figures read: per fold
+  the validation criterion of every candidate setting and the full model's loss per epoch, per lane the scores of every
+  test sequence and three example sequences. On R-SEQ the training crops' probabilities, which the ladder does not
+  save, come from the seed-0 network's linear head applied to the stored features.
+- **BS-1 run manifests.** Every BS-1 run has a manifest (`corelog.bs1-run/v1`) in `data/derived/ladder/bs1-runs/`,
+  written by `run_fold` right after the run's `.npz`: the arm, label count, fold, seed, learning rate, the pretraining
+  it started from (weights file, its sha256 and seed), the sha256 of the labelled crop indices, steps, wall time, peak
+  GPU memory, software and the sha256 of the outputs. `bs1 manifests` writes one for every `.npz` that has none (peak
+  memory null, `written_at_run_time` false), recomputing the labelled crops with the same function the run used.
 
 ## Deploy driver
 

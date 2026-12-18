@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fsantibanezleal/CAOS_CoreLog/docs/contracts/schemas/ood.schema.json",
+  "title": "L-8: three out-of-distribution scores on three families of novel images, per network and averaged",
+  "type": "object",
+  "required": [
+    "schema",
+    "backbone",
+    "scores",
+    "non_core_source",
+    "families"
+  ],
+  "$defs": {
+    "score": {
+      "type": "object",
+      "required": [
+        "auroc",
+        "aupr",
+        "fpr_at_95_tpr"
+      ],
+      "properties": {
+        "auroc": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "aupr": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fpr_at_95_tpr": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "scores3": {
+      "type": "object",
+      "required": [
+        "mahalanobis",
+        "energy",
+        "knn"
+      ],
+      "properties": {
+        "mahalanobis": {
+          "$ref": "#/$defs/score"
+        },
+        "energy": {
+          "$ref": "#/$defs/score"
+        },
+        "knn": {
+          "$ref": "#/$defs/score"
+        }
+      }
+    },
+    "family": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/scores3"
+        },
+        {
+          "type": "object",
+          "required": [
+            "networks"
+          ],
+          "properties": {
+            "networks": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/scores3"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "network"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "corelog.ood-ladder/v1"
+    },
+    "backbone": {
+      "type": "string"
+    },
+    "scores": {
+      "type": "object",
+      "required": [
+        "mahalanobis",
+        "energy",
+        "knn"
+      ]
+    },
+    "non_core_source": {
+      "type": "string"
+    },
+    "families": {
+      "type": "object",
+      "required": [
+        "held_out_lithologies",
+        "defect_sets",
+        "non_core"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/family"
+      }
+    }
+  }
+}

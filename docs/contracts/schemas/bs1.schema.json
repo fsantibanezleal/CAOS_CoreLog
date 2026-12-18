@@ -1,0 +1,269 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fsantibanezleal/CAOS_CoreLog/docs/contracts/schemas/bs1.schema.json",
+  "title": "BS-1: defect-calibrated generator pretraining, its label-count curve, H1a, H1b and the ablation contrasts",
+  "type": "object",
+  "required": [
+    "schema",
+    "family",
+    "variant",
+    "folds",
+    "seeds",
+    "pretrain",
+    "finetune",
+    "per_class",
+    "uncal",
+    "curve",
+    "macro_f1_gain_over_imagenet",
+    "ablation",
+    "h1a"
+  ],
+  "$defs": {
+    "ci": {
+      "type": "object",
+      "required": [
+        "n",
+        "mean",
+        "lo",
+        "hi"
+      ]
+    },
+    "gain": {
+      "type": "object",
+      "required": [
+        "diff",
+        "lo",
+        "hi",
+        "runs",
+        "resamples"
+      ],
+      "properties": {
+        "diff": {
+          "type": "number"
+        },
+        "lo": {
+          "type": "number"
+        },
+        "hi": {
+          "type": "number"
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "resamples": {
+          "type": "integer",
+          "minimum": 100
+        }
+      }
+    },
+    "drop": {
+      "type": "object",
+      "required": [
+        "ladder_drop_minus_bs1_drop",
+        "lo",
+        "hi",
+        "resamples",
+        "verdict"
+      ],
+      "properties": {
+        "ladder_drop_minus_bs1_drop": {
+          "type": "number"
+        },
+        "lo": {
+          "type": "number"
+        },
+        "hi": {
+          "type": "number"
+        },
+        "resamples": {
+          "type": "integer"
+        },
+        "verdict": {
+          "enum": [
+            "supported",
+            "refuted"
+          ]
+        }
+      }
+    },
+    "gains": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "10",
+          "100",
+          "1000",
+          "all"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/gain"
+      }
+    },
+    "contrasts": {
+      "type": "object",
+      "description": "an ablation contrast per label count; k = 0 is included (pretraining alone), unlike the gain over ImageNet, which has no run at k = 0",
+      "propertyNames": {
+        "enum": [
+          "0",
+          "10",
+          "100",
+          "1000",
+          "all"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/gain"
+      }
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "corelog.bs1/v1"
+    },
+    "family": {
+      "type": "string"
+    },
+    "variant": {
+      "type": "string"
+    },
+    "folds": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 1
+    },
+    "seeds": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 1
+    },
+    "pretrain": {
+      "type": "object"
+    },
+    "finetune": {
+      "type": "object"
+    },
+    "per_class": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "uncal": {
+      "type": "object"
+    },
+    "curve": {
+      "type": "object",
+      "required": [
+        "imagenet",
+        "cal_coral",
+        "cal",
+        "uncal_coral",
+        "uncal"
+      ],
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "required": [
+            "macro_f1",
+            "accuracy_clean",
+            "accuracy_light",
+            "accuracy_defect"
+          ],
+          "additionalProperties": {
+            "$ref": "#/$defs/ci"
+          }
+        }
+      }
+    },
+    "macro_f1_gain_over_imagenet": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/gains"
+      }
+    },
+    "ablation": {
+      "type": "object",
+      "required": [
+        "cal_coral_minus_uncal_coral",
+        "cal_coral_minus_cal",
+        "cal_minus_uncal"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/contrasts"
+      }
+    },
+    "h1a": {
+      "type": "object",
+      "required": [
+        "verdict",
+        "label_counts_with_a_gain",
+        "rule"
+      ],
+      "properties": {
+        "verdict": {
+          "enum": [
+            "supported",
+            "refuted"
+          ]
+        },
+        "label_counts_with_a_gain": {
+          "type": "array",
+          "items": {
+            "enum": [
+              10,
+              100
+            ]
+          }
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 40
+        }
+      }
+    },
+    "h1b": {
+      "type": "object",
+      "required": [
+        "ladder_method",
+        "folds"
+      ],
+      "properties": {
+        "ladder_method": {
+          "type": "string"
+        },
+        "folds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "light": {
+          "$ref": "#/$defs/drop"
+        },
+        "defect": {
+          "$ref": "#/$defs/drop"
+        },
+        "verdict": {
+          "enum": [
+            "supported",
+            "refuted"
+          ]
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 40
+        }
+      },
+      "dependentRequired": {
+        "verdict": [
+          "light",
+          "defect",
+          "rule"
+        ]
+      }
+    }
+  }
+}

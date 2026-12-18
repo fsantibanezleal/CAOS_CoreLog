@@ -10,7 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "postbuild": "node spa-404.mjs",
     "preview": "vite preview",
-    "test": "node --import tsx --test test/cv.test.ts test/contract.test.ts",
+    "test": "node --import tsx --test test/cv.test.ts test/contract.test.ts test/analogues.test.ts",
     "bake": "node --import tsx ../data-pipeline/pipeline/science/bake_cases.mjs"
   },
   "dependencies": {
