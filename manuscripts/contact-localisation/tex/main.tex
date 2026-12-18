@@ -1,0 +1,1191 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{orcidlink}
+\usepackage{balance}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\graphicspath{{../figures/}}
+
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.75}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.80}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{conjecture}{Conjecture}
+\newtheorem{remark}{Remark}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+% IEEEtran hard-codes an em-dash after the abstract and index-terms names; the CAOS
+% content standard (ADR-0067) excludes em-dashes, so the separator is a full stop.
+\makeatletter
+\def\abstract{\normalfont
+    \if@twocolumn
+      \@IEEEabskeysecsize\bfseries\textit{\abstractname}.\ \relax
+    \else
+      \bgroup\par\addvspace{0.5\baselineskip}\centering\vspace{-1.78ex}\@IEEEabskeysecsize\textbf{\abstractname}\par\addvspace{0.5\baselineskip}\egroup\quotation\@IEEEabskeysecsize
+    \fi\@IEEEgobbleleadPARNLSP}
+\def\IEEEkeywords{\normalfont
+    \if@twocolumn
+      \@IEEEabskeysecsize\bfseries\textit{\IEEEkeywordsname}.\ \relax
+    \else
+      \bgroup\par\addvspace{0.5\baselineskip}\centering\@IEEEabskeysecsize\textbf{\IEEEkeywordsname}\par\addvspace{0.5\baselineskip}\egroup\quotation\@IEEEabskeysecsize
+    \fi\@IEEEgobbleleadPARNLSP}
+\makeatother
+
+% Page-1 header block (conventions/manuscript-header-standard.md). The four document
+% macros are set by the publishing tool when the version DOI is reserved.
+\newcommand{\doctype}{Preprint}
+\newcommand{\docversion}{v1.0}
+\newcommand{\docdate}{18 December 2026}
+\newcommand{\versiondoi}{10.5281/zenodo.NNNNNNNN}
+\newcommand{\conceptdoi}{10.5281/zenodo.NNNNNNNN}
+\newcommand{\docrepo}{github.com/fsantibanezleal/CAOS\_CoreLog}
+\newcommand{\headerblock}{%
+\begin{center}
+\fbox{\parbox{0.94\textwidth}{\small\raggedright
+\textbf{\doctype} \quad$\cdot$\quad \docversion, \docdate \quad$\cdot$\quad Licence CC BY 4.0\\[2pt]
+CAOS open-research programme \quad$\cdot$\quad CAOS\_CoreLog, lithology from drill-core imagery\\[2pt]
+Version DOI \href{https://doi.org/\versiondoi}{\texttt{\versiondoi}} \quad$\cdot$\quad
+concept DOI (always latest) \href{https://doi.org/\conceptdoi}{\texttt{\conceptdoi}}\\[2pt]
+Not peer reviewed. Source code, data and computational records: \href{https://\docrepo}{\texttt{\docrepo}}
+}}
+\end{center}}
+
+\begin{document}
+
+% The title states what the method does, not an improvement: it is re-derived from the results table
+% (tab:main-lanes) before the manuscript is published, together with the abstract and the repository title.
+\title{Locating Lithological Contacts along a Drill Hole\\ from Core-Tray Windows with a Multi-Stage\\
+Temporal Convolutional Network}
+
+\author{Felipe~Santib\'a\~nez-Leal~\orcidlink{0000-0002-0150-3246}%
+\thanks{F. Santib\'a\~nez-Leal is with the CAOS open-research programme, Santiago, Chile
+(e-mail: fsantibanez@gmail.com; ORCID 0000-0002-0150-3246).}%
+\thanks{Interactive tool and reproducible pipeline (MIT) at
+\url{https://github.com/fsantibanezleal/CAOS_CoreLog}.}}
+
+% The leading {} lets IEEEtran's \MakeUppercase reach \doctype, so the whole head is set in capitals.
+\markboth{{}\doctype\ \docversion, 2026}%
+{Santib\'a\~nez-Leal: Locating lithological contacts along a drill hole from core-tray windows}
+
+\IEEEaftertitletext{\vspace{-0.6\baselineskip}\headerblock\vspace{0.2\baselineskip}}
+
+\maketitle
+
+\begin{abstract}
+A geologist logging drill core records a lithology for each depth interval, and the depth at which it
+changes (a contact) is part of the log. Public work on core photographs
+classifies independent crops or windows; the one study that predicts lithology as a sequence along depth reports that
+contacts are not always predicted accurately, and none of the studies we found scores the placement of contacts. We
+treat the windows of a drill hole as an ordered sequence and place contacts with a multi-stage temporal convolutional
+network that carries a boundary branch: dilated residual stages classify every window, a second branch gives the
+probability of a contact between neighbouring windows, and the contacts above a threshold chosen on validation
+sequences cut the hole into intervals that each take one class. The model reads frozen window embeddings and is trained
+from interval labels. We compare it, on the same embeddings, with a crop classifier followed by majority smoothing and
+with one followed by Viterbi decoding of a hidden Markov model, on sequences of real core texture with exact
+contacts (the public Drill Core Image Dataset, split in contiguous blocks) and on synthetic holes. The comparison is judged by the two-sided contact distance, false contacts per 100 windows and the
+segmental F1, with paired-bootstrap intervals over test sequences; a one-sided placement error is shown unable to decide
+it. The method is stated by its difference from the closest published work.
+% PLANNED: the result sentence of the abstract, written after the runs: for each of the three lanes and pooled, the two-sided contact
+% distance of the proposed method and of both baselines with the paired-bootstrap interval of the differences, the
+% interval F1, and whether Hypothesis 1 held. Source: data/derived/ladder/sequence.json, keys
+% variants.<lane>.mean.{bs2,hmm,majority}.contact_distance, variants.<lane>.h2.*, h2 (pooled).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Drill-core logging, lithological contacts, boundary detection, temporal convolutional network, action segmentation,
+hidden Markov model, core-tray photographs, grouped evaluation.
+\end{IEEEkeywords}
+
+\section{Introduction}\label{sec:introduction}
+
+\IEEEPARstart{L}{ogging} drill core is the step that turns metres of rock in trays into the geological model on which
+resource estimates, mine plans and further drilling rest. A geologist reads the core tray by tray and assigns to each
+depth interval a lithology; the record is a sequence of intervals, and the depths at which one interval ends and the
+next begins, the lithological contacts, are part of the data that downstream modelling consumes. The volume is
+considerable: Australia drilled 10,659,000~m in 2025, 11.4~\% more than in 2024~\cite{ga2025}, and Chile's 2025
+exploration budget was USD~874.7 million, of which 51.4~\% (USD~449.3 million) was in-mine
+exploration~\cite{cochilco2025}. Logging is slow, and the consistency of a log depends on the person who made it. Core
+photographs are taken routinely, so reading lithology from them is a natural target for computer vision, and
+fine-tuned convolutional networks classify core crops with high accuracy on the public datasets
+\cite{fu2022,alzubaidi2021,li2025dcid}.
+
+The classification of an independent crop is not the logging task. A log is a function of depth with a finite number of
+jumps, and a model that is judged only by crop accuracy is not asked where the jumps are. The public Drill Core Image
+Dataset (DCID, \cite{li2025dcid}) labels every crop with the lithology of the depth interval it was cut from, so a
+crop that straddles a contact carries one of the two labels, and published accuracies near $0.99$ on seven lithologies
+say nothing about how far a predicted contact lies from the true one. The one study we found that predicts lithology as
+a sequence along depth from core photographs, Martin et al.~\cite{martin2021}, reports that bed boundaries, which come
+out of its sequence model as a by-product, are not always predicted accurately. Two simple devices turn a crop
+classifier into a log: smoothing the per-window class with a sliding majority, and decoding the class path with a
+hidden Markov model whose self-transition probability discourages changes~\cite{rabiner1989,forney1973}. Both act on
+the class probabilities alone, and both have a parameter that trades false contacts against displaced ones.
+
+We study whether a model that reads the whole ordered sequence of window embeddings and has a branch
+that predicts contacts directly places them better than those two devices. The model is a multi-stage temporal
+convolutional network with a boundary branch, the architecture family introduced for temporal action segmentation by
+Abu Farha and Gall~\cite{farha2019} and extended with an action-boundary regression branch by Ishikawa et
+al.~\cite{ishikawa2021}. We do not present it as a new architecture. The contribution is its use for lithological
+contacts on core-tray photographs, trained from interval labels, with a metric and a set of baselines that the core
+literature we found does not report, and a rule, fixed before any run, that decides whether it is better.
+
+\textbf{Contributions.}
+\begin{enumerate}
+\item A formulation of contact localisation along a drill hole as boundary detection over a sequence of window
+embeddings, with interval labels that fix both ends of every interval, so that the training is fully supervised.
+\item The application of a multi-stage temporal convolutional network with a boundary branch to this task, with its
+loss, its class-balanced contact loss, its masked training on padded spans, its threshold selection by the contact
+distance and its refinement of intervals by contact peaks (Section~\ref{sec:proposed-method}).
+\item An evaluation protocol: sequences of real core texture with exact contacts, built from a contiguous-block split
+that keeps neighbouring crops apart, and sequences from a tray generator with exact contacts, three metrics, two
+baselines run on the same embeddings, and paired bootstrap over test sequences (Section~\ref{sec:experimental-design}).
+\item A demonstration, with a derivation, that a one-sided placement error cannot decide the comparison, because a
+path that places a contact at every window scores zero on it, and its replacement by a two-sided contact distance
+(Proposition~\ref{prop:one-sided}).
+\item An analysis of why smoothing and hidden Markov decoding trade false contacts against placement error and why a
+sequence model over the embeddings can in principle do better (Section~\ref{sec:theory}).
+\end{enumerate}
+% PLANNED: the main result paragraph of the Introduction (one sentence naming the lanes and whether Hypothesis 1 held,
+% with the pooled contact-distance difference and its interval). Source: data/derived/ladder/sequence.json, key h2.
+
+The remainder reviews related work (Section~\ref{sec:related-work}), formulates the problem and the
+two families of sequence sets (Section~\ref{sec:problem-formulation}), describes the method
+(Section~\ref{sec:proposed-method}), analyses it (Section~\ref{sec:theory}), states the experiments
+(Section~\ref{sec:experimental-design}), and ends with the limitations and the reproducibility information
+(Sections~\ref{sec:limitations} and~\ref{sec:reproducibility}).
+
+\section{Related Work}\label{sec:related-work}
+
+\subsection{Lithology from core images}\label{sec:rw-core}
+
+Deep networks classify crops of core photographs with accuracies that leave little room on random image-level splits.
+Fu et al.~\cite{fu2022} fine-tune ResNeSt-50 on ten core lithologies of 15,000 images from 18 boreholes and report 99.60
+percent accuracy on a random image-level split, a protocol in which neighbouring crops of one core can sit on both
+sides. Alzubaidi et al.~\cite{alzubaidi2021} classify lithology on 76,500 crops from 28 boreholes with convolutional
+networks, and Baraboshkin et al.~\cite{baraboshkin2019} apply deep convolutions to rock typing of core photographs.
+Boiger et al.~\cite{boiger2024} predict mineral content directly from drill-core images by transfer learning, a
+regression target that no contact enters. Li et al.~\cite{li2025dcid} release DCID, 35,000 crops of $512\times512$
+pixels in 7 classes and 35,000 in 35 classes cut from South Australian core-tray scans, with the label of each crop
+taken from the depth interval of the log; their trained-from-scratch networks reach $0.996$ to $0.997$ accuracy on 7
+classes and $0.979$ to $0.986$ on 35 classes at 32 pixels on their own split. All of these classify an independent
+crop or image, assume nothing about its neighbours, and score accuracy; none scores the depth of a change.
+
+\subsection{Lithology as a sequence along depth}\label{sec:rw-sequence}
+
+Martin et al.~\cite{martin2021} slide windows along depth over core photographs and colour-channel logs and feed them
+to a sequence model (a de-causalised WaveNet and a convolutional network), which outputs a label sequence at
+centimetre scale; recurrent variants were tried and dropped, and the bed boundaries are a by-product that the authors
+describe as not always predicted accurately. It is the closest work in the domain: a sequence model over core
+imagery with context above and below. It has no contact head, no contact placement metric and no hidden Markov
+baseline, and it leaves contact detection for future work. Feng et al.~\cite{feng2025} apply a temporal
+convolutional network with attention to wireline-log sequences to identify volcanic lithology, with a per-depth class
+and no contact output. Silva~\cite{silva2026} segments acoustic borehole images with weak supervision and
+depth-aware cross-attention, and Imdad et al.~\cite{imdad2026} derive weak labels for crack segmentation in core
+images from written reports. The first two show that a convolution over depth is a natural model for lithology;
+none is evaluated on how far a predicted contact lies from a true one.
+
+\subsection{Change-point and boundary detection}\label{sec:rw-change}
+
+Locating a change in a sequence is the standard problem of change-point detection. Truong et
+al.~\cite{truong2020} survey offline detection of multiple change points through three elements: a cost function, a
+search method and a constraint on the number of changes. Killick et al.~\cite{killick2012} give a method for the optimal detection of
+changepoints whose computational cost is linear. A change-point method
+needs a cost for each segment, which on core windows means a model of what a lithology looks like, so on a hole it
+reduces to the per-class models the crop classifier already provides; the hidden Markov decoding of the next
+subsection is, as Section~\ref{sec:theory} shows, a penalised-likelihood segmentation of the same kind. In temporal action proposal generation, Lin et
+al.~\cite{lin2018bsn} (BSN) first locate temporal boundaries with high probability and then combine them into
+proposals, and Lin et al.~\cite{lin2019bmn} (BMN) represent a proposal as a matching pair of starting and ending
+boundaries and score all such pairs together; both learn to place temporal boundaries, which is also what the
+boundary branch used here does over depth.
+
+\subsection{Smoothing and hidden Markov decoding}\label{sec:rw-hmm}
+
+The standard way to make a per-window classifier consistent along a sequence is to post-process its output. A sliding
+majority replaces each class by the most frequent one in a window; a hidden Markov model with one state per class and
+a sticky transition matrix, decoded by the Viterbi algorithm~\cite{forney1973,rabiner1989}, finds the class path
+that maximises the product of emission and transition probabilities, with emissions taken as the classifier's
+probabilities divided by the class prior (a scaled likelihood). Both have one parameter that controls how many
+changes survive (the window width, the self-transition probability), and both see only the classifier's class
+probabilities, not the embedding. Lea et al.~\cite{lea2016} combine a spatiotemporal convolutional network with a
+semi-Markov model that models transitions between actions and give an efficient constrained inference for it, which
+is the segmental refinement of the same idea. The two post-processing devices, with their parameters chosen on
+validation sequences, are the baselines of the comparison.
+
+\subsection{Temporal action segmentation}\label{sec:rw-tas}
+
+Temporal action segmentation labels every frame of a long video with an action, and its architecture family is the
+one used here. Lea et al.~\cite{lea2017} introduce temporal convolutional networks for action segmentation and
+detection and the segmental F1 score at an intersection over union (IoU) threshold. Abu Farha and
+Gall~\cite{farha2019} stack stages of dilated temporal convolutions, each refining the prediction of the previous
+one, and add a smoothing loss that penalises over-segmentation; Li et al.~\cite{li2023mstcnpp} extend it to
+MS-TCN++, which addresses the small receptive field that the lower layers of the multi-stage network still have. Ishikawa et al.~\cite{ishikawa2021} divide the task into
+frame-wise classification and boundary regression, and refine the frame-level hypothesis with the boundaries the
+regression branch predicts (ASRF). Yi et al.~\cite{yi2021} replace the convolutions by a Transformer with
+local-connectivity priors. Dilated convolutions, the ingredient that gives the stages a receptive field that grows
+exponentially with depth at constant resolution, are those of Yu and Koltun~\cite{yu2015}, and a generic
+convolutional sequence model can outperform recurrent networks over a broad range of tasks~\cite{bai2018}. On the
+weakly supervised side, Ding and Xu~\cite{ding2018} train a temporal convolutional feature pyramid network with an
+iterative soft boundary assignment that aligns action sequences, and Ding et al.~\cite{ding2020} train with segment-level labels that cover only part of each
+action. Interval labels in core logging are denser than both settings: the label of an interval gives its class and
+both of its end depths, which in this literature is full supervision.
+
+\subsection{Segmental metrics}\label{sec:rw-metrics}
+
+Frame accuracy hides segmentation errors, and the field has metrics for segment-level agreement. The segmental F1 at
+an IoU threshold~\cite{lea2017} counts a predicted segment as a hit when its class equals that of a true segment and
+their IoU exceeds the threshold. In text segmentation, the $P_k$ metric, proposed by Beeferman et
+al.~\cite{beeferman1999}, is the standard measure; Pevzner and Hearst~\cite{pevzner2002} find that it penalises false
+negatives more heavily than false positives, over-penalises near misses and depends on the distribution of segment
+sizes, and propose WindowDiff, which moves a fixed-size window over the text and penalises the algorithm whenever the
+number of boundaries inside the window differs from the true number. The contact distance used here is a two-sided distance between the sets of true and predicted contacts, in
+the same spirit (a displaced contact and a spurious contact both cost, symmetrically, as the critique of $P_k$
+asks), but it is measured in windows along the hole and does not depend on a probe window.
+
+\subsection{Grouped evaluation}\label{sec:rw-split}
+
+Neighbouring samples of one source make a random split optimistic. Barz and Denzler~\cite{barz2019} measure the effect
+of near-duplicates between training and test sets of CIFAR, and Bussola et al.~\cite{bussola2019} show that tile-level
+splits of one subject inflate performance in digital pathology, by up to 41 percent. Roberts et
+al.~\cite{roberts2017} argue for block cross-validation wherever dependence exists. The sequence sets used here are built from a contiguous-block split of DCID, whose published split is a random draw over an ordered
+sequence of crops of each class (Section~\ref{sec:problem-formulation}). The consequence for sequence evaluation is
+direct: a test sequence made of consecutive crops would be easy if a crop next to each of its crops sat in the training
+set, because both the crop classifier and the sequence model would have seen the texture on either side of every
+contact. Keeping a guard of ranks between the sides, and moving near-duplicates out of the training side, removes that
+route, and Table~\ref{tab:nn-reader} measures how much a split matters on the same embeddings.
+
+\subsection{Where the proposed method stands}\label{sec:rw-position}
+
+The closest works are Ishikawa et al.~\cite{ishikawa2021} and Abu Farha and Gall~\cite{farha2019} for the method,
+and Martin et al.~\cite{martin2021} for the data and the task. A dilated temporal convolution with a boundary branch
+over a feature sequence is done in the first two, in video; a sequence model over core photographs with context above
+and below is done in the third, without a contact head and without scoring contacts. The prior-art search for this
+work, run over the sources named in Section~\ref{sec:reproducibility}, found the combination incremental: the
+architecture is known, and no work that applies it to frozen window embeddings of core-tray photographs, trained from
+interval ends, and evaluates it by the placement of contacts against a crop classifier with majority smoothing and a
+hidden Markov model was found (the search read most works by abstract only and could not consult citation indexes,
+so the absence is stated for the sources searched). The claim is therefore an application and an evaluation, with a
+metric and a baseline set the core literature does not report, and not a new model. The interval labels are not a
+weakly supervised setting: nothing in the training is inferred.
+
+\section{Problem Formulation}\label{sec:problem-formulation}
+
+\subsection{Windows, intervals and contacts}\label{sec:pf-contacts}
+
+A drill hole is photographed tray by tray, and each tray holds the core in parallel channels that follow one another
+down the hole. Reading the channels in depth order and cutting each into square windows at a fixed stride gives an
+ordered sequence of $T$ windows $w_0,\dots,w_{T-1}$. A frozen image network $f_\phi$, trained to classify single
+crops, maps every window to an embedding $x_t=f_\phi(w_t)\in\mathbb{R}^{d}$, so that a hole becomes a matrix
+$X=(x_0,\dots,x_{T-1})$. The geologist's log gives a class $y_t\in\{1,\dots,C\}$ for every window (the lithology of
+the interval that contains it). A contact is a position where the class changes, and the set of contacts of a label
+sequence $y$ is
+\begin{equation}\label{eq:contacts}
+K(y)=\{\,k\in\{1,\dots,T-1\}:\ y_k\neq y_{k-1}\,\},
+\end{equation}
+so that a contact at $k$ lies between windows $k-1$ and $k$. The same definition gives the predicted contacts
+$\hat K=K(\hat y)$ of a predicted path $\hat y$. The sequence cut at its contacts is a list of $|K|+1$ intervals
+$[a_j,b_j)$ with one class each. An interval label gives the class and both end depths of every interval, so $K$ is
+known exactly in the training data, and the task is fully supervised: given $X$ in training, the pair $(y,K)$; given
+$X$ at test time, a path $\hat y$ whose contacts $\hat K$ are close to $K$ in the sense of
+Section~\ref{sec:experimental-design}. Position is measured in windows, and one window is a fixed length of core
+whose value in metres depends on the data (it is the stride of the window grid).
+
+The crop classifier of the baselines gives per-window class probabilities $p_t\in\Delta^{C-1}$, computed from the
+same embeddings or from the logits of the same network; the baselines see $p_{0:T-1}$ and the proposed method sees
+$X$. Table~\ref{tab:notation} collects the symbols.
+
+\begin{table}[!t]
+\caption{Notation used in the problem formulation, the method and the experiments. Positions and lengths are counted in windows along the hole unless a unit is given.}
+\label{tab:notation}
+\centering\small
+\begin{tabular}{@{}p{0.17\columnwidth}p{0.76\columnwidth}@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$T$ & number of windows of a sequence \\
+$C$ & number of classes (7 or 35 on the real lane, 6 on the synthetic lane) \\
+$x_t\in\mathbb{R}^{d}$ & frozen embedding of window $t$ \\
+$y_t$, $\hat y_t$ & true and predicted class of window $t$ \\
+$K$, $\hat K$ & true and predicted contact sets (Eq.~\ref{eq:contacts}) \\
+$p_t\in\Delta^{C-1}$ & class probabilities of the crop classifier at window $t$ \\
+$h^{(l)}_t$ & hidden state of layer $l$ at position $t$ (64 channels) \\
+$m_t\in\{0,1\}$ & mask: 1 on a sequence's windows, 0 on batch padding \\
+$b_k$, $q_k$ & contact logit and probability between windows $k-1$ and $k$ \\
+$\tau$ & contact threshold chosen on validation sequences \\
+$w$, $p_{\mathrm{stay}}$ & majority window width and hidden Markov self-transition probability \\
+$D_K$, $E$, $\mathrm{FC}_{100}$ & two-sided contact distance, one-sided error, false contacts per 100 windows \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The data and the contiguous-block split}\label{sec:pf-data}
+
+The real lane is built from DCID~\cite{li2025dcid}. Its two base variants hold 35,000 crops of $512\times512$ pixels
+each: DCID-512-7 with 5,000 crops in each of 7 lithologies (published split 4,000 training and 1,000 test per
+class) and DCID-512-35 with 1,000 crops in each of 35 lithologies (800 and 200). The crop files carry an index but no
+borehole or tray identifier, and the article states only an 8:2 ratio for the split. A measurement of the archive
+(the data study of the product, whose numbers are read from \texttt{data/derived/dcid/measure.json}) shows that the
+published split is a random draw over each class's ordered sequence of crops: the cosine similarity of a test crop's
+ResNet-50 embedding to its nearest training crop is distributed like that of a training crop to its nearest other
+training crop (medians $0.9412$ and $0.9408$ on DCID-512-7), the similarity of crops one file index apart exceeds that
+of random pairs of the same class with an excess that decays with the index lag, and the nearest training crop of a
+test crop falls near its relative place in the sequence far more often than by chance. Crops that are neighbours along
+the core therefore sit on both sides of the published split.
+
+A contiguous-block split removes that dependence. The crops of each class are put back in source order by the rank
+\begin{equation}\label{eq:rank}
+r_i=\operatorname{rank}\!\left(\frac{\mathrm{idx}_i-\tfrac12}{n_{\mathrm{side}(i)}}\right),
+\end{equation}
+where $\mathrm{idx}_i$ is the file index of crop $i$ and $n_{\mathrm{side}(i)}$ the number of crops on its published
+side, which interleaves the two published sides by relative position. The ordered sequence is cut into $5B$ contiguous
+blocks ($B=2$ blocks of 500 crops per fold on DCID-512-7, $B=1$ block of 200 on DCID-512-35); block $b$ is tested in
+fold $b \bmod 5$, so every crop is tested exactly once. A crop within $g$ ranks of a test block ($g=200$ on
+DCID-512-7, $100$ on DCID-512-35) joins neither side, and neither does a training crop whose perceptual hash is a
+near-duplicate of a test crop of the fold (139 and 22 such moves over the five folds). Table~\ref{tab:nn-reader}
+shows how much the split changes an evaluation, using a nearest-neighbour reader that trains nothing: random folds of
+the same training size reproduce the published figures, and once the neighbours along the core are kept apart the
+error triples on DCID-512-7 and more than doubles on DCID-512-35.
+
+\begin{table}[!t]
+\caption{Accuracy of a nearest-neighbour reader on ResNet-50 embeddings under three splits of each DCID variant, with
+the median cosine similarity to the nearest training crop. The block folds are those used to build the test sequences.
+Values are read from \texttt{data/derived/dcid/measure.json}, key \texttt{block\_split.<variant>.nearest\_neighbour\_reader}.}
+\label{tab:nn-reader}
+\centering\small
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Variant & Split & Accuracy & Median cosine \\
+\midrule
+DCID-512-7 & published & 0.9970 & 0.9412 \\
+DCID-512-7 & random folds & 0.9968 & 0.9396 \\
+DCID-512-7 & contiguous blocks & 0.9903 & 0.9290 \\
+DCID-512-35 & published & 0.9770 & 0.9334 \\
+DCID-512-35 & random folds & 0.9780 & 0.9313 \\
+DCID-512-35 & contiguous blocks & 0.9486 & 0.9226 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Real-texture sequences (R-SEQ)}\label{sec:pf-rseq}
+
+A sequence of real texture with exact contacts is built by concatenating, in source order, runs of consecutive crops
+of different classes. Within one fold, the crops of each class are listed in rank order and cut into maximal
+stretches of consecutive ranks that all lie on the side being built (the test blocks for evaluation, the validation
+block for selection, the training side for training). A sequence draws $n_{\mathrm{int}}$ intervals with
+$n_{\mathrm{int}}$ uniform on $\{3,\dots,8\}$. For each interval it picks a class different from the previous
+interval's among the classes that still hold a stretch of at least 8 crops, picks such a stretch at random, a length
+$\ell$ uniform on $\{8,\dots,\min(40,\text{stretch length})\}$ and a start inside the stretch, and takes those
+$\ell$ consecutive crops; the stretch is split around the taken crops, so no crop is used twice within a set of
+sequences. The class at each position is the class of the crop, and a contact sits exactly where two intervals
+meet. A sequence therefore has at most 320 windows and at most 7 contacts, and the texture of every
+window is real. Algorithm~\ref{alg:rseq} states the procedure. The number of sequences requested per fold is 600
+for training, 60 for validation and 200 for testing; fewer are built when the crops run out, and the number built is
+recorded per fold. R-SEQ is built for each DCID variant and each of the five folds.
+
+\begin{algorithm}[!t]
+\caption{Construction of one real-texture sequence (R-SEQ) from the crops of one side of a fold.}
+\label{alg:rseq}
+\begin{algorithmic}[1]
+\Require label $y_i$ and rank $r_i$ of every crop, side mask, number of intervals range $[3,8]$, length range $[8,40]$
+\State for each class $c$, list its crops of the side in rank order and cut them into maximal consecutive stretches $S_c$
+\State draw $n_{\mathrm{int}}\sim\mathcal{U}\{3,\dots,8\}$; $\mathrm{idx}\gets[\,]$; $\mathrm{prev}\gets\bot$
+\For{$j=1,\dots,n_{\mathrm{int}}$}
+  \State $\mathcal{A}\gets\{c\ne\mathrm{prev}:\exists s\in S_c,\ |s|\ge 8\}$; \textbf{if} $\mathcal{A}=\emptyset$ \textbf{then stop}
+  \State draw $c\in\mathcal{A}$, a stretch $s\in S_c$ with $|s|\ge8$, $\ell\sim\mathcal{U}\{8,\dots,\min(40,|s|)\}$, a start $a$
+  \State append $s[a:a+\ell]$ to $\mathrm{idx}$ with label $c$; replace $s$ in $S_c$ by $s[:a]$ and $s[a+\ell:]$ (if nonempty)
+  \State $\mathrm{prev}\gets c$
+\EndFor
+\State \textbf{return} the sequence if it holds at least two classes, with $K$ from Eq.~\eqref{eq:contacts}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Synthetic holes (S-SEQ)}\label{sec:pf-sseq}
+
+The synthetic lane uses the tray generator of the product, the same code that renders the trays of the interactive
+tool~\cite{corelogreport}. A hole is drilled through one of three lithology suites (porphyry, sedimentary, volcanic)
+and photographed under one image quality (clean, shadow or wet). It consists of 3 trays of 4 channels each, 12
+channels in all, and each channel is rendered 224 pixels high and 1,792 pixels long. The generator lays down along a
+channel runs of one lithology whose lengths are between $0.18$ and $0.40$ of the channel length, never repeating the
+palette entry of the previous run (a lithology can nevertheless recur, as in the sedimentary suite, and two adjacent
+runs of the same lithology make no contact), and renders each run from per-lithology procedural textures of six lithologies
+(granite, basalt, sandstone, limestone, schist, ore), so the lithology of every pixel column is known exactly.
+Windows are $224\times224$ squares read every 56 pixels along a channel, 29 per channel and 348 per hole; a window
+never crosses a channel, and its class is the generator's lithology at its centre column. The window sequence of a hole
+is the concatenation of its 12 channels in depth order, and its contacts are the class changes of
+Eq.~\eqref{eq:contacts}, including those at a seam between two channels. They are exact at window resolution: the
+continuous contact lies within half a stride of the boundary that the labels place.
+
+The 60 holes (20 per suite, with the image quality cycling through clean, shadow and wet over the holes of a suite)
+fall into five folds balanced by suite: hole $j$ of a suite is in fold $j \bmod 5$, the test holes of a fold are its
+own 12, the validation holes are the next fold's 12, and the 36 training holes are the other three folds'. No hole
+has two roles. Validation and test sequences are whole holes of 348 windows. Training sequences are 600 spans of 40
+to 120 consecutive windows cut at random from the training holes. The embeddings on this lane come from a network
+that classifies the real crops of DCID-512-7 and never saw a generated tray, and the six synthetic lithologies are not
+DCID's classes, so the crop classifier of the baselines on this lane is a multinomial logistic regression on those
+embeddings, fitted to the windows of the training holes with its regularisation chosen on the validation holes.
+Table~\ref{tab:sequence-sets} summarises the three lanes.
+
+\begin{table*}[!t]
+\caption{The sequence sets of the three lanes. Counts are the numbers requested or fixed by construction; the numbers
+built per fold are recorded in the sequence record (key \texttt{variants.<lane>.folds[].n\_sequences\_built}).}
+\label{tab:sequence-sets}
+\centering\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & Real texture, DCID-512-7 & Real texture, DCID-512-35 & Synthetic holes \\
+\midrule
+Classes $C$ & 7 & 35 & 6 \\
+Folds & 5 contiguous-block folds & 5 contiguous-block folds & 5 folds of holes \\
+Training sequences & 600 per fold & 600 per fold & 600 spans of 40 to 120 windows \\
+Validation sequences & 60 per fold & 60 per fold & 12 whole holes per fold \\
+Test sequences & 200 per fold & 200 per fold & 12 whole holes per fold \\
+Windows per sequence & at most 320 & at most 320 & 348 (test, validation) \\
+Contacts per sequence & at most 7 & at most 7 & set by the generator layout \\
+Texture & real & real & synthetic \\
+Contacts & exact by construction & exact by construction & exact at window resolution \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Proposed Method}\label{sec:proposed-method}
+
+\subsection{Idea and inputs}\label{sec:pm-idea}
+
+The method is a one-dimensional model over the sequence of window embeddings $x_{0:T-1}$ that, at every position,
+predicts a class and, between every two neighbouring positions, the probability that a contact lies there. It is the
+multi-stage temporal convolutional network of Abu Farha and Gall~\cite{farha2019} with the boundary branch of
+Ishikawa et al.~\cite{ishikawa2021}, applied to frozen embeddings of core-tray windows. Freezing the embeddings keeps
+the question about the sequence model only: the crop classifier of the baselines and the embeddings of the proposed
+method come from the same network, so any difference in contact placement is due to what is done with the sequence and
+not to a better feature extractor. On the real lane the inputs are the penultimate features of the seed-0 network of the
+best-performing fine-tuned family on each block fold of each DCID variant (training, validation and test crops of the
+fold); on the synthetic lane they are the penultimate features of that family's seed-0 network on the published split
+of DCID-512-7. The training signal is the interval label: the class at every position and the contacts $K$ as binary
+targets between positions, both known exactly.
+
+\subsection{Dilated residual stages}\label{sec:pm-stages}
+
+A stage maps its input sequence to 64 channels with a pointwise convolution and applies $L=8$ dilated residual
+layers. Layer $l=0,\dots,L-1$ has dilation $2^{l}$; with $h^{(0)}$ the output of the input convolution,
+\begin{equation}\label{eq:layer}
+h^{(l+1)}_t = m_t\Big[h^{(l)}_t + \mathrm{Drop}\big(W_2\,\mathrm{ReLU}\big(\textstyle\sum_{j=-1}^{1} W_{1,j}\,h^{(l)}_{t+j\,2^{l}}\big)\big)\Big],
+\end{equation}
+where $W_{1,j}\in\mathbb{R}^{64\times64}$ are the taps of a kernel-3 convolution, $W_2$ is a pointwise convolution,
+$\mathrm{Drop}$ is dropout with rate $0.3$ and $m_t$ is the mask of Eq.~\eqref{eq:masked}. A pointwise convolution maps
+the last hidden state to $C$ class logits $z^{(1)}_t$. A second stage takes $\mathrm{softmax}(z^{(1)}_t)$ as input,
+with the same structure and its own parameters, and outputs refined logits $z^{(2)}_t$; the class prediction used at
+inference is $\mathrm{softmax}(z^{(2)}_t)$. The second stage sees the class posterior sequence of the first and not
+the embeddings, so it can only correct the pattern of the posterior (a flicker, a short misclassified run), while the
+embeddings reach the contact branch through the first stage. Dilation makes the field grow exponentially with the
+number of layers at constant resolution, so that eight layers of kernel 3 cover several hundred windows
+with a few hundred thousand parameters~\cite{yu2015}. The receptive field of one stage is $2^{L+1}-1=511$ positions, and that of the
+two stages $1+2(2^{L+1}-2)=1021$ positions (Proposition~\ref{prop:receptive}); the refinement stage lets an
+over-segmented first prediction be corrected using the context of the whole sequence, as in the original
+architecture.
+
+\subsection{Masked training on padded spans}\label{sec:pm-mask}
+
+Sequences in a batch have different lengths, so each is padded with zeros to the longest. A padded position must not
+influence a real one: a convolution that reads past the end of a short sequence would otherwise see the padding, and
+a sequence would be classified differently alone than in a batch. The mask $m\in\{0,1\}^{T}$, 1 on the windows of a
+sequence and 0 on the padding, multiplies the stage input, every layer output (Eq.~\eqref{eq:layer}) and the stage
+logits, so that every layer sees zeros past the end of the sequence, exactly as it does for a sequence processed alone (the
+convolutions are zero-padded at the ends, so the zeros the mask supplies are what the padding of a sequence processed
+alone supplies):
+\begin{equation}\label{eq:masked}
+\begin{split}
+\tilde x_t &= m_t\,x_t,\qquad h^{(0)}_t = m_t\,(W_{\mathrm{in}}\tilde x_t),\\
+z_t &= m_t\,(W_{\mathrm{cls}}\,h^{(L)}_t).
+\end{split}
+\end{equation}
+Class targets of padded positions are set to an ignore index and contact targets of padded transitions to $-1$, and
+both are excluded from every loss. Without the mask the same sequence would receive different predictions depending
+on the batch it is in; with it, a padded sequence sees what it would alone.
+
+\subsection{The boundary branch}\label{sec:pm-boundary}
+
+A two-tap convolution reads the last hidden state of the first stage at positions $k-1$ and $k$ and gives the logit of
+a contact between them, for $k=1,\dots,T-1$:
+\begin{equation}\label{eq:boundary}
+b_k=u_0^{\top}h^{(L)}_{k-1}+u_1^{\top}h^{(L)}_{k}+\beta,\qquad q_k=\sigma(b_k),
+\end{equation}
+with $u_0,u_1\in\mathbb{R}^{64}$ and $\beta\in\mathbb{R}$; $q_k$ is the probability that $k\in K$. The branch shares the
+first stage's features with the class output, as the boundary branch of Ishikawa et al.~\cite{ishikawa2021} shares its
+long-term features with the segmentation branch, so the contact is predicted from the same context that determines the
+class, and the gradient of the contact loss shapes the features that the class output also uses. The target of the
+branch is the indicator that $k\in K$ and nothing else: a prediction one window from the true contact is as wrong,
+for the loss, as one fifty windows away, and no smoothed target (a Gaussian bump around each contact, for example) is
+used. The graded penalty for displacement is therefore applied by the metric of Eq.~\eqref{eq:dk} and by the choice of
+threshold, not by the loss. The two-tap kernel makes $b_k$ a function of the features at the two windows that the
+contact separates, with the context entering through the layers below.
+
+\subsection{Losses}\label{sec:pm-loss}
+
+The class output of every stage is trained with the cross-entropy over the valid positions and with the truncated
+smoothing term of the multi-stage network, which penalises large changes of the log-probability between neighbouring
+positions. With $\hat p^{(s)}_{t,c}=\mathrm{softmax}(z^{(s)}_t)_c$ of stage $s$,
+$\Delta^{(s)}_{t,c}=\log\hat p^{(s)}_{t,c}-\log\hat p^{(s)}_{t-1,c}$ (the previous position's value is treated as a
+constant in the gradient), $\mathcal{V}$ the set of valid transitions in the batch and $\mathcal{V}_0$ the valid
+positions,
+\begin{equation}\label{eq:smooth}
+\begin{split}
+\mathcal{L}_{\mathrm{cls}}={}&\sum_{s=1}^{2}\Bigg[\frac{1}{|\mathcal{V}_0|}\sum_{t\in\mathcal{V}_0}-\log\hat p^{(s)}_{t,y_t}\\
+&+\lambda_{\mathrm{sm}}\,\frac{1}{|\mathcal{V}|}\sum_{t\in\mathcal{V}}\sum_{c=1}^{C}\min\big(\big(\Delta^{(s)}_{t,c}\big)^{2},\,16\big)\Bigg],
+\end{split}
+\end{equation}
+with $\lambda_{\mathrm{sm}}=0.15$. The truncation at 16 bounds the cost of a genuine contact, where the
+log-probability of the class that changes must move by several units; the quadratic term below the truncation
+discourages the flicker of an over-segmented path. The contact output is trained with a class-balanced binary
+cross-entropy. Contacts are rare (a few per sequence of tens to hundreds of transitions), so an unweighted loss would
+be minimised by predicting no contact; the positive class is weighted by the ratio of negatives to positives in the
+batch, $\omega=(|\mathcal{V}|-|\mathcal{K}|)/\max(|\mathcal{K}|,1)$ with $\mathcal{K}$ the true contacts in the batch:
+\begin{equation}\label{eq:bce}
+\begin{split}
+\mathcal{L}_{\mathrm{bnd}}=-\frac{1}{|\mathcal{V}|}\sum_{k\in\mathcal{V}}\Big[&\omega\,\mathbb{1}[k\in K]\log q_k\\
+&+\mathbb{1}[k\notin K]\log(1-q_k)\Big],
+\end{split}
+\end{equation}
+and the total loss is $\mathcal{L}=\mathcal{L}_{\mathrm{cls}}+\lambda_{\mathrm{b}}\mathcal{L}_{\mathrm{bnd}}$ with
+$\lambda_{\mathrm{b}}=1$. The weight $\omega$ equalises the total weight of contacts and non-contacts in the
+batch, which is intended to move the operating point of $q_k$ toward $1/2$ at a contact; the threshold of
+Section~\ref{sec:pm-inference} is nevertheless chosen on validation sequences and not set to $1/2$, because $\omega$
+changes with the batch and the calibration of $q_k$ is not assumed.
+
+\subsection{Inference: contact peaks and the refinement of intervals}\label{sec:pm-inference}
+
+At test time the sequence is processed alone (no padding). The candidate contacts are the local maxima of $q_k$ above
+a threshold $\tau$,
+\begin{equation}\label{eq:peaks}
+\mathcal{P}_\tau=\big\{k:\ q_k\ge\tau,\ q_k\ge q_{k-1},\ q_k>q_{k+1}\big\},
+\end{equation}
+where a boundary of the sequence counts as a smaller neighbour. They are visited in decreasing order of $q_k$ and a
+candidate is kept when it is at least $g_{\min}=3$ positions from every contact already kept, which removes the
+double detection of one contact by adjacent positions. The kept contacts $\hat K=\{\hat k_1<\dots<\hat k_n\}$ cut the
+sequence into intervals $I_j=[\hat k_{j},\hat k_{j+1})$ with $\hat k_0=0$ and $\hat k_{n+1}=T$, and each interval takes the
+single class with the largest summed probability over it, the refinement of the action-segmentation framework:
+\begin{equation}\label{eq:refine}
+\hat y_t=\argmax_{c}\sum_{u\in I_j}\hat p^{(2)}_{u,c}\qquad\text{for } t\in I_j.
+\end{equation}
+The path $\hat y$ is piecewise constant by construction, and its contacts are exactly $\hat K$ whenever neighbouring
+intervals receive different classes (two adjacent intervals with the same class would merge, which the scoring
+handles by taking contacts from the path, Eq.~\eqref{eq:contacts}). A sequence for which no position reaches the
+threshold has no contact and a single interval, whose class is the largest summed probability over the whole sequence.
+
+\subsection{Threshold selection by the contact distance}\label{sec:pm-threshold}
+
+The threshold $\tau$ is the only parameter of inference, and it is chosen on the validation sequences by the same
+statistic that judges the method:
+\begin{equation}\label{eq:threshold}
+\tau^{\star}=\argmin_{\tau\in\{0.3,0.4,0.5,0.6,0.7\}}\ \frac{1}{|\mathcal{S}_{\mathrm{val}}|}\sum_{s\in\mathcal{S}_{\mathrm{val}}}D_K\big(K_s,\hat K_s(\tau)\big),
+\end{equation}
+with $D_K$ the two-sided contact distance of Eq.~\eqref{eq:dk}. Choosing by the one-sided error would select
+$\tau\to0$, which places a contact at every position; choosing by the two-sided distance penalises both a
+false contact and a displaced one. The same statistic chooses the majority window and the hidden Markov stay
+probability of the baselines on the same validation sequences, so no method is tuned by a statistic that favours it.
+Training is stopped after a fixed number of epochs and no early stopping uses the test sequences. When two thresholds
+give the same mean distance the smaller is taken. The validation sequences are those of the fold's own validation block on the
+real-texture lane (60 sequences) and the validation holes on the synthetic lane (12 holes), so the choice is made on
+sequences the network has not trained on and the test sequences play no part in it.
+
+\subsection{Algorithm, parameters and complexity}\label{sec:pm-algorithm}
+
+Algorithm~\ref{alg:train} states the training procedure and Algorithm~\ref{alg:infer} inference with threshold
+selection. Table~\ref{tab:params} lists the parameters. Each layer holds a $64\times64\times3$ and a $64\times64$
+convolution with biases, $16{,}512$ parameters, so the eight layers of a stage hold $132{,}096$; the input and
+output convolutions add $64d+64$ and $64C+C$ (for the first stage) and $64C+64$ and $64C+C$ (for the second, whose
+input has $C$ channels), and the boundary branch adds $129$. The cost of a forward pass is $O(S\,L\,T\,64^{2}\cdot3)$
+for $S$ stages, linear in the sequence length, and the memory is linear in $T$; the peak selection of
+Algorithm~\ref{alg:infer} costs $O(|\mathcal{P}|\log|\mathcal{P}|+|\mathcal{P}|\,|\hat K|)$ for $|\mathcal{P}|$ candidate
+peaks, negligible beside the network. The number of parameters depends on the embedding dimension $d$ only through the
+input convolution of the first stage.
+
+\begin{algorithm}[!t]
+\caption{Training of the multi-stage network with a boundary branch on interval-labelled sequences.}
+\label{alg:train}
+\begin{algorithmic}[1]
+\Require training sequences $\{(X_s,y_s,K_s)\}$, epochs $E=60$, batch size 16, Adam with learning rate $5\cdot10^{-4}$ and seed
+\For{epoch $=1,\dots,E$}
+  \State shuffle the sequences and split them into batches of 16
+  \For{each batch}
+    \State pad to the longest sequence; build masks $m$, class targets (ignore index on padding), contact targets ($-1$ on padding)
+    \State run the two stages (Eqs.~\eqref{eq:layer}, \eqref{eq:masked}) and the boundary branch (Eq.~\eqref{eq:boundary})
+    \State compute $\mathcal{L}=\mathcal{L}_{\mathrm{cls}}+\lambda_{\mathrm{b}}\mathcal{L}_{\mathrm{bnd}}$ (Eqs.~\eqref{eq:smooth}, \eqref{eq:bce})
+    \State take one Adam step~\cite{kingma2014}
+  \EndFor
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[!t]
+\caption{Inference by contact peaks with refinement, and selection of the threshold $\tau$ on validation sequences.}
+\label{alg:infer}
+\begin{algorithmic}[1]
+\Require trained network, validation sequences $\mathcal{S}_{\mathrm{val}}$, test sequence $X$, $g_{\min}=3$
+\Function{Segment}{$X,\tau$}
+  \State run the network on $X$ alone; $q_k\gets\sigma(b_k)$, $\hat p^{(2)}\gets\mathrm{softmax}(z^{(2)})$
+  \State $\mathcal{P}\gets\{k:\ q_k\ge\tau,\ q_k\ge q_{k-1},\ q_k>q_{k+1}\}$; $\hat K\gets\emptyset$
+  \For{$k\in\mathcal{P}$ in decreasing order of $q_k$}
+    \State \textbf{if} $|k-k'|\ge g_{\min}$ for all $k'\in\hat K$ \textbf{then} $\hat K\gets\hat K\cup\{k\}$
+  \EndFor
+  \State cut $[0,T)$ at $\hat K$; assign each interval the class of largest summed $\hat p^{(2)}$ (Eq.~\eqref{eq:refine})
+  \State \Return the path $\hat y$
+\EndFunction
+\State $\tau^{\star}\gets\argmin_{\tau}\ \text{mean over }\mathcal{S}_{\mathrm{val}}\text{ of }D_K$ of \textsc{Segment}$(X_s,\tau)$ (Eq.~\eqref{eq:threshold})
+\State \Return \textsc{Segment}$(X,\tau^{\star})$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{table}[!t]
+\caption{Parameters of the proposed method and of the two baselines, as set in the product's sequence code
+(\texttt{bs2.py}, \texttt{sequences.py}, \texttt{sseq.py}). The settings marked chosen are selected on the validation
+sequences of each fold by the contact distance.}
+\label{tab:params}
+\centering\small
+\begin{tabular}{@{}p{0.43\columnwidth}p{0.50\columnwidth}@{}}
+\toprule
+Parameter & Value \\
+\midrule
+Stages $S$; layers per stage $L$ & 2; 8 (dilations $1,2,\dots,128$) \\
+Hidden channels; kernel & 64; 3 \\
+Dropout inside the residual & 0.3 \\
+Smoothing weight $\lambda_{\mathrm{sm}}$; truncation & 0.15; squared difference capped at 16 \\
+Contact loss weight $\lambda_{\mathrm{b}}$ & 1 \\
+Optimiser; learning rate & Adam; $5\cdot10^{-4}$ \\
+Epochs; batch size & 60; 16 sequences \\
+Minimum gap between contacts $g_{\min}$ & 3 positions \\
+Contact threshold $\tau$ & chosen from $\{0.3,0.4,0.5,0.6,0.7\}$ \\
+Majority window $w$ & chosen from $\{1,3,5,7,9,13\}$ \\
+Hidden Markov stay probability $p_{\mathrm{stay}}$ & chosen from $\{0.8,0.9,0.95,0.98,0.99\}$ \\
+False-contact tolerance & 2 windows \\
+Bootstrap resamples & 2,000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Relation to the published networks}\label{sec:pm-relation}
+
+The stages, the smoothing loss and the second stage that refines the posterior of the first are those of the
+multi-stage temporal convolutional network~\cite{farha2019}, and the idea of a boundary branch that shares features
+with the class branch and refines the frame-level hypothesis with the boundaries it predicts is that of the action
+segment refinement framework~\cite{ishikawa2021}. The method adapts both to a task and a data type they were not
+designed for, and does not replicate either network. The adaptations are the following. The input is a sequence of
+frozen embeddings of core windows, not of video frames. The boundary branch is a two-tap convolution on the first-stage
+features with a class-balanced loss, and the refinement picks one class per interval by the largest summed posterior
+over it. The contact threshold is chosen on validation sequences by a metric that penalises false and displaced
+contacts alike, and the masked training of Eq.~\eqref{eq:masked} makes the result of a sequence independent of its
+batch. The smoothing term of Eq.~\eqref{eq:smooth} is divided by the number of valid transitions and sums over the
+classes, so its scale is $C$ times that of a term divided by $TC$; its weight was not tuned.
+
+\subsection{Implementation}\label{sec:pm-implementation}
+
+The sequence code is part of the product's precompute pipeline (\texttt{data-pipeline/pipeline/ladder/}, modules
+\texttt{bs2.py}, \texttt{sequences.py} and \texttt{sseq.py}); the network is written in PyTorch and trained on one GPU
+workstation, with the sequence construction and the baselines in NumPy and the synthetic holes rendered by the
+tray generator that the interactive tool runs in the browser. The input of the network is a sequence of embeddings and not
+images, and the record of a run, with its chosen settings and its scores, is written to a single JSON file whose shape
+is a versioned contract (Section~\ref{sec:reproducibility}). The embeddings and logits of the frozen network are saved by
+its training run per fold (arrays for the training, validation and test crops), and the sequence code reads them
+without touching the images again, so the sequence experiment can be repeated without retraining the backbone. The
+random generators of the training batches and of the network initialisation are seeded with the fold index, and the
+sequence construction is seeded per fold and per role, so a run is repeatable on the same inputs.
+
+\section{Theory}\label{sec:theory}
+
+This section states what can be derived about the comparison before any experiment: why a one-sided error cannot
+judge it, how far one stage of dilated convolutions sees, what a smoothing window and a hidden Markov model can and
+cannot do about false and displaced contacts, and in what sense a sequence model over the embeddings is not
+restricted as they are. The derivations are exact for the idealised models they state; where an argument is a scaling
+argument or a conjecture, it is labelled so, with the conditions under which it should hold.
+
+\subsection{Two ways to measure the distance between contact sets}\label{sec:th-metric}
+
+For true contacts $K$ and predicted contacts $\hat K$ of a sequence of $T$ windows, the one-sided placement error is the
+mean distance from each true contact to the nearest predicted one,
+\begin{equation}\label{eq:one-sided}
+E(K,\hat K)=\frac{1}{|K|}\sum_{k\in K}d(k,\hat K),\qquad d(a,S)=\min_{s\in S}|a-s|,
+\end{equation}
+with $E=T$ when $\hat K=\emptyset$ and $E=0$ when $K=\emptyset$. The two-sided contact distance adds the distance from
+each predicted contact to the nearest true one, the average symmetric distance used in boundary evaluation,
+\begin{equation}\label{eq:dk}
+D_K(K,\hat K)=\frac{\sum_{k\in K}d(k,\hat K)+\sum_{\hat k\in\hat K}d(\hat k,K)}{|K|+|\hat K|},
+\end{equation}
+with $D_K=0$ when $K=\hat K=\emptyset$ and $D_K=T$ when exactly one of the sets is empty. The convention $T$ exceeds
+every distance two nonempty sets can attain, which is at most $T-2$, so missing every contact, or inventing contacts in
+a sequence that has none, costs at least as much as any placement.
+
+\begin{proposition}\label{prop:one-sided}
+(i) For every $K$, the path with a contact at every position, $\hat K=\{1,\dots,T-1\}$, has $E(K,\hat K)=0$.
+(ii) For nonempty $K$ and $\hat K$, $D_K(K,\hat K)=0$ if and only if $\hat K=K$.
+(iii) For $|K|=m\ge1$ and $\hat K=\{1,\dots,T-1\}$, $D_K\ge (T-1-m)/(T-1+m)$.
+\end{proposition}
+\begin{proof}
+(i) Every $k\in K$ lies in $\{1,\dots,T-1\}$, so its distance to the nearest predicted contact is $0$. (ii) $D_K=0$ if
+and only if every term of both sums is $0$, that is every true contact is a predicted contact and every predicted
+contact is a true contact, so the sets are equal. (iii) The first sum is $0$ by (i). In the second sum a predicted
+contact in $K$ contributes $0$ and each of the other $T-1-m$ contributes at least $1$, and the denominator is
+$m+T-1$.
+\end{proof}
+
+Proposition~\ref{prop:one-sided}(i) is the reason the one-sided error cannot decide a comparison: a method that cuts the
+sequence at every position cannot be beaten on it, and a method that cuts more often, whatever its reason, is never
+penalised for the extra cuts. By (ii) and (iii) the two-sided distance has no such degenerate optimum, and the
+false-contacts rate (Section~\ref{sec:ed-metrics}) and the segmental F1 are reported beside it because each answers
+what the distance averages away (the count of spurious contacts, and the agreement of whole intervals).
+
+\subsection{Receptive field of the dilated stages}\label{sec:th-rf}
+
+\begin{proposition}\label{prop:receptive}
+A stage of $L$ layers of kernel size 3 with dilations $1,2,\dots,2^{L-1}$ has a receptive field of $2^{L+1}-1$
+positions. $S$ stacked stages joined by pointwise convolutions have a receptive field of $1+S(2^{L+1}-2)$.
+\end{proposition}
+\begin{proof}
+A layer of kernel size 3 and dilation $\delta$ makes each output depend on the input at offsets $-\delta,0,\delta$, so it
+adds $\delta$ positions on each side to the field. After layers $0,\dots,L-1$ the field extends
+$\sum_{l=0}^{L-1}2^{l}=2^{L}-1$ positions on each side, so it has $1+2(2^{L}-1)=2^{L+1}-1$ positions. A pointwise
+convolution adds nothing, so each further stage adds $2(2^{L}-1)=2^{L+1}-2$, which gives $1+S(2^{L+1}-2)$.
+\end{proof}
+
+With $L=8$ and $S=2$ the receptive field is $511$ positions for one stage and $1{,}021$ for two. A position sees the whole
+sequence when its field reaches both ends, which for every position of a sequence of $T$ windows needs a reach of
+$T-1$ on each side. The longest sequence of the experiments has 348 windows (a synthetic hole), and two stages reach
+$510$ on each side, so after the second stage the class output at every position depends on the whole sequence for every
+$T\le511$. The model is therefore, on both lanes, a global sequence model, and nothing in its structure limits the
+context to a window as the majority filter is limited. The boundary branch reads the first stage, whose reach is $255$ on
+each side: it covers the whole sequence from every position when $T\le256$, and from positions $92$ to $255$ of a hole
+of 348 windows. The corollary has a cost: during training, the spans have 40 to 120 windows on the
+synthetic lane and the real sequences are shorter than the field, so the zeros past the end that the mask
+(Eq.~\eqref{eq:masked}) supplies are part of what every layer sees, and a test sequence longer than any training span
+(the whole holes of 348 windows against spans of at most 120) is a change of the context the network has seen.
+
+\subsection{Majority smoothing trades false contacts against placement}\label{sec:th-majority}
+
+Take a crop classifier whose argmax is $\hat y^{0}_t$ and the centred majority of width $w=2h+1$,
+$\hat y_t=\argmax_c\,|\{u\in[t-h,t+h]:\hat y^{0}_u=c\}|$ (windows are clipped at the ends of the sequence, and the
+statements below concern positions whose window is not clipped).
+
+\begin{proposition}\label{prop:majority-exact}
+If $\hat y^{0}=y$ (a noiseless classifier) and every run of $y$ has length at least $h+1$, the majority output equals
+$y$ at every unclipped position, so $\hat K=K$ and $D_K=0$. If a run of length $n\le h$ is flanked on both sides by
+runs of one other class that are long enough to fill the window, the run is removed entirely.
+\end{proposition}
+\begin{proof}
+Let $t$ lie in a run $[a,b]$ of length $n\ge h+1$. The number of positions of the run inside the window
+$[t-h,t+h]$ is $\min(b,t+h)-\max(a,t-h)+1$, and in each of the four cases (the window contains the run, one or the
+other end of it, or neither) this is at least $h+1$, which is more than half of $w$. So the class of the run is the
+strict majority. For the second statement, at a position of a run of length $n\le h$ the other class holds at least
+$w-n\ge h+1$ of the $w$ positions, a strict majority, so the run takes the other class.
+\end{proof}
+
+A majority window of width $w$ therefore cannot represent an interval shorter than $h+1=(w+1)/2$ windows when its
+neighbours agree. On the real-texture lane intervals have at least 8 windows by construction, so $w\le13$ is safe
+there; on the synthetic lane the shortest runs are about six windows ($0.18\cdot1792/56\approx5.8$), so the widest
+window in the search grid, $w=13$ ($h=6$), can remove a run, and runs of alternating lithologies flanked by the same one
+(sandstone, limestone, sandstone) are frequent in the sedimentary suite.
+
+Now let the classifier make errors. Consider two classes and a classifier whose argmax is correct at each position
+independently with probability $q>1/2$ (an idealisation: errors of neighbouring windows of one core are positively
+correlated, which makes smoothing less effective than the following gives).
+
+\begin{proposition}\label{prop:majority-noise}
+Under this model, at a position more than $h$ windows from any contact, the majority output is wrong with probability
+$\varepsilon_w\le\exp\!\big(-2w(q-\tfrac12)^2\big)$, and the expected number of false contacts per window in a long run
+is at most $2\varepsilon_w$.
+\end{proposition}
+\begin{proof}
+The output is wrong when more than $h$ of the $w$ independent votes are wrong, an event of probability
+$\Pr[\mathrm{Bin}(w,1-q)\ge h+1]$; Hoeffding's inequality for the sum of $w$ independent Bernoulli variables, whose mean
+$w(1-q)$ is below $w/2$ by $w(q-\tfrac12)$, bounds it by $\exp(-2w(q-\tfrac12)^2)$. A contact appears at $t$ only if the
+output is wrong at $t-1$ or at $t$, which has probability at most $2\varepsilon_w$.
+\end{proof}
+
+Near a true contact $k_0$, write $t=k_0+j$ with $|j|\le h$. The window contains $h+j+1$ positions of the new run and
+$h-j$ of the old one. The vote margin $M_t$ (votes for the new class minus votes for the old one) has mean
+$(2q-1)(2j+1)$ and variance $4q(1-q)w$, because each vote is $\pm1$ with mean $\pm(2q-1)$. The output switches near the
+position where the mean margin is comparable to its standard deviation:
+\begin{equation}\label{eq:displacement}
+|2j+1|\,(2q-1)\approx 2\sqrt{q(1-q)\,w}\ \Rightarrow\ |j|\approx\frac{\sqrt{q(1-q)\,w}}{2q-1}.
+\end{equation}
+This is a scaling argument and not a bound, since the margins at neighbouring positions share most of their votes and the
+output can switch more than once; it says that the displacement of the placed contact grows as $\sqrt{w}$ while
+Proposition~\ref{prop:majority-noise} says the false contacts fall as $e^{-cw}$ and Proposition~\ref{prop:majority-exact}
+says the smallest representable interval grows linearly in $w$. No width removes the three effects together, and the
+width that minimises $D_K$ is an interior one, which is why it has to be chosen on validation sequences by that
+statistic.
+
+\subsection{The hidden Markov model is a segmentation with a constant penalty}\label{sec:th-hmm}
+
+Let the hidden Markov model have $C$ states, transition matrix $A_{ii}=p$ and $A_{ij}=(1-p)/(C-1)$ for $i\ne j$, and
+emission scores $\log e_t(c)=\log p_t(c)-\log\pi(c)$. The Viterbi path maximises
+$J(c_{0:T-1})=\sum_t\log e_t(c_t)+\sum_{t\ge1}\log A_{c_{t-1}c_t}$.
+
+\begin{proposition}\label{prop:hmm}
+For a path with $m$ changes of state, the transition part of $J$ equals $(T-1)\log p-m\lambda$ with
+\begin{equation}\label{eq:penalty}
+\lambda=\log\frac{p\,(C-1)}{1-p},
+\end{equation}
+so the Viterbi path maximises $\sum_t\log e_t(c_t)-\lambda m$: a penalised-likelihood segmentation with a constant penalty
+$\lambda$ per contact, positive if and only if $p>1/C$. The implied duration of an interval is geometric,
+$\Pr[\text{length}=n]=p^{n-1}(1-p)$, with mean $1/(1-p)$ and mode at $n=1$.
+\end{proposition}
+\begin{proof}
+Each of the $T-1-m$ stays contributes $\log p$ and each of the $m$ changes $\log\frac{1-p}{C-1}$, so the transition
+part is
+\[
+\begin{split}
+&(T-1-m)\log p+m\log\frac{1-p}{C-1}\\
+&\quad=(T-1)\log p-m\log\frac{p\,(C-1)}{1-p}.
+\end{split}
+\]
+The duration follows from the $n-1$ stays and one change that end an interval of length $n$.
+\end{proof}
+
+For $C=7$, the stay probabilities of the search grid $\{0.8,0.9,0.95,0.98,0.99\}$ give a penalty from $\lambda=3.18$
+($p=0.8$) to $6.39$ ($p=0.99$) and mean durations from $5$ to $100$ windows; for $C=35$ and $p=0.9$ the penalty is
+$5.72$. Consider an isolated run of $n$ windows of class $B$ inside class $A$ for which the crop classifier gives an
+average log evidence ratio $\delta=\overline{\log e_t(B)-\log e_t(A)}$ over the run. The path that follows the run makes
+two changes, so, compared with staying in class $A$ throughout, it is preferred if and only if $n\delta>2\lambda$: the model cannot keep a short interval unless its
+evidence is strong, and it cannot know that intervals under 8 windows do not exist in the real-texture sequences,
+because a geometric duration has its mass at the shortest lengths. A constant penalty is the form of the segmentation
+search that Truong et al.~\cite{truong2020} describe as a cost, a search and a constraint on the number of changes
+(here the penalty plays the role of the constraint). The hidden Markov model sees only $p_t$, not the embedding, and
+its single parameter $p$ trades false contacts against missed short intervals as the window of the majority filter
+does.
+
+\subsection{What the sequence model is not restricted by}\label{sec:th-hypothesis-class}
+
+\begin{proposition}\label{prop:class}
+On each lane the class probabilities $p_t$ are a deterministic function of the embedding $x_t$ (the head of the same
+network, or a logistic regression on the embeddings). Hence every estimator of the contacts that is a function of
+$p_{0:T-1}$ is also a function of $X=x_{0:T-1}$, and for any loss $\ell$ on contact sets the Bayes risk
+over functions of $X$ is no larger than the Bayes risk over functions of $p_{0:T-1}$.
+\end{proposition}
+\begin{proof}
+If $p=g(X)$ then $\sigma(p)\subseteq\sigma(X)$, so the set of measurable estimators of $X$ contains that of $p$, and the
+infimum of the expected loss over a larger set is not larger.
+\end{proof}
+
+Proposition~\ref{prop:class} says the sequence model's input does not discard anything the baselines use; it does not say
+that a learned estimator reaches the Bayes risk, which depends on the training set, the architecture and the optimiser.
+The expectation that it does better than majority smoothing and hidden Markov decoding is a conjecture with conditions.
+
+\begin{conjecture}\label{conj:boundary}
+On sequences whose contacts leave a trace in the embedding sequence that the class posterior does not carry (a change of
+texture, colour or scale of the embedding at a contact, or a short transition in which the posterior is split between
+the two classes), a boundary branch trained from interval ends places contacts with a lower two-sided distance
+$D_K$ than majority smoothing or hidden Markov decoding of the posterior, at a segmental F1 not below theirs, when the
+training sequences are drawn from the distribution of the test sequences.
+\end{conjecture}
+
+The conditions that should make it fail are the following. (a) If the posterior is a sufficient statistic of the contact,
+for example when the crop classifier is nearly perfect and contacts are the only places it changes, the baselines
+already place contacts almost exactly and the margin of improvement is small (the real-texture lane on seven classes
+is near this regime, with a nearest-neighbour reader at $0.990$ accuracy on the block folds, Table~\ref{tab:nn-reader}).
+(b) If the training features come from images the frozen network saw during its own training, they are more
+separable than the features of unseen crops, and the boundary branch learns thresholds that do not transfer; this
+shift works against the proposed method only (Section~\ref{sec:limitations}). (c) If the training sequences are too
+few for 64-channel stages with eight layers each, the branch overfits the contacts of the training sequences. The
+evidence for the conjecture outside the product is that in action segmentation the boundary branch of
+Ishikawa et al.~\cite{ishikawa2021} improves the segmental metrics and reduces over-segmentation of the frame-wise
+output of the multi-stage network~\cite{farha2019}; in the core domain no result exists yet, and the experiments of
+Section~\ref{sec:experimental-design} are designed to refute the conjecture where it is false.
+
+\section{Experimental Design}\label{sec:experimental-design}
+
+\subsection{Hypothesis}\label{sec:ed-hypothesis}
+
+The hypothesis is stated here, and its decision rule fixed, before any run of the comparison.
+
+\begin{quote}
+\textbf{Hypothesis 1.} On sequences of window embeddings along a hole, the multi-stage temporal convolutional network
+with a boundary branch places lithological contacts closer to the truth than both a crop classifier followed by
+majority smoothing and a crop classifier followed by hidden Markov decoding: its two-sided contact distance
+(Eq.~\eqref{eq:dk}) is lower than each baseline's, with a paired-bootstrap interval over test sequences whose lower end
+is above zero, at a segmental F1 not below either baseline's (neither difference's interval lies entirely below zero).
+\end{quote}
+
+The hypothesis is refuted when any one of these conditions fails. It is judged separately in each of the three lanes
+(real-texture sequences from DCID-512-7, real-texture sequences from DCID-512-35, synthetic holes) and once over the
+test sequences of the three lanes pooled; the pooled outcome is computed only from one run over all three lanes. The
+statistic that decides is the two-sided distance and not the one-sided error, because by
+Proposition~\ref{prop:one-sided} a method that cuts at every position cannot be beaten on the latter. The same
+statistic selects every setting that is chosen on validation sequences (the majority width, the hidden Markov stay
+probability and the contact threshold). The comparison does not claim that the proposed network is a better
+architecture than any other; it tests whether, on the same embeddings, a model with a contact output places contacts
+better than the two ways of post-processing a crop classifier.
+
+\subsection{Lanes, sequences and embeddings}\label{sec:ed-lanes}
+
+The three lanes and their construction are those of Section~\ref{sec:problem-formulation} and
+Table~\ref{tab:sequence-sets}. On the real-texture lane the crop classifier of the baselines is the head of the
+network that produced the embeddings (its logits on validation and test crops, which the network did not train on), and
+on the synthetic lane it is a logistic regression on the embeddings, fitted to the training holes. All three methods
+therefore read the same network's features. Within a fold, sequences are built from one side of the block split only,
+so no test sequence contains a crop within the guard of a training crop, and no crop is used in two sequences of one
+set. The folds are the five contiguous-block folds on each DCID variant and the five folds of holes on the synthetic
+lane. Every test sequence is scored by all four outputs (the crop classifier alone and the three methods), and the
+per-sequence scores are kept so that the paired bootstrap resamples the same sequences for every pair of methods.
+
+\subsection{Baselines run by the product}\label{sec:ed-baselines}
+
+Three methods are run on every test sequence, all on the same embeddings and the same sequences: the crop classifier
+alone (its argmax per window, no smoothing, reported as a reference and not entering the hypothesis), majority
+smoothing, and hidden Markov decoding. Majority smoothing assigns to each position the most frequent argmax class in a
+centred window of width $w$ (ties to the smaller class index), with the window clipped at the ends. Hidden Markov
+decoding has one state per class, stay probability $p$ and the rest spread evenly, scaled-likelihood emissions
+$p_t(c)/\pi(c)$ with $\pi$ the class prior of the training side, and the Viterbi path
+\begin{equation}\label{eq:viterbi}
+\begin{split}
+\hat c_{0:T-1}=\argmax_{c_{0:T-1}}\Big[&\log\pi(c_0)+\sum_{t=0}^{T-1}\log\frac{p_t(c_t)}{\pi(c_t)}\\
+&+\sum_{t=1}^{T-1}\log A_{c_{t-1}c_t}\Big],
+\end{split}
+\end{equation}
+with $A$ as in Proposition~\ref{prop:hmm}. In each fold the width and the stay probability are chosen on the
+validation sequences,
+\begin{equation}\label{eq:baseline-selection}
+\begin{split}
+w^\star&=\argmin_{w\in\mathcal{W}}\ \overline{D_K}\big(\text{majority}_w\big),\\
+p^\star&=\argmin_{p\in\mathcal{P}}\ \overline{D_K}\big(\text{HMM}_p\big),
+\end{split}
+\end{equation}
+over $\mathcal{W}=\{1,3,5,7,9,13\}$ and $\mathcal{P}=\{0.8,0.9,0.95,0.98,0.99\}$, where $\overline{D_K}$ is the mean
+over the validation sequences. The proposed network is run with the threshold selection of Eq.~\eqref{eq:threshold}.
+The chosen settings of every fold are recorded.
+
+\subsection{Metrics}\label{sec:ed-metrics}
+
+Four metrics are computed per test sequence and summarised by their mean (Table~\ref{tab:metrics}). The two-sided
+contact distance $D_K$ (Eq.~\eqref{eq:dk}) decides the hypothesis. The one-sided error $E$ (Eq.~\eqref{eq:one-sided})
+is reported and cannot decide it. The false contacts per 100 windows count the predicted contacts that lie more than
+two windows from every true contact,
+\begin{equation}\label{eq:fc}
+\mathrm{FC}_{100}=\frac{100}{T}\,\big|\{\hat k\in\hat K:\ \min_{k\in K}|k-\hat k|>2\}\big|,
+\end{equation}
+which is $100|\hat K|/T$ when $K=\emptyset$; unlike $D_K$ it does not grow with the distance of a false contact, so it
+counts spurious contacts and nothing else. The segmental F1 at an IoU threshold of one half follows Lea et
+al.~\cite{lea2017}: a predicted interval $\hat I$ is a hit when its class equals that of a not yet matched true interval
+$I$ and
+\begin{equation}\label{eq:iou}
+\mathrm{IoU}(\hat I,I)=\frac{|\hat I\cap I|}{|\hat I\cup I|}\ge\frac12,
+\end{equation}
+each true interval being matched at most once, with precision $=\mathrm{hits}/|\text{predicted intervals}|$, recall $=\mathrm{hits}/|\text{true
+intervals}|$ and F1 their harmonic mean (0 when there are no hits). The window accuracy of the path is recorded as
+well. Only intervals with the right class can be hits, so a method that places the contacts exactly but misclassifies
+an interval is penalised by the F1 and not by $D_K$, and a method that classifies every window correctly but cuts a
+true interval in two is penalised by both.
+
+\begin{table}[!t]
+\caption{Metrics of the contact comparison, per test sequence of $T$ windows. The statistic that decides Hypothesis~1 is
+the two-sided contact distance; the one-sided error is reported as the plain reading of placement, and is shown
+by Proposition~\ref{prop:one-sided} to be unable to decide.}
+\label{tab:metrics}
+\centering\small
+\begin{tabular}{@{}p{0.30\columnwidth}p{0.18\columnwidth}p{0.40\columnwidth}@{}}
+\toprule
+Metric & Direction & Role \\
+\midrule
+Two-sided contact distance $D_K$ (windows) & lower is better & decides; chooses the settings \\
+One-sided error $E$ (windows) & lower is better & reported; degenerate at every-position cuts \\
+False contacts per 100 windows & lower is better & reported; counts spurious contacts \\
+Segmental F1 at IoU $0.5$ & higher is better & must not fall below either baseline's \\
+Window accuracy & higher is better & reported \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Statistics}\label{sec:ed-statistics}
+
+For each pair of methods, the per-sequence difference of a metric is resampled with replacement $B=2{,}000$ times over the
+test sequences of the lane, the same resampled sequences for both methods (a paired bootstrap~\cite{efron1979}), and the
+interval reported is the 2.5th and 97.5th percentile of the mean difference. With $d_s=m^{r}_s-m^{\mathrm{prop}}_s$ for a reference method $r$ the difference of a metric
+where lower is better, on sequence $s$ of a set of $n$ test sequences,
+\begin{equation}\label{eq:bootstrap}
+\bar d^{*}_b=\frac1n\sum_{i=1}^{n}d_{s^{*}_{b,i}},\qquad s^{*}_{b,i}\sim\mathcal{U}\{1,\dots,n\},\quad b=1,\dots,B,
+\end{equation}
+and $[\ell,u]$ is the pair of percentiles of $\{\bar d^{*}_b\}$. The decision for a lane is
+\begin{equation}\label{eq:decision}
+\begin{split}
+\text{supported}\iff{}&\forall\,r\in\{\mathrm{HMM},\mathrm{majority}\}:\\
+&\ell\big(D_K^{r}-D_K^{\mathrm{prop}}\big)>0\quad\text{and}\\
+&u\big(\mathrm{F1}^{\mathrm{prop}}-\mathrm{F1}^{r}\big)\ge0,
+\end{split}
+\end{equation}
+and the hypothesis is refuted otherwise. The test sequences of a lane are those of its five folds taken together. The
+differences of $E$ and $\mathrm{FC}_{100}$ are reported with the same bootstrap and do not enter the decision. The
+unit of resampling is the sequence; the resampling does not include the variation due to the training seed, because one
+network is trained per fold (the proposed network with the seed of its fold, the crop classifier's network with seed 0),
+so the interval describes the sampling of test sequences and not the retraining of the networks
+(Section~\ref{sec:limitations}). The three lane-wise outcomes and the pooled one are four tests of one hypothesis; no
+multiplicity correction is applied, and the lane-wise intervals are the ones to read for a statement about one
+lane.
+
+\subsection{Ablations}\label{sec:ed-ablations}
+
+Seven contrasts take the method apart, each against the full method on the same test sequences of every fold and lane, in
+the same order, so that each difference is paired. Five retrain the network with one part removed or changed, on the same
+training sequences and with the seed of the fold; two change only how the trained network is read. A variant read with
+contact cuts chooses its threshold on the validation sequences by $D_K$, as the full method does; a variant read without
+cuts has no threshold. Each is compared with the full method by the paired bootstrap of Eq.~\eqref{eq:bootstrap}: the
+variant's $D_K$ minus the full method's, so that a positive interval says the removed part helps, and likewise for $E$;
+the full method's F1 minus the variant's. Table~\ref{tab:ablations} lists the contrasts and the question each answers.
+Two pairs are read together. The per-window argmax of the full network (1) against the full method says what the
+contact cuts and the interval vote add at inference; the same reading of a network trained without the contact loss (3)
+against (1) says whether the contact loss also improves the class path as a training signal. The contrast on the input
+(7) feeds the sequence model the crop classifier's class probabilities instead of the embedding, and so separates what
+the representation contributes from what the temporal model contributes, the question Section~\ref{sec:theory} leaves
+open. A contrast whose intervals include zero for $D_K$ and for F1 is reported as showing no contribution of that part on
+that lane.
+
+\begin{table}[!t]
+\caption{Ablation contrasts of the proposed method, each scored against the full method on the same test sequences.
+Rows 1 and 2 change only how the trained network is read; rows 3 to 7 retrain it with one part changed.}
+\label{tab:ablations}
+\centering\small
+\begin{tabular}{@{}p{0.07\columnwidth}p{0.45\columnwidth}p{0.38\columnwidth}@{}}
+\toprule
+\# & Change & Question \\
+\midrule
+1 & per-window argmax of the last stage, no contact cut and no interval vote & what the cuts and the vote add \\
+2 & contact threshold fixed at $0.5$ & what choosing $\tau$ by $D_K$ adds \\
+3 & contact loss weight $0$, read as in row 1 & whether the contact loss improves the classes \\
+4 & smoothing weight $\lambda_{\mathrm{sm}}=0$ & what the smoothing loss adds \\
+5 & one stage ($S=1$) & what the refinement stage adds \\
+6 & four layers per stage, receptive field 31 windows instead of 511 & how much context is used \\
+7 & input: the crop classifier's class probabilities instead of the embedding & representation or temporal model \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% PLANNED: results read data/derived/ladder/sequence.json, variants.<lane>.ablation.<name> with name in argmax_head,
+% fixed_threshold, no_boundary_loss, no_smoothing, one_stage, shallow, probabilities_input; keys mean, per_fold,
+% ablation_minus_full_contact_distance, full_minus_ablation_interval_f1, ablation_minus_full_contact_error.
+
+\section{Results}\label{sec:results}
+% PLANNED structure (no number is written before the runs end; every table is generated from the sequence record by a
+% committed script, never typed):
+%
+% PLANNED: \subsection{Contact placement in each lane}
+%   table tab:main-lanes: rows = lane (R-SEQ DCID-512-7, R-SEQ DCID-512-35, S-SEQ) x method (crop classifier alone,
+%   majority smoothing, hidden Markov decoding, proposed method); columns = D_K, E, FC_100, interval F1, window
+%   accuracy, each mean over test sequences with a 95 percent bootstrap interval. Source: data/derived/ladder/sequence.json,
+%   keys variants.<lane>.mean.{argmax,majority,hmm,bs2}.{contact_distance,contact_error,false_contacts_per_100,interval_f1,accuracy};
+%   per-fold values in variants.<lane>.folds[].{argmax,majority,hmm,bs2}.
+% PLANNED: \subsection{Hypothesis 1, lane by lane and pooled}
+%   table tab:h2: rows = lane and pooled; columns = difference (baseline minus proposed) of D_K with interval against
+%   each baseline, difference of F1 with interval against each baseline, number of test sequences, outcome.
+%   Source: data/derived/ladder/sequence.json, keys variants.<lane>.h2.{hmm_minus_bs2_contact_distance,
+%   majority_minus_bs2_contact_distance, bs2_minus_hmm_interval_f1, bs2_minus_majority_interval_f1, n_sequences, verdict}
+%   and the pooled h2 at the root (written only from one run over all three lanes).
+% PLANNED: \subsection{The settings chosen on validation sequences}
+%   table tab:chosen: per lane and fold, the majority width, the hidden Markov stay probability, the contact threshold.
+%   Source: variants.<lane>.folds[].chosen.{majority_width,hmm_stay,bs2_threshold}; read against Eq. (penalty) and
+%   Proposition (majority-noise).
+% PLANNED: \subsection{Synthetic holes one by one}
+%   table tab:holes: each test hole (suite, image quality) with D_K of the three methods. Source:
+%   variants.S-SEQ.folds[].{majority,hmm,bs2}.holes[].
+% PLANNED: figures (generated by a committed script from the records): fig:main-lanes (D_K per lane and method with
+%   intervals), fig:differences (paired-bootstrap differences with intervals per lane and pooled), fig:example-sequence
+%   (an R-SEQ sequence and a hole with true contacts, both baselines' contacts and the contact probability q_k),
+%   fig:distance-vs-setting (D_K on validation sequences against w, p and tau), fig:per-hole (D_K per synthetic hole by suite and quality).
+%   See figures/PLANNED.md.
+
+\section{Ablation}\label{sec:ablation}
+% PLANNED: table tab:ablation-results: one row per contrast of Table (ablations) and the full method, per lane:
+%   D_K, FC_100 and F1 with the paired-bootstrap difference against the full method. Source: data/derived/ladder/sequence.json,
+%   variants.<lane>.ablation. Text: which part carries the placement gain, whether the cuts and the vote change F1 and
+%   not D_K, whether the contact loss helps the class path, and whether the embedding or the temporal model carries it.
+
+\section{Discussion}\label{sec:discussion}
+% PLANNED: why the outcome of Hypothesis 1 is what it is in each lane, read against Propositions (majority-noise),
+%   (hmm) and Conjecture (boundary): whether the chosen widths and stay probabilities sit at the interior optimum the
+%   theory predicts, whether the sequence model's gain (or loss) concentrates where the posterior is split between two
+%   classes, the failure cases (sequences where the proposed contacts are spurious), the negative results, and what the
+%   lane-wise differences imply for the use on a site's own core. Source: sequence.json per-fold and per-hole entries.
+
+\section{Conclusions}\label{sec:conclusions}
+% PLANNED: the finding with its numbers (the pooled and lane-wise differences of D_K with intervals), whether
+%   Hypothesis 1 held, and the next steps (contacts in metres on cores with depth, a site's own labelled check, the
+%   ablation switches, seed repetitions of the sequence network). Source: sequence.json keys h2 and variants.<lane>.h2.
+
+\section{Limitations}\label{sec:limitations}
+
+\subsection{Construct validity}\label{sec:lim-construct}
+
+The contacts of the real-texture lane are exact by construction but artificial: two intervals of different classes are
+joined at an exact crop boundary, and the texture on either side comes from different places of the source sequences,
+so the sequence has an abrupt change at every contact. Contacts in real core can be gradational, inclined to the core
+axis, broken by a missing piece or hidden by a crop that straddles two lithologies, and none of these occurs in R-SEQ.
+DCID labels every crop of an interval with the interval's lithology (article section 2.1), so a crop near a contact
+can carry the label of the neighbouring rock, and the product's data study does not test the labels. A method that
+places the artificial contacts well has not been shown to place the geologist's contacts well. On the synthetic lane
+the textures are procedural and the contacts exact at window resolution, with seams between channels counted as contacts
+when the lithology changes across them; the lane tests the method against a known truth, not against real texture.
+
+\subsection{Internal validity}\label{sec:lim-internal}
+
+One network is trained per fold for the proposed method (the seed of its fold) and one crop-classifier network per
+fold (seed 0), so the bootstrap intervals describe the sampling of test sequences and not the retraining; a different
+training seed could move the contact distance of the proposed method and of the baselines, which depend on the same
+embeddings. On the real-texture lane the proposed network is trained on features of crops that the frozen network was
+trained on, while the validation and test features are of crops it did not see; the baselines read only validation and
+test logits and have no such shift, so the shift can only work against the proposed method. The sequences of one test set
+are built from the same blocks and are not independent samples: they reuse different stretches of the same test crops,
+and no crop is used twice, but neighbouring stretches of a class can appear in different sequences, so the interval
+over sequences is narrower than one over independent holes would be. The validation set of 60 sequences per fold chooses
+three settings by a mean of $D_K$; its sampling noise carries into the chosen settings. The pooled outcome is dominated
+by the real-texture lanes: if all requested sequences are built, the 60 synthetic holes are about 3 percent of the
+2,060 test sequences (two lanes of 5 folds of 200, plus 60 holes), so the lane-wise outcomes are the ones to read for the
+synthetic lane. The network is an adaptation of two published architectures and not a replication of either: the
+boundary branch is a two-tap convolution on the first stage's features, and the contact loss, the smoothing loss and
+the threshold selection are those of Section~\ref{sec:proposed-method}.
+
+\subsection{External validity and scope}\label{sec:lim-external}
+
+The real lane comes from South Australian wells in one public dataset, licensed for non-commercial use (CC BY-NC
+4.0 on the distribution of the data, CC BY-NC-ND on the article), and no result transfers to another site's core
+without a labelled check on it. The positions are in windows, and the crops of DCID carry no depth, so a distance in windows
+cannot be converted to metres on the real lane; the claims are about the order and the spacing of contacts in the
+windows of the data, and not about a depth accuracy. The comparison is with two post-processing devices and not with every
+published sequence model: a transformer over the embeddings~\cite{yi2021}, a semi-Markov model~\cite{lea2016} or a
+change-point search~\cite{killick2012} could be added on the same sequences. The segmental F1 is reported at one
+threshold. Finally, the prior-art search behind Section~\ref{sec:rw-position} read most works by abstract, and
+the citation indexes that would show later work on contact placement in core imagery were not available to it, so the
+statement that no earlier work was found holds for the sources searched.
+
+\section{Reproducibility}\label{sec:reproducibility}
+
+The source code, the generator, the pipeline and the committed records are in the repository
+\texttt{github.com/fsantibanezleal/CAOS\_CoreLog} (MIT licence). The sequence comparison is one command run from the
+\texttt{data-pipeline} directory with the training, data and models roots given by the environment variables
+\texttt{CORELOG\_TRAINING}, \texttt{CORELOG\_DATA} and \texttt{CORELOG\_MODELS}:
+\texttt{python -m pipeline.ladder.bs2 --family <family>}, where the family is the best-performing network of the
+product's model ladder; it writes \texttt{data/derived/ladder/sequence.json}, whose shape is the versioned contract
+\texttt{corelog.sequence/v1} (schema in \path{docs/contracts/schemas/sequence.schema.json}) and which holds the
+per-fold chosen settings, the number of sequences built, the per-fold and mean metrics of the four methods, the
+paired-bootstrap differences per lane and pooled, and, on the synthetic lane, every test hole. The sequence
+construction, the baselines and the metrics are covered by planted-case tests (\texttt{tests/ladder/test\_sequences.py},
+\texttt{tests/ladder/test\_sseq.py}) and the comparison by \texttt{tests/ladder/test\_sequence.py}. The tables and
+figures of the results are regenerated from the record by committed scripts. The DCID archive is the publisher's file,
+$3{,}819{,}926{,}174$ bytes with SHA-256
+\texttt{dd9672224c1da3aaa2d6b0c684deb67c\allowbreak 1c9a76f1b26b40f86ee40ff13146d61f}, read in place and never copied into the
+repository; one image of the archive fails its CRC-32 and is left out and named. The split is the committed
+\texttt{data/derived/dcid/splits.json}. The prior-art search for this work ran eleven web queries on temporal
+convolutional networks and boundary heads, change-point detection and hidden Markov smoothing for lithology, and
+contact detection in core images, with publisher and Crossref lookups for the works it cites. % PLANNED: run times and
+% hardware of the sequence runs, read from the record (wall time per fold) once the runs end.
+
+\balance
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

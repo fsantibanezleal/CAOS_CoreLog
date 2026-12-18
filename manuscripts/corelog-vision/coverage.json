@@ -1,0 +1,30 @@
+{
+  "kind": "technical-report",
+  "title_support": [],
+  "methods": {
+    "L-1": "sec:m-handcrafted",
+    "L-2": "sec:m-centroid",
+    "L-3": "sec:m-resnet",
+    "L-4": "sec:m-convnext",
+    "L-5": "sec:m-dino",
+    "L-6": "sec:m-mobile",
+    "L-7": "sec:m-published",
+    "L-8": "sec:m-ood",
+    "L-9": "sec:m-seqbase",
+    "L-10": "sec:m-bs1",
+    "L-11": "sec:m-bs2"
+  },
+  "contracts": {
+    "corelog.dcid-splits/v2": "sec:contract-splits",
+    "corelog.train-manifest/v1": "sec:contract-manifest",
+    "corelog.ladder/v1": "sec:contract-ladder",
+    "corelog.sequence/v1": "sec:contract-sequence",
+    "corelog.bs1/v1": "sec:contract-bs1",
+    "corelog.ood/v1": "sec:contract-ood",
+    "corelog.parity/v1": "sec:contract-parity",
+    "browser model I/O": "sec:contract-onnx",
+    "case manifest and trace (synthetic lane)": "sec:contract-trace",
+    "corelog.real/v1": "sec:contract-real",
+    "OOD detector statistics": "sec:contract-detector"
+  }
+}

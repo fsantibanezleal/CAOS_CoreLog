@@ -6,8 +6,12 @@
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{longtable}
+\usepackage{multirow}
 \usepackage{url}
 \usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
 \usepackage[hidelinks]{hyperref}
 \usepackage{orcidlink}
 \usepackage{balance}
@@ -18,6 +22,13 @@
 \renewcommand{\bottomfraction}{0.75}
 \renewcommand{\textfraction}{0.08}
 \renewcommand{\floatpagefraction}{0.80}
+
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator{\softmax}{softmax}
+\DeclareMathOperator{\ECE}{ECE}
+\DeclareMathOperator{\diag}{diag}
+\newcommand{\transp}{^{\top}}
 
 % IEEEtran hard-codes an em-dash after the abstract and index-terms names; the CAOS
 % content standard (ADR-0067) excludes em-dashes, so the separator is a full stop.
@@ -57,7 +68,10 @@ Not peer reviewed. Source code, data and computational records: \href{https://\d
 
 \begin{document}
 
-\title{CoreLog Vision: Lithology from\\ Drill-Core Imagery, with Sim-to-Real\\ Out-of-Distribution Detection}
+% PLANNED: the title is re-derived from the results at the next version (conventions/manuscript-content-bar.md
+% section 7); this title states only what the data study and the design sustain. coverage.json title_support stays
+% empty until the result tables exist.
+\title{CoreLog Vision: Drill-Core Lithology from\\ Tray Photographs on a Split That\\ Does Not Leak Along the Core}
 
 \author{Felipe~Santib\'a\~nez-Leal~\orcidlink{0000-0002-0150-3246}%
 \thanks{F. Santib\'a\~nez-Leal is with the CAOS open-research programme, Santiago, Chile
@@ -68,197 +82,2136 @@ Not peer reviewed. Source code, data and computational records: \href{https://\d
 
 % The leading {} lets IEEEtran's \MakeUppercase reach \doctype, so the whole head is set in capitals.
 \markboth{{}\doctype\ \docversion, 2026}%
-{Santib\'a\~nez-Leal: Lithology from drill-core imagery with sim-to-real OOD detection}
+{Santib\'a\~nez-Leal: Drill-core lithology from tray photographs}
 
 \IEEEaftertitletext{\vspace{-0.6\baselineskip}\headerblock\vspace{0.2\baselineskip}}
 
 \maketitle
 
 \begin{abstract}
-Logging the lithology of drill core, identifying the rock type down a borehole from the core in its trays, is slow
-and subjective manual work, and automating it from core-tray photographs is a natural target for computer vision.
-Labelled core photographs are scarce, so a model is often trained on synthetic core or on one operation's core and
-then applied to another's, where it answers confidently and wrongly unless it can tell that the new core is unlike
-its training data. CoreLog Vision classifies core-tray imagery into lithologies and detects core that lies outside
-its training distribution. On synthetic core a small convolutional network reaches $99.4\%$ accuracy over six
-lithologies, against $92.9\%$ for a colour-and-texture baseline, on a split that holds out entire boreholes. On real
-core from the open DCID-7 drill-core image dataset, a linear head over frozen ImageNet MobileNetV3-Small features
-reaches $99.2\%$ over seven lithologies, and a linear head over the features of the synthetic-trained network
-reaches $88.8\%$; the two heads differ in backbone and in input resolution, so the difference does not isolate the
-cost of synthetic training. Nine out-of-distribution detectors are benchmarked at separating real DCID-7 core from
-held-out synthetic core, with both streams reduced to the same $24$-pixel window. Distance detectors in a network's
-feature space reach an area under the precision-recall curve (AUPR) of $0.92$ to $0.999$, softmax-based scores
-$0.74$ to $0.83$, and the reconstruction error of an autoencoder ranks the two populations in the wrong order
-(AUPR $0.28$, below the chance level of $0.38$). Distance in a feature space detects this shift; reconstruction
-error does not.
+Geologists log drill core tray by tray, and the log feeds every downstream geological model, yet the work is slow
+and its consistency depends on the logger. CoreLog Vision reads lithology from core-tray photographs at three
+levels: the rock in one crop, the position of each lithological contact along the hole, and whether an image shows a
+rock the model has never seen. This report describes the system and the evaluation behind each answer. The public
+Drill Core Image Dataset (35,000 crops in 7 classes and 35,000 in 35 classes) is measured before any model is
+trained. Its published train and test sides are a random draw from one ordered sequence of crops per class, so
+neighbouring crops of one core fall on both sides: a nearest-neighbour reader reaches 0.997 accuracy on the
+published 7-class split and 0.990 on the contiguous-block split with a guard that replaces it (0.977 and 0.949 on
+the 35-class variant). Eleven methods are trained and measured on that split under clean images, a lighting change,
+defect images, held-out lithologies and sequences with exact contacts: colour, texture and local-pattern features
+with a support vector machine and a random forest; the shipped nearest-centroid baseline; ResNet-50, ConvNeXt-Tiny,
+DINOv2 with a linear probe and with low-rank adaptation, MobileNetV3-Large and EfficientNet-B0; the published
+reference results; three out-of-distribution scores; majority smoothing and a hidden Markov model along the hole;
+and two proposed methods, defect-calibrated generator pretraining with correlation alignment and a multi-stage
+temporal convolutional network with a boundary branch. Every hyperparameter is chosen on a validation block of its
+own split, methods are compared by paired bootstrap, and results carry Student-$t$ intervals over five folds and
+three seeds.
+% PLANNED (abstract result sentence, 40 to 60 words, added at the second pass): the best method's macro-F1 with its
+% 95 percent interval on the 7-class and the 35-class block folds (data/derived/ladder/results.json,
+% methods[].summary), the outcome of Hypotheses 1 to 3 (data/derived/ladder/bs1.json hypothesis outcome keys;
+% data/derived/ladder/sequence.json outcome keys), and the best out-of-distribution score (data/derived/ladder/ood.json).
 \end{abstract}
 
 \begin{IEEEkeywords}
-Drill-core logging, lithology classification, computer vision, convolutional neural networks, out-of-distribution
-detection, sim-to-real, Mahalanobis distance, mineral exploration, distribution shift.
+Drill-core logging, lithology classification, data leakage, block cross-validation, out-of-distribution detection,
+synthetic-to-real transfer, contact localisation, temporal convolutional network, mineral exploration.
 \end{IEEEkeywords}
 
-\section{Introduction}
+\section{Introduction}\label{sec:intro}
 
-\IEEEPARstart{A} geologist logs a drill hole by reading its core, tray by tray, and naming the rock type at each
-depth, a task that is slow, tiring and subjective, and that produces the lithology column every downstream
-mine-planning decision rests on. Photographs of the core trays are routinely taken, so classifying lithology from
-those images with computer vision is a natural automation, and convolutional networks do it
-well~\cite{krizhevsky,he,alzubaidi,fu}. The obstacle is the data. Labelled core imagery is scarce and
-operation-specific: core from one deposit, one drill and one photographic setup looks different from another's, so a
-model trained on synthetic core or on one mine's photographs faces a distribution shift when applied elsewhere. A
-classifier answers confidently on such out-of-distribution core and can be wrong without any sign of it, which in a
-logging context means a corrupted lithology column that no one flagged.
+A geologist logs a drill hole by reading its core tray by tray and naming the rock at each depth interval. The
+lithology column that results feeds the geological model, and every resource, design and scheduling decision
+downstream of it. The volume of core that has to be read is large and growing. In 2025 Australian explorers drilled
+10,659,000 m, an increase of 11.4 percent on the previous year~\cite{ga2025}, and Chile's 2025 exploration budget
+reached USD 874.7 million, of which 51.4 percent (USD 449.3 million) was spent in operating mines, where a logging
+delay holds back the next update of the geological model~\cite{cochilco2025}. A practitioner guide puts the rate of
+logging mineralised rock at no more than 5 m of core per hour~\cite{marjoribanks}, which is about 40 m in an
+eight-hour shift by simple multiplication. Automated scanning of the same core is priced per metre: the Geological
+Survey of South Australia's schedule for hyperspectral scanning adds AUD 2.50 for preparation, AUD 10 for scanning
+and AUD 10 for processing per metre, a derived sum of AUD 22.50 per metre excluding tax, plus AUD 100 per hole for
+data management~\cite{hl3fees}. Vendors of photograph-based logging state large speed gains, for example outputs
+``up to 80\% faster'', without publishing a method or a baseline~\cite{datarock}. No primary source quantifying the
+disagreement between two loggers on core lithology was found in the searches that preceded this work, so the
+consistency of manual logging, which motivates automation, is stated here as a qualitative concern and not as a
+number.
 
-CoreLog Vision segments a core-tray image along each core channel, classifies each window's lithology with a small
-convolutional network run in the browser, and stitches a depth log. Two further elements address the problem above.
-The classifier is evaluated on a split that holds out entire boreholes, so the accuracy is that of a new hole rather
-than of patches from holes seen in training. And an out-of-distribution detector flags incoming core that is unlike
-the training data. The classifier is evaluated on synthetic and on real core, and nine detectors are benchmarked on
-the sim-to-real shift.
+CoreLog Vision answers three questions from tray photographs. Which rock is this crop? Where along the hole does the
+rock change? Is this image something the model has never seen, a rock outside its classes, a damaged photograph, or
+not core at all, so that the system says so instead of guessing? The system is a browser application and a
+reproducible pipeline: a tray generator, a colour and texture baseline and two small networks run live in the
+page, and the offline pipeline trains and evaluates larger networks on real photographs. Non-goals are stated so that
+a reader does not assume them: the system reads visible lithology from RGB photographs and does not estimate
+mineralogy, grade or assay; it does not log geotechnical quantities such as rock quality designation, fracture
+frequency or orientation; it proposes and flags and a person accepts the log; it has no commercial use, because
+the dataset it is trained on is licensed for non-commercial use; and it makes no claim of accuracy on a mine's own
+core, because the dataset comes from South Australian wells.
 
-\section{The Lithology Classifier}\label{sec:cnn}
+The central difficulty is the evaluation, not the model. The public dataset, the Drill Core Image Dataset
+(DCID)~\cite{dcid}, reports test accuracies of 0.996 to 0.997 on its 7-class variant and 0.979 to 0.986 on its
+35-class variant at a resolution of 32 pixels, trained from scratch. Such figures are only worth as much as the split
+behind them. The grouped-evaluation literature measures the effect of near copies across a split: a drop of 9 to 14
+percent in relative accuracy on a duplicate-free test set for CIFAR~\cite{barz2020}, an inflation of up to 41 percent
+when tiles of one subject sit on both sides in pathology~\cite{bussola2019}, and the recommendation to validate in
+contiguous blocks wherever dependence exists, even when none is visible~\cite{roberts2017}. Crops cut from one tray
+photograph and labelled by depth interval are exactly such dependent data. The report therefore measures the dataset
+first (Section~\ref{sec:data}), fixes a split that keeps neighbouring crops apart, and evaluates every method on it.
+
+The contributions are the following.
+\begin{enumerate}
+\item A data study of the full DCID archive that recomputes counts, duplicates, overlaps between variants and the
+evidence on how the published split was drawn, and shows that crops adjacent along the core fall on both sides of it.
+\item A contiguous-block split with a guard and a validation block, committed as identifier lists, with the tests
+that check that every image is tested once and that no training image lies within the guard of a test image.
+\item An evaluation protocol shared by eleven methods: five-fold block cross-validation with three seeds, selection
+of every hyperparameter on the validation block of the split it is used on, a published split beside the block
+split, a lighting change, defect images, held-out lithologies, non-core textures, and sequences with exact
+contacts, with paired bootstraps, a label-permutation null and calibration before and after temperature scaling.
+\item The methods themselves, each implemented from the cited source or from the shipped application, and the
+published results of the dataset's article as a labelled reference outside the statistics.
+\item Two proposed methods: defect-calibrated generator pretraining with correlation alignment, and a multi-stage
+temporal convolutional network with a boundary branch for lithological contacts, each stated by its difference from
+the closest published work.
+\item The data contracts, the pipeline and the tests that guard every result, so that every number is read from a
+record and none is retyped.
+\end{enumerate}
+
+The report is organised as follows. Section~\ref{sec:problem} states the problems mathematically and
+Section~\ref{sec:notation} collects the notation. Section~\ref{sec:data} describes the data, the study of the public
+dataset, the split, the synthetic sets and every data contract. Section~\ref{sec:arch} describes the architecture,
+Section~\ref{sec:methods} the methods, and Section~\ref{sec:protocol} the experimental protocol.
+Section~\ref{sec:results} presents results, Section~\ref{sec:validation} the validation of the pipeline,
+Sections~\ref{sec:discussion} and~\ref{sec:limitations} the discussion and the limitations, and
+Section~\ref{sec:repro} the commands that rebuild every table and figure.
+
+\section{Problem formulation}\label{sec:problem}
+
+\subsection{Crop classification}\label{sec:prob-crop}
+
+A crop is a colour image $x \in [0,1]^{3 \times n \times n}$ cut from a core-tray photograph, with $n = 512$ pixels in
+the public dataset and $n = 224$ pixels after the single bicubic resize that every method reads. Its label
+$y \in \{1, \dots, C\}$ names one lithology, with $C = 7$ in the coarse variant and $C = 35$ in the fine one. The
+label is not measured on the crop. It is assigned to every crop of a depth interval from the geologist's description
+of that interval~\cite{dcid}, so $y$ is the label of the interval that contains the crop, and a crop that straddles a
+contact carries one of the two labels. A classifier is a function $f_\theta$ that returns logits
+$z = f_\theta(x) \in \mathbb{R}^{C}$ and class probabilities $p = \softmax(z)$. Its prediction is
+$\hat{y} = \argmax_c z_c$. Learning minimises the cross-entropy on a training set $\mathcal{D}_{\mathrm{tr}}$, and the
+quantity estimated is the accuracy and the macro-averaged F1 on test images that the training set does not
+contain near copies of:
+\begin{equation}
+\mathrm{Acc} = \frac{1}{|\mathcal{D}_{\mathrm{te}}|} \sum_{(x,y) \in \mathcal{D}_{\mathrm{te}}} \mathbb{1}\left[\hat{y}(x) = y\right],
+\qquad
+\mathrm{F1}_{\mathrm{macro}} = \frac{1}{C} \sum_{c=1}^{C} \frac{2\, P_c R_c}{P_c + R_c},
+\label{eq:acc-f1}
+\end{equation}
+where $P_c$ and $R_c$ are the precision and the recall of class $c$ on the test set. The assumption that the test
+images are independent of the training images is the one the data study tests and the split enforces
+(Section~\ref{sec:data}); the assumption that a crop's label is the label of its interval is inherited from the dataset
+and is not tested here.
+
+\subsection{Robustness conditions}\label{sec:prob-robust}
+
+Three conditions change the distribution of the test images while the labels stay fixed. A lighting change is a
+random photometric operator $\tau_{\mathrm{light}}$ that scales brightness, contrast and saturation by factors drawn
+from $[0.5, 1.5]$ and shifts hue by a value in $[-0.1, 0.1]$ in a random order, following the combined setting of the
+dataset's article~\cite{dcid}. The accuracy under the change is
+$\mathrm{Acc}_{\mathrm{light}} = \frac{1}{|\mathcal{D}_{\mathrm{te}}|}\sum \mathbb{1}[\hat y(\tau_{\mathrm{light}}(x)) = y]$.
+Defect images are photographs with fractures, missing sections, marks and impurities that the dataset's authors added
+as separate files; they form a second test set $\mathcal{D}_{\mathrm{def}}$ whose labels are the classes of the base
+crops they were derived from. Unknown lithologies are images of a rock that no training class describes. For an
+out-of-distribution score $s(x)$, with larger values meaning more novel, a threshold $\lambda$ flags $x$ as novel when
+$s(x) > \lambda$. The detection problem is scored without a threshold by the area under the receiver operating
+characteristic curve, by the area under the precision-recall curve with the novel images as positives, and by the
+false-positive rate at the threshold that flags 95 percent of the novel images.
+
+\subsection{Contact localisation along the hole}\label{sec:prob-contact}
+
+A hole is photographed tray by tray, and the trays are read in depth order. Cutting the photographs into windows
+at a fixed stride gives a sequence of $T$ windows $x_{1:T}$ with window labels $y_{1:T}$, where $y_t \in \{1,\dots,C\}$
+is the lithology at the centre of window $t$. A contact is a position at which the label changes:
+\begin{equation}
+\mathcal{K} = \{\, t \in \{2, \dots, T\} : y_t \neq y_{t-1} \,\}.
+\label{eq:contacts}
+\end{equation}
+A method returns a predicted set $\hat{\mathcal{K}}$ and a class for every interval it creates. The quantity estimated
+is the distance between $\mathcal{K}$ and $\hat{\mathcal{K}}$, measured in windows (one window equals the stride of
+56 pixels in the synthetic sequences, and one crop in the sequences built from real crops), together with the number
+of false contacts per 100 windows and the agreement of the predicted intervals with the true ones. In the shipped
+application the window stride converts to depth through the millimetres-per-pixel of the tray descriptor. Contacts
+are exact by construction in the two sequence sets of this report: a sequence of real crops is built by joining runs
+of consecutive crops of different classes, and a synthetic hole is rendered with its layout known
+(Section~\ref{sec:data-sequences}). The assumption that a window's label is the generator's lithology at its centre
+column places the continuous contact within half a stride of the window boundary that the labels place.
+
+\section{Notation}\label{sec:notation}
+
+Table~\ref{tab:notation} lists every symbol used in the report with its meaning and its unit. Symbols are defined at
+first use in the text and gathered here for reference. Vectors are columns and boldface is not used; the transpose is
+written with a superscript $\top$. Index sets are calligraphic. A hat marks a prediction and a bar marks a mean over
+folds and seeds. Pixel counts are dimensionless integers; the unit of a contact distance is the window of its
+sequence set, and the unit of a time is the second. Where the same letter serves two methods, the symbol table lists
+both uses and the text of each method restates its own. The conventions that run through the report are the
+following. A fold is indexed by $f \in \{0,\dots,4\}$ and a seed by $s \in \{0, 1, 2\}$. The superscripts
+$(\mathrm{tr})$, $(\mathrm{va})$ and $(\mathrm{te})$ mark the training, validation and test roles that the split
+assigns to an image, and the guard role is written $(\mathrm{g})$. The class index runs over $c \in \{1,\dots,C\}$
+and the position index over $t \in \{1,\dots,T\}$. A logit vector belongs to one image and one trained network, and
+a feature vector is the penultimate output of the same network, so that the logits are a linear function of the
+feature for every network of the ladder except the nearest-centroid baseline and the forest, whose scores are
+distances and log frequencies and are named as such where they are used.
+
+\begin{table*}[!t]
+\centering
+\caption{Notation: every symbol of the report with its meaning and unit. Pixel and window counts are dimensionless; a contact distance is measured in windows of its sequence set.}
+\label{tab:notation}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Symbol & Meaning & Unit & Where used \\
+\midrule
+$x$ & colour crop, $3 \times n \times n$ array with values in $[0,1]$ & none & all \\
+$n$ & crop side: 512 in the dataset, 224 after the resize, 24 for the shipped window & pixel & data, methods \\
+$y, \hat y$ & true and predicted class index & none & all \\
+$C$ & number of classes: 7, 35 or 6 (shipped application) & none & all \\
+$z, p$ & logit vector and class probabilities $\softmax(z)$ & none & methods \\
+$f_\theta$ & classifier with parameters $\theta$ & none & methods \\
+$h$ & penultimate feature vector, of dimension $d$ & none & methods \\
+$d$ & feature dimension: 64, 384, 2048 or the network's own & none & methods \\
+$\mathrm{Acc}$, $\mathrm{F1}_{\mathrm{macro}}$ & accuracy and macro-averaged F1 & none & protocol \\
+$P_c, R_c$ & precision and recall of class $c$ & none & protocol \\
+$\tau_{\mathrm{light}}$ & lighting-change operator & none & protocol \\
+$s(x)$ & out-of-distribution score, larger means more novel & depends on score & methods \\
+$\lambda$ & detection threshold on $s$ & depends on score & problem \\
+$T$ & number of windows of a sequence & window & contact \\
+$\mathcal{K}, \hat{\mathcal{K}}$ & true and predicted contact positions & window & contact \\
+$E$, $D_K$ & one-sided contact error and two-sided contact distance & window & protocol \\
+$\mathrm{FC}_{100}$ & false contacts per 100 windows & none & protocol \\
+$r_i$ & rank of image $i$ in its class's source sequence & none & data \\
+$K, B$ & folds (5) and blocks per fold & none & data \\
+$g$ & guard width in ranks: 200 (7 classes), 100 (35 classes) & rank & data \\
+$d_H$ & Hamming distance between 64-bit perceptual hashes & bit & data \\
+$\mu_c, \Sigma$ & class mean and tied covariance of features & feature units & methods \\
+$T^\star$ & calibration temperature & none & methods \\
+$B_{\mathrm{ECE}}$ & number of calibration bins, 15 & none & protocol \\
+$\mathcal{L}_{\mathrm{CORAL}}$ & correlation alignment loss & none & methods \\
+$\lambda_{\mathrm{c}}$ & weight of the alignment loss, 1 & none & methods \\
+$k$ & labelled real crops per class used to fine-tune & crop & methods \\
+$\ell, c_{\mathrm{coh}}, \theta_{\mathrm{ori}}$ & correlation length, banding coherence and banding orientation of a crop & pixel, none, rad & methods \\
+$w$ & majority-smoothing window width & window & methods \\
+$p_{\mathrm{stay}}$ & hidden Markov self-transition probability & none & methods \\
+$A$ & hidden Markov transition matrix & none & methods \\
+$b_t$ & contact logit between windows $t-1$ and $t$ & none & methods \\
+$\Delta$ & difference of a metric between two methods, paired by image or sequence & metric unit & protocol \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\paragraph{Conventions.} Vectors are columns and bold when they are learned or measured, and a hat marks a prediction. Indices of images run over $i$, of
+classes over $c$, of folds over $f$ and of seeds over $s$; a window of a sequence is indexed by $t$. Every metric is computed per fold and per seed and
+summarised by the mean and a Student-$t$ interval over the runs, so a symbol that carries no index (an accuracy, a macro-F1) denotes one run unless
+the text states that it is a mean. Units are stated in the table above and repeated where a symbol first appears in an equation. A quantity that
+depends on the split carries the split in the text and not in the symbol, because the published and the contiguous-block splits are always named when a number is quoted. Two symbols are reused with different meanings in distant sections
+(the feature dimension $d$ is a count in the methods and a distance in the data study); the text names the meaning at each use so that no equation depends on a reader's guess.
+
+\section{Data and data contracts}\label{sec:data}
+
+\subsection{The Drill Core Image Dataset}\label{sec:data-dcid}
+
+The real photographs come from the Drill Core Image Dataset (DCID) of Li et al.~\cite{dcid}, published in
+\emph{Petroleum Science} and distributed through a GitHub repository~\cite{dcidrepo} and a Hugging Face dataset
+card~\cite{dcidcard}. The crops are cut automatically from core-tray scans of South Australian wells held on the
+SARIG platform of the Geological Survey of South Australia, each crop is $512 \times 512$ pixels, and its label is the
+lithology the geologists assigned to the depth interval of its well: the article reports that the interval of
+560 to 636 m of the well IHAD2 was classified as red sandstone and ``all images within this range were labeled
+accordingly''~\cite{dcid}. The dataset has two base variants. DCID-512-7 holds 35,000 images in 7 classes (red
+sandstone, light sandstone, gray siltstone, mudstone, granite, basalt and marble) with 5,000 per class, published as
+4,000 training and 1,000 test images per class. DCID-512-35 holds 35,000 images in 35 classes with 1,000 per class,
+published as 800 training and 200 test images per class. Both sides are described by the article only as an ``8:2
+ratio''. The authors call the 7-class variant suitable for evaluating the upper bound of model accuracy and the
+35-class variant a fine-grained scenario~\cite{dcid}. Lower resolutions of 256, 128, 64 and 32 pixels are derived by
+downsampling, and two defect sets, \texttt{noise-512-7} and \texttt{noise-512-35}, each hold 14,000 images with 11,200
+in the published training side and 2,800 in the test side. A defect image is kept by the authors when at least 40
+percent of its pixels show the target lithology, and the defects imitate fractures, missing sections, marks and
+impurities~\cite{dcid}.
+
+The archive read by this report is the publisher's file of 3,819,926,174 bytes with SHA-256
+\texttt{dd96\dots d61f}, equal to the \texttt{X-Linked-ETag} of the Hugging Face file at repository commit
+\texttt{fd8bc79}; it is read in place from the data root and never copied into the repository. Its licence is a
+matter of two statements that differ: the README and the dataset card state CC BY-NC 4.0, and the article's
+open-access line reads CC BY-NC-ND~\cite{dcid,dcidcard}. The distribution licence governs the data and every model
+trained on it, so CoreLog has no commercial use and lists every DCID-derived file with its attribution; if the
+publisher states the no-derivatives clause for the data, models trained on it are to be removed from the site.
+Table~\ref{tab:dcid-variants} gathers the variants.
+
+\begin{table}[!t]
+\centering
+\caption{The variants of the Drill Core Image Dataset used in this report: classes, images, the published split per class and the image side. Counts are read from the archive by the data study (measure.json).}
+\label{tab:dcid-variants}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Variant & Classes & Images & Train/class & Test/class \\
+\midrule
+DCID-512-7 & 7 & 35,000 & 4,000 & 1,000 \\
+DCID-512-35 & 35 & 35,000 & 800 & 200 \\
+noise-512-7 & 7 & 14,000 & 1,600 & 400 \\
+noise-512-35 & 35 & 14,000 & 320 & 80 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The data study}\label{sec:data-study}
+
+Before any model is trained on the full data, every image of the four variants is read once and four quantities are
+kept. The first is the SHA-256 of the stored bytes, which finds exact duplicates and the byte-identical images shared
+by two variants. The second is a 64-bit perceptual hash: the $8 \times 8$ block of lowest frequencies of the
+two-dimensional DCT-II of the $32 \times 32$ grey image, thresholded at its median. Two images with Hamming distance
+$d_H(h_a, h_b) \le 8$ between their hashes are called near-duplicates. The third is the mean and standard deviation of
+each colour channel. The fourth is a 2,048-dimensional embedding from ResNet-50~\cite{he2016} with torchvision's
+\texttt{IMAGENET1K\_V2} weights, taken after global average pooling and L2-normalised, so that the similarity of two
+images is their cosine
+\begin{equation}
+s(a, b) = e_a\transp e_b, \qquad \lVert e_a \rVert_2 = \lVert e_b \rVert_2 = 1 .
+\label{eq:cosine}
+\end{equation}
+An image whose stored bytes fail the archive's CRC-32 is left out and named, never replaced. One image of the
+published archive fails it, \texttt{28.Banded iron formation\_410.jpg} in the training side of DCID-512-35, so that
+class holds 799 training images instead of 800. The embedding is trained on ImageNet, so a near copy that it does not
+see is not counted; the perceptual hash is the second, independent detector of near copies.
+
+The measurements are written to \texttt{data/derived/dcid/measure.json}. They give five facts. First, neither base
+variant holds an exact duplicate. Second, the two variants share images: 8,209 of the 35,000 DCID-512-7 images are
+byte-identical to a DCID-512-35 image, and 2,599 of those sit on the other side of the other variant's split. The class
+map is fixed, for example 7-class mudstone draws from 35-class mudstone and brecciated mudstone, so a model trained or
+tuned on one variant's training side has seen part of the other variant's test side, and CoreLog never combines the
+two published splits. Third, there are near-duplicates: 123 pairs of DCID-512-7 images are within the Hamming
+threshold, 44 of the pairs cross the published split, and 22 test images are involved; DCID-512-35 has 7 test images
+with a near-duplicate in its training side. Fourth, the defect sets are separate photographs, not damaged copies of
+base crops: the nearest base image of a defect image has a median cosine of 0.81 (7 classes) and 0.79 (35), has
+the defect image's class in 87.5 and 64.9 percent of the cases, and lies on the same published side in 68.0 and 68.4
+percent, the share that a side-blind draw gives ($0.8 \times 0.8 + 0.2 \times 0.2 = 0.68$); only 4 and 10 defect
+images are byte-identical to a base image, and they are left out of the defect condition. Fifth, the published split
+leaks along the core, which Section~\ref{sec:data-leak} shows.
+
+\subsection{Why the published split leaks along the core}\label{sec:data-leak}
+
+No statement of the article, the README or the card says how the 8:2 split was built, and the literature check of
+the dataset's own description confirms that the sentence ``divided into 4000 training images and 1000 testing
+images in an 8:2 ratio'' is the only one on the matter~\cite{dcid}. The data say what the text does not. Three
+measurements agree.
+
+The first is the proximity of the two sides. The cosine of a test image to its nearest training image is distributed
+as the cosine of a training image to its nearest other training image: medians 0.9412 and 0.9408 on DCID-512-7, a
+Kolmogorov-Smirnov statistic of 0.0098 and a one-sided Mann-Whitney $p = 0.35$. A split that kept a source apart would
+put test images farther from the training side than training images are from each other.
+
+The second is the source order. The file index carries it. Images one index apart have a mean cosine above that of
+random pairs of the same class in every class, with a median of consecutive-pair cosine of 0.8592 against 0.7264 for
+random pairs of one class, and the excess decays with the index lag. For gray siltstone the mean cosine at a lag of 50
+training indices is 0.6745, against 0.6648 for random pairs, so the excess has vanished; for red sandstone the cosine
+at a lag of 500 is 0.8081, still above the random level of 0.7982, and it falls below it between lags of 500 and
+1,000. The long reach of red sandstone and granite is the expected signature of a long interval of one rock.
+
+The third is the alignment of the two sides. If test image $j$ of $n$ in a class sits where training image $j\,m/n$ of
+$m$ sits in the same ordered sequence, the nearest training image of a test image falls within 100 training indices of
+that place for 29.7 to 52.2 percent of the test images per class, against 4.9 percent by chance. On DCID-512-35 the
+same alignment holds within 20 indices for a median of 27.5 percent of the test images per class (3.5 to 45.5 percent),
+against the same 4.9 percent by chance.
+
+Taken together the three measurements show that the publisher took about one image in five from each class's ordered
+sequence of crops at random. Crops that neighbour each other along the core, which are nearly the same rock, land on
+both sides, and a test image has a close training image whose label equals its own. The published split therefore
+measures how well a model interpolates along a core it has already seen. It does not measure how well it reads
+a new core, which is the use the product serves. The dataset's authors call the 7-class variant the upper bound of
+accuracy~\cite{dcid}, and the study agrees: the bound includes the leak.
+
+\subsection{The contiguous-block split with a guard}\label{sec:data-split}
+
+Each class is first put back in its source order. The rank of image $i$ in its class is the position of its relative
+index when the two published sides are merged,
+\begin{equation}
+r_i = \operatorname{rank}\!\left( \frac{\mathrm{idx}_i - 1/2}{n_{\mathrm{side}(i)}} \right),
+\label{eq:rank}
+\end{equation}
+where $\mathrm{idx}_i$ is the file index of the image within its published side and $n_{\mathrm{side}(i)}$ is the size
+of that side in the class. The rank interleaves the two sides by relative position and gives each class a single
+ordered sequence of $N_c$ images. The sequence is cut into $K B$ contiguous blocks of equal length, with $K = 5$ folds
+and $B$ blocks per fold: $B = 2$ blocks of 500 images per fold for DCID-512-7, and $B = 1$ block of 200 images per
+fold for DCID-512-35. Block $b$ is tested in fold $b \bmod K$, so every image is tested exactly once over the five folds,
+and the two test blocks of a fold in DCID-512-7 lie far apart.
+
+A guard separates the two roles. An image of the training side that lies within $g$ ranks of a test block of the fold
+belongs to neither side,
+\begin{equation}
+\mathrm{role}_f(i) = \begin{cases}
+\mathrm{test} & \text{if } i \in \mathcal{B}_f \\
+\mathrm{guard} & \text{if } i \notin \mathcal{B}_f \text{ and } \min_{j \in \mathcal{B}_f} |r_i - r_j| \le g \\
+\mathrm{train} & \text{otherwise,}
+\end{cases}
+\label{eq:role}
+\end{equation}
+where $\mathcal{B}_f$ is the set of images of the test blocks of fold $f$, and $g = 200$ for DCID-512-7 and $g = 100$
+for DCID-512-35. A training image whose perceptual hash is a near-duplicate of a test image of the fold also moves to the
+guard, wherever it sits: 139 images for DCID-512-7 and 22 for DCID-512-35 over the five folds. The guard of 200 ranks
+covers the alignment's uncertainty: if the publisher drew the test side at random, the place of a test image in the
+merged sequence wanders with a binomial standard deviation of at most $\sqrt{5000 \cdot 0.2 \cdot 0.8} \approx 28$ test
+images, about 140 ranks. For DCID-512-35 the excess similarity is at the random level by about 200 training indices
+and a guard of 100 ranks with one block of 200 leaves at least 600 training images per class. Algorithm~\ref{alg:split}
+states the procedure. Each fold tests 7,000 images (6,999 for one fold of DCID-512-35, because one readable image is missing)
+and trains on 22,369 to 23,774 images (DCID-512-7) or 20,993 to 24,496 (DCID-512-35); Table~\ref{tab:split-sizes}
+lists every fold.
+
+\begin{algorithm}[t]
+\caption{Contiguous-block split with a guard, one class.}
+\label{alg:split}
+\begin{algorithmic}[1]
+\Require images with file index and published side, folds $K$, blocks per fold $B$, guard $g$, perceptual hashes
+\Ensure for each fold, a role (train, test, guard or absent) for every file index
+\State compute $r_i$ by Eq.~\eqref{eq:rank} for the readable images of the class
+\State order the images by $r_i$ and cut the sequence into $K B$ contiguous blocks of equal length
+\For{fold $f = 0, \dots, K-1$}
+  \State $\mathcal{B}_f \gets$ images of the blocks $b$ with $b \bmod K = f$; mark them test
+  \For{each image $i \notin \mathcal{B}_f$}
+    \If{$\min_{j \in \mathcal{B}_f} |r_i - r_j| \le g$} mark $i$ guard \Else mark $i$ train \EndIf
+  \EndFor
+  \For{each train image $i$}
+    \If{$\min_{j \in \mathcal{B}_f} d_H(h_i, h_j) \le 8$} mark $i$ guard \EndIf
+  \EndFor
+\EndFor
+\State write for each class and side one string per fold over the file indices: T, E, G or $-$ for an unreadable image
+\end{algorithmic}
+\end{algorithm}
+
+\begin{table}[!t]
+\centering
+\caption{Images per role in every fold of the contiguous-block split, from the study's measure.json: training, test and guard counts for DCID-512-7 (five folds, guard of 200 ranks) and DCID-512-35 (guard of 100 ranks).}
+\label{tab:split-sizes}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{DCID-512-7} & \multicolumn{3}{c}{DCID-512-35} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Fold & Train & Test & Guard & Train & Test & Guard \\
+\midrule
+0 & 23,774 & 7,000 & 4,226 & 24,490 & 7,000 & 3,509 \\
+1 & 22,383 & 7,000 & 5,617 & 20,993 & 7,000 & 7,006 \\
+2 & 22,369 & 7,000 & 5,631 & 20,998 & 6,999 & 7,002 \\
+3 & 22,369 & 7,000 & 5,631 & 20,997 & 7,000 & 7,002 \\
+4 & 23,766 & 7,000 & 4,234 & 24,496 & 7,000 & 3,503 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The split is stored as \texttt{data/derived/dcid/splits.json}, a record of the contract described in
+Section~\ref{sec:contract-splits}, and every training and evaluation run reads it; none re-derives a split. The tests
+that guard it check that every image is tested exactly once and that no training image lies within the guard of a test
+image, on the committed file and on planted sequences, and that the check fails when the guard is removed
+(Section~\ref{sec:validation}). Neither guard removes every long-range similarity: in red sandstone and granite the
+excess over random pairs persists past 500 training indices, as in a long interval of one rock, and part of that rides
+across any split of one sequence. The ladder is therefore also reported per class so that a method whose gain comes
+from those classes alone is identified.
+
+\subsection{The validation block}\label{sec:data-val}
+
+Hyperparameters and the calibration temperature are chosen on a validation block, never on the test side. The block of
+one class is a contiguous run of the class's training images taken from the longest stretch of the source sequence
+that lies farther than the guard from every test image (for the block folds), or from the whole sequence (for the
+published split, whose sides interleave by construction). Its size is
+\begin{equation}
+n_{\mathrm{va}} = \max\!\left(1, \operatorname{round}\!\left(0.1 \cdot n_{\mathrm{tr}}\right)\right),
+\label{eq:val-size}
+\end{equation}
+the last $n_{\mathrm{va}}$ training images of that stretch, where $n_{\mathrm{tr}}$ is the number of training images of
+the class in the split. Every training image within $g$ ranks of the block becomes the block's own guard, so no
+training image is within the guard of a validation image either. The manifest of every run states, per class, the
+counts of training, validation and test images and the images that the two guards took.
+
+The validation block must not be shared across splits. Every image is a test image of exactly one block fold, so one
+fold's validation block lies on the test side of another fold; on DCID-512-35 all 2,450 images of fold 0's validation
+block are on fold 4's test side. A single choice made on one fold's validation block and reused on the others
+would therefore select on test images. The choice is made once per family or method, variant and split.
+
+\subsection{What the split changes}\label{sec:data-effect}
+
+A nearest-neighbour reader, which assigns each test image the class of its most similar training embedding and trains
+nothing, measures how much an evaluation is helped by near copies of the test image in the training set. On the
+published split of DCID-512-7 it reaches an accuracy of 0.9970 and on random five-fold splits with the block fold's
+training size 0.9968, with 0.9961 to 0.9980 per fold. On the contiguous-block folds it reaches 0.9903, with 0.9860 to
+0.9946 per fold. On DCID-512-35 the three accuracies are 0.9770, 0.9780 and 0.9486 (0.9354 to 0.9626 per fold). The
+median cosine of a test image to its nearest training image falls from 0.9412 to 0.9290 (7 classes) and from 0.9334 to
+0.9226 (35 classes). Table~\ref{tab:nn-reader} collects the numbers.
+
+\begin{table}[!t]
+\centering
+\caption{Accuracy of the nearest-neighbour reader on ResNet-50 embeddings under three splits of each variant, with the median cosine to the nearest training image. Random folds use the same training size as the block folds, so the difference is not the smaller training set. Source: block\_split in measure.json.}
+\label{tab:nn-reader}
+\small
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Variant & Split & Accuracy & Median cosine \\
+\midrule
+DCID-512-7 & published & 0.9970 & 0.9412 \\
+DCID-512-7 & random five folds & 0.9968 & 0.9396 \\
+DCID-512-7 & contiguous blocks & 0.9903 & 0.9290 \\
+DCID-512-35 & published & 0.9770 & 0.9334 \\
+DCID-512-35 & random five folds & 0.9780 & 0.9313 \\
+DCID-512-35 & contiguous blocks & 0.9486 & 0.9226 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Random folds of the same training size reproduce the published figures, so the drop is not an effect of the smaller
+training side. Once the neighbours along the core are kept out, the error of the reader triples on DCID-512-7 (from
+0.32 to 0.97 percent) and more than doubles on DCID-512-35 (from 2.2 to 5.1 percent). The most affected classes are
+marble (0.9772) in DCID-512-7 and, in DCID-512-35, dark green calc-silicate (0.810), altered breccia (0.855), brown
+siltstone (0.857) and skarn (0.866). Because a reader that learned nothing already reaches 0.990 on the 7-class block
+folds, that variant leaves little room between methods, and the comparison between methods rests mainly on the 35-class
+variant, the lighting change, the defect set, the held-out lithologies and the sequences.
+
+\subsection{Synthetic and constructed sets}\label{sec:data-sequences}
+
+Four sets are not photographs of DCID. The tray generator of the page renders synthetic core: six lithologies
+(granite, basalt, sandstone, limestone, schist and ore), each with a procedural texture built from a base colour, grain,
+speckle and banding or veining, drawn into trays of one to twelve parallel channels whose ground-truth segments are
+known pixel by pixel. Five suites lay the lithologies out (porphyry, sedimentary, volcanic, a uniform control and a
+sharp-boundary control), and three image qualities change the pixels (clean, a left-to-right shadow gradient that
+scales intensity by $0.65 + 0.5\,x/W$, and wet core scaled by 0.78 with a sheen at the top). A seeded generator makes
+every tray a pure function of its specification, and the same generator serves the application, the training patches
+and the ground truth that scores the segmentation.
+
+The second set is the analogue crops of the proposed pretraining method. A second renderer in the same source tree draws a
+$224 \times 224$ crop from a vector of ten measured appearance fields and one of six texture families (bedded,
+laminated, massive, granular, vesicular, veined), assigned to the seven DCID classes by the article's description of
+each rock. The pretraining method of Section~\ref{sec:m-bs1} describes it in full; each pretraining set holds 2,000
+crops per class.
+
+The third set, R-SEQ, joins real texture with exact contacts. A sequence is a run of intervals and each interval is a
+run of crops of one class that are consecutive in that class's source order, all from one side of a block fold.
+Neighbouring intervals have different classes, so a contact sits exactly where two intervals meet. An interval holds
+8 to 40 crops, a sequence 3 to 8 intervals, and no crop is used twice within a set. Training sequences come from the
+training side, validation sequences from the validation block and test sequences from the test blocks, with 600, 60 and
+200 sequences per fold.
+
+The fourth set, S-SEQ, uses the page's own generator. It has 60 holes, 20 for each of the porphyry, sedimentary and
+volcanic suites, with image quality cycling through clean, shadow and wet. Each hole is 3 trays of 4 channels, and every
+channel is rendered 224 pixels high and 1,792 pixels long. Windows are 224-pixel squares read every 56 pixels along a
+channel, 29 per channel and 348 per hole, and a window is labelled by the generator's lithology at its centre column.
+The holes fall into five folds balanced by suite, with test holes, validation holes taken from the next fold and
+training holes from the other three, so that no hole has two roles. A fifth set serves the non-core family of the
+out-of-distribution evaluation: the Describable Textures Dataset~\cite{cimpoi2014}, 5,640 photographs in 47 texture
+classes, each centre-cropped to a square and resized to 224 pixels with bicubic interpolation.
+
+\subsection{Data contracts}\label{sec:contracts}
+
+Every boundary between two stages is a contract: a schema with an example and a test on each side, so that a producer
+that drifts or a consumer that misreads fails a test instead of silently changing a result. The catalog has eleven rows,
+gathered in Table~\ref{tab:contracts}, and the schemas are summarised in Appendix~\ref{app:schemas}. Each contract
+below states its purpose, its fields with their types and units, its producer and consumers, its version and what it
+does when data are missing. Versions start at 1.0.0 and change only with the schema. A run whose record is incomplete
+is never counted as a result: it is absent, and the page that would show it says that the method was not measured.
+
+\begin{table*}[!t]
+\centering
+\caption{The data contracts of the system: identifier, version, producer, consumers and behaviour on missing data. The first six are written by the offline evaluation pipeline, the next two bound the browser models, and the last three belong to the synthetic lane and the shipped samples.}
+\label{tab:contracts}
+\small
+\begin{tabular}{@{}p{3.1cm}p{0.9cm}p{3.4cm}p{3.6cm}p{5.0cm}@{}}
+\toprule
+Contract & Version & Producer & Consumers & Missing-data behaviour \\
+\midrule
+\texttt{corelog.dcid-splits/v2} & 2.0.0 & the data study (\texttt{study}) & every training and evaluation run & unreadable index is \texttt{-}, in neither side \\
+\texttt{corelog.train-manifest/v1} & 1.0.0 & each training run & the ladder record, the report & run without a manifest is not recorded \\
+\texttt{corelog.ladder/v1} & 1.0.0 & the evaluation stage & Benchmark page, docs, report & method with no record shown as not measured \\
+\texttt{corelog.sequence/v1} & 1.0.0 & the sequence evaluation & strip-log views, report & lane not run is absent; pooled outcome only from one run over all lanes \\
+\texttt{corelog.bs1/v1} & 1.0.0 & the pretraining analysis & the report, its manuscript & fold or seed without a run is left out and counted \\
+\texttt{corelog.ood/v1} & 1.0.0 & the out-of-distribution scoring & feature-space view, report & family without networks is not scored \\
+parity record & 1.0.0 & the parity check & the shipping check, Benchmark page & a model without parity does not ship \\
+browser model input and output & 1.0.0 & the ONNX export & the page, the parity check & a different name or shape fails the export \\
+case manifest and trace & existing & the bake & the application & ill-formed records rejected with a reason \\
+shipped real samples & existing & the sample export & the real-sample lane & unchanged \\
+out-of-distribution detector statistics & existing & the benchmark script & the application & unchanged \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsubsection{The split record}\label{sec:contract-splits}
+
+The split record, \texttt{corelog.dcid-splits/v2}, is the file \texttt{data/derived/dcid/splits.json}.
+It holds the contiguous-block split of Section~\ref{sec:data-split} so that no run re-derives a split. Its fields are
+\texttt{phash\_near}, the Hamming radius (a non-negative integer, 8) under which a near-duplicate of a test image
+moves to the guard; \texttt{reading}, a string that explains how to read the role strings; and \texttt{variants}, an
+object keyed by variant name. Each variant carries \texttt{folds} (an integer of at least 2, here 5),
+\texttt{blocks\_per\_fold}, \texttt{guard} (a number of ranks) and \texttt{classes}. Each class has, for the published
+sides \texttt{train} and \texttt{test}, one string per fold over the file indices counted from \texttt{first\_index}, with
+the alphabet T (train), E (test), G (guard) and $-$ (an index the archive does not hold readably). The producer is the
+study's \texttt{study} command, the consumers are every training and evaluation run and the notebooks, and the test
+\texttt{tests/test\_dcid\_study.py} guards it on each side. An unreadable index is $-$ and belongs to neither side; it is
+never replaced by another image.
+
+\subsubsection{The training manifest}\label{sec:contract-manifest}
+
+The training manifest, \texttt{corelog.train-manifest/v1} has one JSON file per run in
+\texttt{data/derived/ladder/runs/}. Its name follows the pattern method, variant, split, seed, with optional suffixes
+for the label-permutation null, a selection grid point or a held-out group of lithologies. Required fields are the
+method, its name, the variant, the split (a block fold or the published split), the seed, a flag for the null, the class
+names, and \texttt{counts\_per\_class} with the training, validation and test counts per class. It also records the
+images the two guards excluded, the reason for any training subset (at least 20 characters), the preprocessing, the
+hyperparameters, the software versions, the wall time in seconds, the peak GPU memory in megabytes, the SHA-256 of the
+split file, the SHA-256 of the saved weights (or null) and the output path under the data root. Optional fields hold the
+defect set and the lighting change used, the determinism flag and, for held-out-lithology runs, the classes left out.
+The producers are the fine-tuning script, the feature-based methods script and the out-of-distribution script; the
+consumers are the ladder record and the report. A run without a complete manifest fails its contract test and is not
+recorded: the manifest is written last, so a run interrupted before it is run again.
+
+\subsubsection{The ladder record}\label{sec:contract-ladder}
+
+The ladder record, \texttt{corelog.ladder/v1} is \texttt{data/derived/ladder/results.json}. It holds
+the SHA-256 of the split file it was computed on, the three test conditions (clean, lighting change and defect), the
+statistics settings and, for each method, an internal identifier, its name, the hyperparameter selection and a list of
+runs. A run carries its variant, split, seed, fitted temperature (positive, with a flag when it lies at the edge of the
+search bracket), the null accuracy and, for each condition, the images counted, the accuracy and the macro-F1 (both in
+$[0,1]$), the per-class recall (null for a class absent from the truth), the confusion matrix, and the expected
+calibration error before and after temperature scaling. The record also holds the published reference, with its source,
+split, resolution and a flag fixed to false that says it is outside the statistics, the paired comparisons, and the
+out-of-distribution scores. The producer is the evaluation stage; the consumers are the Benchmark page, the documents,
+the report and the check that every published number equals the record. A method with no record is shown as not
+measured, and a number is never typed by hand.
+
+\subsubsection{The sequence record}\label{sec:contract-sequence}
+
+The sequence record, \texttt{corelog.sequence/v1} holds the sequence methods and their baselines on
+the sequence lanes. Its fields are the network family whose embeddings were read, the architecture parameters, the number
+of sequences requested per role, the selection criterion (fixed to the contact distance), and four metrics in window
+units or fractions: the one-sided contact error, the contact distance, the false contacts per 100 windows and the
+interval F1. For each variant it lists the folds, with the chosen smoothing width, stay probability and contact threshold,
+the sequences built per role, the number of test sequences and test contacts, and the four metrics of the argmax
+baseline, majority smoothing, the hidden Markov model and the proposed network. It adds the mean over folds and the
+outcome of the contact hypothesis with the paired-bootstrap interval of each difference. A synthetic block repeats the
+shape by hole, and a pooled block, written only from one run over all three lanes, covers every test sequence.
+A lane not run is absent, and a sequence without a true contact is scored: its contact distance is the sequence length
+when a contact is predicted.
+
+\subsubsection{The pretraining record}\label{sec:contract-bs1}
+
+The record \texttt{corelog.bs1/v1} holds the analysis of defect-calibrated generator pretraining.
+Required fields are the network family and variant, the folds and seeds used, the pretraining and fine-tuning settings,
+the labelled crops per class of the largest count, the uncalibrated generator's ranges, the \texttt{curve}, the
+\texttt{macro\_f1\_gain\_over\_imagenet} and the \texttt{ablation}. The curve has one entry per arm
+(ImageNet initialisation, calibrated with alignment, calibrated alone, uncalibrated with alignment and uncalibrated
+alone) and per label count (10, 100, 1000 or all), each with a mean and a 95 percent interval of the macro-F1 and of the
+accuracy on the clean, lighting-change and defect conditions. A gain has a difference, an interval, the runs
+counted and the resamples (at least 100). The first hypothesis block carries its outcome (supported or refuted), the label
+counts with a gain and the rule as text of at least 40 characters; the second carries the ladder method compared, the
+two accuracy-drop differences and its outcome. The producer is the analysis command of the pretraining module and the
+consumers are the report and the proposed method's manuscript. A fold or seed without a run is left out of the curve and
+counted in \texttt{runs}, and the second hypothesis is absent until the ladder record names its best method.
+
+\subsubsection{The out-of-distribution record}\label{sec:contract-ood}
+
+The record \texttt{corelog.ood/v1} holds three scores on three families of novel images. Its fields are
+the backbone, the scores (Mahalanobis, energy and nearest-neighbour distance, each defined by its method) and the
+description of the non-core source, with a note of its archive hash. The families are held-out lithologies,
+defect sets and non-core textures. Each family has the mean of every score over its networks and one entry per network,
+and each score is an object with the AUROC, the AUPR and the false-positive rate at 95 percent true-positive rate, all in
+$[0,1]$. The producer is the scoring command of the out-of-distribution module, and the record is copied into the
+ladder record. Its consumers are the feature-space view of the application and the report. A family whose networks are
+missing is not scored, and then the ladder record has no \texttt{ood} key. The shipped detector statistics of
+Section~\ref{sec:contract-detector} carry the same schema string for a different content, a difference recorded in
+Section~\ref{sec:limitations}.
+
+\subsubsection{The parity record}\label{sec:contract-parity}
+
+The parity record, \texttt{corelog.parity/v1}, is specified but its schema file is not yet written. It holds, per test
+crop, the logits of the model exported to ONNX and run offline and the logits the same file gives inside the page
+through onnxruntime-web. The requirement it serves is that the two agree to $10^{-4}$ on every parity crop, that the
+models shipped total at most 10 MB, and that the median time per $224$-pixel window in the reader's browser is at most
+30 ms. The model size and the latency are budget quantities checked by the same shipping check; the exact field names
+of the record are fixed when the schema is written and are not stated here. The producer is the parity check, run on the
+workstation; the consumers are the shipping check and the Benchmark page. A model without a parity record does not ship,
+and a model over the size or latency budget is reported and not shipped. The schema, its example and a test on each side
+are written before the producer writes the record, as the catalog requires, and until then no model of the ladder is
+shipped to the page by this contract.
+
+\subsubsection{The browser model contract}\label{sec:contract-onnx}
+
+The browser model contract fixes the input and outputs of every model that runs in the page. The input
+is a \texttt{float32} tensor of shape $[N,3,224,224]$ with values in $[0,1]$, the ImageNet normalisation folded into the
+graph, and the outputs are the logits of shape $[N,C]$ and the penultimate feature $f$ of shape $[N,D]$. The batch
+dimension is dynamic. The producer is the ONNX export and the consumers are the page and the parity check. An output name
+or shape that differs from the contract fails the export. The models already shipped in the synthetic lane follow an older
+shape: the lithology network takes a raw $24 \times 24$ patch $[N,3,24,24]$ and returns probabilities $[N,6]$, with its
+64-dimensional feature as a second output after the augmentation of the feature-space detector, and the real-core
+head takes a $224$-pixel input with its input normalisation inside the graph (about 3.7 MB). The schema file for the new
+contract is not yet written.
+
+\subsubsection{The case manifest and trace}\label{sec:contract-trace}
+
+The synthetic lane has two contracts. The ingestion contract validates a tray descriptor, one row per tray: the number of
+channels (1 to 12), the width and height in pixels (16 to 8,000), the depth interval in metres with an end beyond its
+start, the scale in millimetres per pixel (0.02 to 5.0, flagged above 2.0 as too coarse), the lithology suite and the
+image quality from fixed sets, and the channel aspect ratio (flagged outside 3 to 60). An ill-formed record is rejected
+with a reason and never coerced, and a plausible but extreme record is accepted with a flag that travels into the
+manifest. The artifact contract has three records: the trace (\texttt{corelog.trace/v1}), the manifest
+(\texttt{corelog.manifest/v2}) and the index (\texttt{corelog.index/v1}). A trace holds, per case, the tray
+specification, the ground-truth segments, the baseline segments with their pixel accuracy and confusion, the depth
+strip-log, the lithology legend and the learned-model status (trained or pending training). The manifest holds the case
+category, the seed, the engine and its version, the shared artifacts, the trace pointer and byte size, the live or replay
+outcome of the check, the ingestion flags and the metrics. The producer is the bake and the light replay stage; the
+consumer is the application, whose types mirror the schema so that drift fails compilation.
+
+\subsubsection{The shipped real samples}\label{sec:contract-real}
+
+The record \texttt{corelog.real/v1}, in \texttt{data/derived/real/attribution.json}, lists the 21 real photographs shipped
+with the application so that a visitor can classify real core without downloading the archive. Its fields are the
+dataset name and variant, the authors, the citation and its DOI, the licence (CC BY-NC 4.0) with a note that records the
+difference between the dataset card and the article, the source repository and card, the seven class names, a note on
+the mapping between the dataset's seven classes and the application's six lithologies, the count (21) and one entry per
+patch. A patch entry holds an identifier, the image file, the true dataset class, the mapped lithology label, a mapping
+note and the path of the source image in the archive. Only unmodified, verbatim $512 \times 512$ samples are shipped,
+which satisfies both readings of the licence. The producer is the sample export and the consumer is the real-sample lane
+of the application. The contract is unchanged by the evaluation work, and a repository test lists every file derived
+from the dataset with its licence and attribution.
+
+\subsubsection{The shipped detector statistics}\label{sec:contract-detector}
+
+The file \texttt{data/derived/ood-detector.json} holds the statistics of the detector that runs live in the page. It
+holds a single object, \texttt{shipped}, with the space (the lithology network's 64-dimensional penultimate feature),
+the detector name (Mahalanobis), the six class names, the six class means $\mu_c \in \mathbb{R}^{64}$, the class index
+mapping, the $64 \times 64$ precision matrix $\Sigma^{-1}$ of the tied covariance, a bank of 400 training
+features with $k = 10$ for a nearest-neighbour score, the quantiles (0.5, 0.9, 0.95 and 0.99) of the score on held-out
+synthetic windows and the median score of real core. The producer is the benchmark script, the consumer is the
+application, and the contract is unchanged until the browser models are rebuilt under the browser model contract. The
+page computes $\min_c (f - \mu_c)\transp \Sigma^{-1} (f - \mu_c)$ on every window, and the quantiles give the
+thresholds against which it is read (the 95th percentile of the in-distribution score is 130.44).
+
+\section{System architecture}\label{sec:arch}
+
+CoreLog Vision follows the product-repository archetype of the CAOS programme: an offline pipeline that does the heavy
+computation, an optional backend that stays dormant, and a static viewer that replays committed records and runs the
+light computation live in the browser. The base of folders, the two stage contracts, the named pipeline stages, the
+live-or-replay gate and the determinism rule are fixed by the archetype. What is specific to this product is the
+computer-vision engine, the visualisations, the cases and the content. Table~\ref{tab:lanes} lists the four lanes and
+what runs where. The flow of data from a tray photograph, real or generated, to the
+records that the page and this report read is described in the stages below.
+
+% PLANNED: figure fig:dataflow, the data flow of the system (core-tray photograph or generated tray, ingestion contract,
+% the engine in the page and in the bake, the committed records, the page; the ladder branch from the archive through the
+% crop cache, features and runs to the ladder record). Data: docs/architecture/01_overview.md and
+% docs/architecture/11_model-ladder.md for the nodes; no numeric content. Drawn by a committed script
+% (manuscripts/corelog-vision/figures/make_dataflow.py, to write) from a node and edge list; not included until it exists.
+
+\begin{table}[!t]
+\centering
+\caption{The four lanes of the system: where each runs, its dependencies and what it does. The ladder runs only in the offline lane, on the workstation GPU, and never in continuous integration.}
+\label{tab:lanes}
+\small
+\begin{tabular}{@{}p{1.3cm}p{2.0cm}p{4.6cm}@{}}
+\toprule
+Lane & Where & Role \\
+\midrule
+Live & the browser: TypeScript engine and onnxruntime-web & generates and segments trays, classifies windows, flags novelty, re-runs on every control change \\
+Offline & workstation: Node bake of the same engine, torch training, the ladder & bakes case results, trains networks, writes the records \\
+Replay & numpy only & reshapes committed bake outputs into traces and manifests \\
+API & FastAPI, dormant & activated only on an architecture decision trigger \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The pipeline stage by stage}\label{sec:arch-stages}
+
+The offline lane has six named stages. \emph{Preprocess} generates the synthetic core trays with the TypeScript
+generator. \emph{Feature extraction} assembles the training patches, their labels and the baseline's prediction for each
+patch from the generator. \emph{Train} fits the lithology network and the autoencoder with torch and exports them to
+ONNX. \emph{Infer} segments every case's tray through the same TypeScript engine in Node and writes
+\texttt{case-results.json}. \emph{Evaluate} scores the network against the baseline on the held-out holes and the
+detectors on the out-of-distribution sets. \emph{Export} builds the compact per-case trace and manifest, the light
+numpy-only step. The same TypeScript source runs in the browser and in the offline bake through \texttt{tsx}, so there
+is one implementation of the image science and no port to Python that could drift. The default execution of the
+pipeline is the light lane: the committed \texttt{case-results.json}, the learned-model metrics and the ONNX files are
+the heavy lane's real outputs, so continuous integration, the contract checks and the replay never need torch or Node,
+and a retraining flag regenerates them in the precompute environment.
+
+\subsection{The live lane in the browser}\label{sec:arch-live}
+
+The live lane is the engine in \texttt{frontend/src/cv/}. A seeded generator and its textures render a tray and its
+ground truth; a patch extractor takes $24 \times 24$ windows centred on a channel, clamped at the edges; a classifier
+returns a probability per lithology; and a run-merge step turns window classes into segments with depth. The sliding
+window moves along each channel with a stride of 6 pixels. A three-tap majority smoothing removes a single-position flip
+whose neighbours agree, adjacent positions of one class are merged into a segment whose confidence is the mean of its
+windows, and a segment whose mean confidence falls below 0.45 is flagged uncertain. The classifier is either the
+shipped nearest-centroid baseline in TypeScript or the lithology network run by onnxruntime-web with the WebAssembly
+execution provider, single-threaded because the static host sends no cross-origin isolation headers for threads. The
+network path batches every window of the tray into one call, then merges as the baseline does. If the model is absent
+the loader returns null and the application falls back to the baseline. The application holds the case, the confidence
+threshold and the classifier in state and re-segments on every change, which drives the tray overlay, the depth
+strip-log, the confusion matrix and the per-channel view. This is a live segmentation, not a replay.
+
+\subsection{The precompute lane and the ladder}\label{sec:arch-precompute}
+
+The offline lane is two-language: the heavy science of the synthetic lane is the TypeScript engine driven from Node,
+and Python only orchestrates and reshapes. The model ladder adds a Python lane that reads the archive in place and never
+writes raw data into the repository. Its steps are, in order, a crop cache that resizes every readable image once from
+512 to 224 pixels (bicubic), a cache of the lighting-change images, a feature pass for the feature-based methods and the
+frozen DINOv2 features, the non-core texture cache, the training runs with their manifests, the evaluation that writes
+the ladder record, the out-of-distribution scoring, and the two proposed methods with their own analyses.
+Table~\ref{tab:resources} gives the resources of each stage as measured on the development workstation, which has a
+Windows 11 system, an RTX 4070 Laptop GPU with 8 GB of memory and driver 617.71. Roots for the training cache, the data
+and the models come from environment variables, and nothing of the ladder runs in continuous integration.
+
+\begin{table}[!t]
+\centering
+\caption{Resources of the offline stages on the development workstation (RTX 4070 Laptop GPU, 8 GB): memory, disk and time, as measured for the data study and estimated for the ladder before its first manifest.}
+\label{tab:resources}
+\small
+\begin{tabular}{@{}p{1.5cm}p{1.6cm}p{2.2cm}p{2.2cm}@{}}
+\toprule
+Stage & Memory & Disk & Time \\
+\midrule
+Data study & 1.1 GB GPU in the feature pass & 3.82 GB archive; 0.15 GB features per 35,000 images; 0.19 MB committed & about 2,000 images a minute; study under 5 minutes \\
+Ladder & at most 8 GB GPU & 5.3 GB decoded crops; weights in the models root & estimate: 3 to 6 hours per fine-tuned family, under 10 minutes per feature-based method \\
+Tests & under 1 GB & temporary files & 11 data-study tests in about 2 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Artifacts, the gate and deployment}\label{sec:arch-artifacts}
+
+The committed artifacts are small: per-case traces and manifests, \texttt{case-results.json}, the learned-model metrics,
+the ONNX models, the out-of-distribution statistics, the split and the measurements of the data study, the training
+manifests, the hyperparameter selections and the ladder, pretraining and sequence records. Weights live in the models
+root and are never committed; each manifest records the SHA-256 of its weights. A measured gate records, per case,
+whether it runs live or falls back to replay of the committed trace: a case is live when it is client-side, its runtimes
+are a subset of the deployed set (the engine and onnxruntime-web), a full segmentation completes within 1,500 ms and its
+trace stays under 256 KB. At teaching scale a full segmentation with the network takes tens of milliseconds and the
+trace a few kilobytes, so every case is live. The wall-clock value decides the lane but is never stored, because it would
+change the file on every run. The run is a pure function of its parameters and its seed, so re-running the light pipeline
+reproduces its artifacts byte for byte.
+
+Deployment is a static site on GitHub Pages: a workflow regenerates the artifacts, builds the single-page application and
+publishes it, with no backend at request time. A model joins the page only within a budget of 10 MB of models in all and
+a median of 30 ms per $224$-pixel window in the reader's browser, measured by the parity check; a method over the budget is
+reported and not shipped. The continuous integration job runs the linter, the unit tests, an end-to-end check of the pipeline on a small input, the
+contract check and guards that fail on a tracked environment file, virtual environment, native or heavy binary, raw
+data or machine path.
+
+\section{Methods}\label{sec:methods}
+
+This section describes every method of the evaluation: the nine methods that classify a crop, the three scores that flag a
+novel image, the two methods that read a sequence, and the two methods the product proposes. Table~\ref{tab:methods}
+lists them with the features each reads, how each is trained, and what is chosen on the validation block. The methods
+share one input, one split and one protocol. Every crop is the $224 \times 224$ image produced by a single bicubic
+resize of the $512 \times 512$ original, scaled to $[0,1]$, so that no method sees a different view of the data than
+another and no method pays for a resize that another avoids. Each method is described by its theory with the source it
+comes from, its equations, the assumptions it makes, the parameters with how they are chosen, its cost and its
+implementation with the library version. The published networks are fine-tuned from public weights; the
+feature-based methods are fitted on precomputed features; every method writes the same manifest and the same
+outputs, so that the ladder record reads them alike.
+
+\begin{table*}[!t]
+\centering
+\caption{The methods of the evaluation: the input each reads, how it is trained and what is chosen on the validation block of each split. Fine-tuned networks share one recipe (Section~\ref{sec:m-recipe}); feature-based methods are fitted on features computed once per image.}
+\label{tab:methods}
+\small
+\begin{tabular}{@{}p{4.4cm}p{4.3cm}p{4.4cm}p{3.7cm}@{}}
+\toprule
+Method & Input & Trained how & Chosen on the validation block \\
+\midrule
+Colour, GLCM and LBP features with an RBF support vector machine and a random forest & 64 hand-crafted features at 224 px & SVM; forest of 500 trees (seeds 0 to 2) & SVM $C$ and kernel width; forest's features per split \\
+Shipped nearest-centroid baseline & 8 features of the crop resized to 24 px & class centroids on the training side & nothing to choose \\
+ResNet-50 & the 224 px crop & fine-tuned end to end & learning rate \\
+ConvNeXt-Tiny & the 224 px crop & fine-tuned end to end & learning rate \\
+DINOv2 ViT-S/14 & the 224 px crop & linear probe on frozen features; low-rank adaptation with a trained head & probe $C$; adaptation learning rate \\
+MobileNetV3-Large and EfficientNet-B0 & the 224 px crop & fine-tuned end to end & learning rate \\
+Published reference results & the dataset article's Table 3 (32 px) & not run here & none: labelled reference \\
+Mahalanobis, energy and nearest-neighbour scores & features and logits of the best family & the seed-0 networks of the block folds; five networks each without one group of lithologies & none \\
+Majority smoothing and hidden Markov model & per-window class probabilities & fitted on training sequences & window width; stay probability \\
+Defect-calibrated pretraining with correlation alignment & analogue crops and real crops & pretraining then fine-tuning at $k$ labels per class & as the family it builds on \\
+Temporal network with boundary branch & frozen window embeddings along a hole & trained on spans of training sequences & contact threshold \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{The shared recipe, selection and calibration}\label{sec:m-recipe}
+
+All fine-tuned networks use one recipe, implemented in \texttt{pipeline/ladder/train.py} with PyTorch~\cite{paszke2019}
+2.6.0 and torchvision 0.21.0, so that differences between families are not differences in training. A network trains for
+8 epochs with batches of 64 images, using AdamW~\cite{loshchilov2019} with a weight decay of 0.05 applied to weight
+matrices (parameters with more than one dimension) and none to biases and normalisation parameters. The decoupled
+update of a parameter vector $\theta$ at step $t$ is
+\begin{equation}
+\theta_{t+1} = \theta_t - \eta_t \left( \frac{\hat m_t}{\sqrt{\hat v_t} + \epsilon} + \lambda_{\mathrm{wd}}\, \theta_t \right),
+\label{eq:adamw}
+\end{equation}
+with $\hat m_t$ and $\hat v_t$ the bias-corrected first and second moment estimates of the gradient and
+$\lambda_{\mathrm{wd}} = 0.05$ on weight matrices. The learning rate $\eta_t$ rises linearly over the first 5 percent of
+the $S$ steps and then follows a cosine decay to zero~\cite{loshchilov2017sgdr}:
+\begin{equation}
+\eta_t = \eta_{\max}
+\begin{cases}
+\dfrac{t+1}{t_w} & t < t_w \\[6pt]
+\dfrac{1}{2}\left(1 + \cos\dfrac{\pi (t - t_w)}{S - t_w}\right) & t \ge t_w
+\end{cases}
+\qquad t_w = \max(1, \lfloor 0.05\, S \rfloor).
+\label{eq:schedule}
+\end{equation}
+The loss is the cross-entropy without label smoothing, $\mathcal{L}(\theta) = -\frac{1}{b}\sum_{i=1}^{b}\log
+\softmax(f_\theta(x_i))_{y_i}$, computed in bfloat16 autocast with the channels-last memory layout. The augmentation is one
+affine resample per image: a random quarter-turn rotation, a horizontal flip with probability one half, and a crop of area
+drawn uniformly in $[0.5, 1]$ of the image and aspect ratio log-uniform in $[3/4, 4/3]$, resized back to 224 pixels
+with bilinear interpolation and a reflected border.
+
+The learning rate $\eta_{\max}$ is the only choice, and it is made per family, variant and split on that split's own
+validation block, with seed 0, by macro-F1 over the grid $\{10^{-4}, 3 \cdot 10^{-4}, 10^{-3}\}$ (the grid for
+low-rank adaptation is $\{3 \cdot 10^{-4}, 10^{-3}, 3 \cdot 10^{-3}\}$). Seeds 1 and 2 and the label-permutation null of
+that split use the rate chosen with seed 0. Algorithm~\ref{alg:select} states the procedure. Calibration is
+reported in two forms. The expected calibration error uses $B_{\mathrm{ECE}} = 15$ equal-width confidence bins~\cite{guo2017},
+\begin{equation}
+\ECE = \sum_{b=1}^{B_{\mathrm{ECE}}} \frac{|S_b|}{n} \left| \mathrm{acc}(S_b) - \mathrm{conf}(S_b) \right| ,
+\label{eq:ece}
+\end{equation}
+where $S_b$ is the set of images whose top probability falls in bin $b$. It is computed before and after dividing the
+logits by a temperature $T^\star$ that minimises the negative log-likelihood of the validation block~\cite{guo2017},
+\begin{equation}
+T^\star = \argmin_{T \in [0.05, 20]} \; -\sum_{i \in \mathcal{V}} \log \softmax\!\left(z_i / T\right)_{y_i},
+\label{eq:temperature}
+\end{equation}
+found by golden-section search on $\log T$; a temperature within 1 percent of either end of the bracket is flagged in
+the record, since the minimum may lie outside it.
+
+\begin{algorithm}[t]
+\caption{Selection and training of one method on one split.}
+\label{alg:select}
+\begin{algorithmic}[1]
+\Require method, variant, split (a block fold or the published split), grid of learning rates $\mathcal{G}$
+\Ensure for seeds $0,1,2$ and the null: logits on the validation block, the clean and lit test sides and the defect set; a manifest
+\State read the roles of the split; take the validation block and its guard from the training side
+\For{$\eta \in \mathcal{G}$} \Comment{seed 0 only}
+  \State train with $\eta$; compute the macro-F1 on the validation block
+\EndFor
+\State $\eta^\star \gets$ the rate with the highest validation macro-F1; keep its seed-0 run as the seed-0 run of the split
+\For{seed $s \in \{1, 2\}$}
+  \State train with $\eta^\star$; infer on the validation block, the test side, the lit test side and the defect set
+\EndFor
+\State train with $\eta^\star$ on the training labels permuted with seed 1000; infer on the validation block and the test side
+\State fit $T^\star$ by Eq.~\eqref{eq:temperature} on the validation block of each run; write the manifest last
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Colour, texture and local-pattern features with a support vector machine and a random forest}\label{sec:m-handcrafted}
+
+The first method reads 64 hand-crafted features per crop and fits two established classifiers on them. It is the floor
+that every learned method must beat by its confidence interval, and it measures how much of the lithology is carried by
+colour and texture statistics that need no learned representation. The features are computed on the 224-pixel crop with
+scikit-image~\cite{vanderwalt2014} 0.26.0. Colour contributes 18 values: the mean, standard deviation and skewness of
+each of the R, G and B channels and of each of the H, S and V channels, with the skewness of a channel $u$ given by
+\begin{equation}
+\gamma_u = \frac{\frac{1}{n^2}\sum (u - \bar u)^3}{\sigma_u^3}.
+\label{eq:skew}
+\end{equation}
+Texture contributes 18 values from the grey-level co-occurrence matrix (GLCM) of Haralick et al.~\cite{haralick1973}: the
+grey image $0.299R + 0.587G + 0.114B$ is quantised to 32 levels, the symmetric normalised matrix $P_{ij}$ of level pairs at
+a displacement is accumulated at the distances 1, 2 and 4 pixels for the angles $0$, $45$, $90$ and $135$ degrees, six
+properties are computed for each, and each property is averaged over the four angles so that it keeps three values, one
+per distance. The properties, as scikit-image defines them, are
+\begin{equation}
+\begin{aligned}
+\mathrm{contrast} &= \sum_{i,j} P_{ij}(i-j)^2, &
+\mathrm{homogeneity} &= \sum_{i,j} \frac{P_{ij}}{1 + (i-j)^2},\\
+\mathrm{ASM} &= \sum_{i,j} P_{ij}^2, &
+\mathrm{energy} &= \sqrt{\mathrm{ASM}},
+\end{aligned}
+\label{eq:glcm}
+\end{equation}
+together with the dissimilarity $\sum_{i,j} P_{ij}|i-j|$ and the correlation of the two marginal distributions. Local
+structure contributes 28 values from uniform local binary patterns~\cite{ojala2002}: for each pixel the $P$ neighbours on
+a circle of radius $R$ are compared with the centre, giving the code $\sum_{p=0}^{P-1} \mathbb{1}[g_p \ge g_c]\,2^p$, and the
+uniform mapping assigns one label to each pattern with at most two circular transitions and one label to all others. The
+histograms of $P=8, R=1$ (10 bins) and $P=16, R=2$ (18 bins) are normalised by the pixel count. The 64 values are
+standardised with the mean and standard deviation of the training side of the split.
+
+The first classifier is a support vector machine~\cite{cortes1995} with the Gaussian kernel
+$k(u,v) = \exp(-\gamma\lVert u - v\rVert^2)$ and $\gamma = \gamma_{\mathrm{s}}/64$, in the one-versus-rest
+decision shape; its decision values serve as logits. The penalty $C \in \{1, 10, 100\}$ and the scale
+$\gamma_{\mathrm{s}} \in \{0.3, 1, 3\}$ form a grid of nine points, searched with seed 0 on the split's validation block.
+The second is a random forest~\cite{breiman2001} of 500 trees whose number of features tried per split is either the
+square root of 64 or $0.3 \times 64$, chosen the same way, with seeds 0, 1 and 2 fixing the bootstrap draws; its logits
+are the logarithm of the class frequencies, floored at $10^{-6}$. Both come from scikit-learn~\cite{pedregosa2011} 1.10.0.
+Training the support vector machine needs the kernel matrix of the training side, so its cost grows faster than linearly
+with the number of images (the kernel cache is set to 2,000 MB), whereas the forest grows with the number of trees times
+the images times the features tried; the SDD's estimate for both is under 10 minutes per method on the workstation.
+
+The assumptions are the weak points of this method. Global descriptors ignore where in the crop a pattern lies, the
+downsampling from 512 to 224 pixels removes grain below about two pixels of the original, and a crop that straddles a
+contact is described by one blend of the two rocks. The method has no mechanism for robustness: a lighting change moves
+every colour moment, which the lighting-change condition tests directly. Its calibration comes only from the
+temperature fitted on the validation block, since a support vector machine's decision values and a forest's
+frequencies are not probabilities.
+
+\paragraph{Reading the features.} The three feature groups answer different questions about a crop. Colour statistics describe the
+mineral content that a geologist reads first, the grey-level co-occurrence properties describe how coarse, how uniform and how
+directional the grain is, and the local binary patterns describe the micro-structure of the surface at a fixed scale. None of the
+three is invariant to a change of illumination, which is the property the lighting condition of Section~\ref{sec:protocol-conditions}
+tests: a gain applied to every channel moves the colour means and spreads, and a hue shift moves them in a direction that
+the classifier has not seen. The expectation, stated before the measurement, is that these methods lose accuracy under the
+lighting change more than the pretrained networks do, and the record reports the loss with its interval so that the expectation
+can be refuted. The method is also the cheapest of the ladder in memory and in time, which makes it the reference against which
+the cost of every network is read, and its kernel width is tied to the number of features so that the same grid applies to the
+7-class and the 35-class variants without a rule that changes with the problem.
+
+\subsection{The shipped nearest-centroid colour and texture baseline}\label{sec:m-centroid}
+
+The baseline that the application ships in the page is a nearest-centroid classifier on eight features of a
+$24 \times 24$ window. It is measured on real core so that the application's own baseline has a number on the same split
+as every other method. The features are the mean of each colour channel, the standard deviation of the luma
+$Y = 0.299R + 0.587G + 0.114B$, the mean gradient magnitude, a gradient anisotropy, the mean luma, and the difference
+$\bar R - \bar B$. With forward differences $g^x_{uv} = |Y_{u,v+1} - Y_{uv}|$ and $g^y_{uv} = |Y_{u+1,v} - Y_{uv}|$ taken
+as zero at the border, the mean gradient magnitude and the anisotropy are
+\begin{equation}
+\bar g = \frac{1}{P^2}\sum_{u,v}\sqrt{(g^x_{uv})^2 + (g^y_{uv})^2}, \qquad
+a = \frac{\sum g^y + \varepsilon}{\sum g^x + \sum g^y + \varepsilon}, \quad \varepsilon = 10^{-6},
+\label{eq:centroid-features}
+\end{equation}
+with $P = 24$ the window side; $a = 0.5$ means isotropic texture and $a > 0.5$ means horizontal banding. Each feature is
+standardised, and the class centroid $c_k$ is the mean of the standardised features of the class. The score of a window
+$z$ against centroid $c_k$ and the probability the page shows are
+\begin{equation}
+s_k = -\kappa \lVert z - c_k \rVert^2, \qquad p_k = \frac{e^{s_k}}{\sum_j e^{s_j}},
+\label{eq:centroid-score}
+\end{equation}
+with $\kappa = 0.6$ in the page. In the application the centroids are estimated from 24 patches of each of the six
+lithologies rendered by the generator on clean uniform trays with a fixed seed, so the baseline needs no training data
+beyond the generator. In the evaluation of this report the same eight features are computed by a line-for-line port in
+Python on the crop resized to 24 pixels with a box filter, the standardisation and the centroids come from the training
+side of each split, and the score is $-\lVert z - c_k\rVert^2$ without the factor $\kappa$, so the offline decision values
+rank classes exactly as the page does while their softmax is not the page's. The factor changes only the temperature of
+the probabilities, and the fitted temperature absorbs it in the calibration metrics.
+
+There is nothing to choose and nothing to train, so the cost is one pass over the training side to compute centroids
+and, per window, eight features and $C$ distances in eight dimensions, which is why the page runs it synchronously. The
+method makes three assumptions: that a rock is characterised by a single point in an eight-dimensional feature space,
+that classes are separated by Euclidean distance after standardisation, and that a window shows one rock. The
+assumptions hold for the synthetic generator, where a texture per lithology is built to be separable, and they are
+expected to fail on real core, where a class spans many appearances; the measurement on the real split quantifies
+the failure. The method is deterministic, so one seed suffices and the label-permutation null is a single run.
+The implementation is \texttt{frontend/src/cv/features.ts} for the page and the port in
+\texttt{pipeline/ladder/classical.py} for the evaluation.
+
+\paragraph{Role in the ladder.} The shipped baseline of the previous subsection has eight features and a closed-form decision rule, so its
+errors can be traced to individual statistics; the networks that follow trade that traceability for capacity. The comparison between
+the two is the central one for the page, because the nearest-centroid rule is what the application runs in the browser today and
+any network that replaces it must beat it by a margin the intervals of the record support. The centroid is estimated from the training
+crops of each class and the rule assigns the class of the nearest centroid, so a class that is multimodal, as a lithology with both
+fine and coarse facies is, is represented by a single point and is misclassified at its extremes. This is the failure the
+networks are expected to remove and the per-class recall of the record shows whether they do. The classifier is a linear function
+of the features, which also means that it can be fitted with a handful of crops, the property that makes it a reasonable fallback
+when an explorer has labelled few images of a new hole. Its limits are the same as its virtues: it cannot learn an interaction between features and it cannot be improved by more data once the centroids have converged.
+
+\subsection{ResNet-50 fine-tuned end to end}\label{sec:m-resnet}
+
+ResNet-50~\cite{he2016} is the reference convolutional network of the evaluation. Its residual blocks learn a correction to
+their input,
+\begin{equation}
+y = \mathcal{F}(x, \{W_i\}) + x,
+\label{eq:residual}
+\end{equation}
+where $\mathcal{F}$ is a stack of convolutions (in the 50-layer network, a $1 \times 1$, a $3 \times 3$ and a $1 \times 1$
+convolution with normalisation and rectifier), and the shortcut $x$ lets the gradient reach early layers directly, which
+makes a network of this depth trainable. After the last stage a global average pool gives a 2,048-dimensional
+feature $h$, and a linear head maps it to the logits,
+\begin{equation}
+z = W h + b, \qquad W \in \mathbb{R}^{C \times 2048}, \; b \in \mathbb{R}^{C},
+\label{eq:head}
+\end{equation}
+with the head replaced and initialised afresh for the $C$ classes of the variant. The same feature $h$ is the penultimate
+output that the out-of-distribution scores read. The pretrained weights are torchvision's \texttt{IMAGENET1K\_V2}, the
+same weights used for the embeddings of the data study, which is why the data study's nearest-neighbour reader is a
+direct, training-free reference for what this network adds: the reader classifies by cosine similarity of the frozen
+embedding, and the fine-tuned network is allowed to move every parameter.
+
+The network is fine-tuned with the shared recipe of Section~\ref{sec:m-recipe}. Every parameter is trainable, the
+learning rate is chosen from $\{10^{-4}, 3\cdot 10^{-4}, 10^{-3}\}$ on the validation block of the split, and each split
+trains seed 0 at the three rates, then seeds 1 and 2 and the permutation null at the chosen one. A batch of 64 images of
+$224 \times 224$ pixels fits in 8 GB of GPU memory with bfloat16 autocast, which is why no gradient accumulation is needed
+for this family. The forward cost is that of one pass of the network at 224 pixels per image, and the training cost is
+about three such passes (forward, backward with respect to activations and weights), so that the 8 epochs over up to 23,774 training images
+(less the validation block) of a block fold of the 7-class variant are the dominant compute of the family; the SDD's
+estimate is 3 to 6 hours for the whole family over both variants, the six splits, three seeds and the null.
+
+The assumptions are those of transfer learning: that ImageNet features are a better starting point than random
+initialisation for photographs of rock texture, and that eight epochs at a single recipe suffice for every
+split. The first can fail where a texture is outside the ImageNet distribution; the second is the reason the learning
+rate is chosen per split and the training loss curve of every run is recorded in the manifest. Fine-tuning from public
+weights is also a source of leakage that a grouped split cannot remove: the pretraining data never contained DCID, but
+the networks have seen many rock photographs, so a gain over the hand-crafted features is the sum of learned
+representation and prior exposure, and the report does not separate the two. The family is implemented in
+\texttt{pipeline/ladder/models.py} and \texttt{train.py}, and each run's manifest records the exact weights, the
+versions of torch, torchvision, timm and the CUDA stack, the wall time and the peak GPU memory.
+
+\paragraph{Role in the ladder.} The residual network is the standard convolutional backbone of the field, and the dataset article reports its own
+reference networks on the published split (Section~\ref{sec:m-published}); training it under the shared recipe, on the block split, is what makes its number
+comparable with every other row of the record, and the published reference of Section~\ref{sec:m-published} is a different protocol and not a substitute. A convolutional network learns local filters whose responses are pooled into one
+vector per crop, and because the pooling averages over position, a crop of core is described by what textures it contains and
+not by where they sit in the crop, which suits photographs in which the same texture can appear anywhere in a tray. The same
+recipe is applied to the ConvNeXt backbone that follows, so that the contrast between the two is a contrast of the architecture and of the
+pretraining weights named in Table~\ref{tab:methods}, and not of the optimiser, the schedule or the augmentation. Both are fine-tuned
+end to end with every parameter free, which is the setting in which a network can also overfit the near-duplicate structure of
+the data; the contiguous-block split and the guard of Section~\ref{sec:data-split} exist so that this overfitting is measured as a loss
+on the test block and not hidden by it.
+
+\subsection{ConvNeXt-Tiny fine-tuned end to end}\label{sec:m-convnext}
+
+ConvNeXt-Tiny~\cite{liu2022convnext} is a pure convolutional network designed by gradually modernising a standard ResNet
+toward the design of a vision transformer and keeping the changes that help. It tests whether a recent convolutional
+design, trained with the same recipe, changes the ranking against ResNet-50 on rock photographs, and so whether the choice
+of a convolutional backbone matters on this task. The weights are \texttt{convnext\_tiny.fb\_in1k} from timm 1.0.32, obtained
+with the pooled output and no classifier (\texttt{num\_classes=0}), so that the network returns its pooled feature $h$ of
+the width probed once per process, and the head of Eq.~\eqref{eq:head} is added with a fresh initialisation. The logits are
+therefore $z = W h + b$ again, and the penultimate feature is the one the out-of-distribution scores read.
+
+Training is the shared recipe without change. The regularised objective that each run minimises is
+\begin{equation}
+\min_{\theta}\; \frac{1}{|\mathcal{D}_{\mathrm{tr}}|}\sum_{(x,y)\in\mathcal{D}_{\mathrm{tr}}}
+-\log\softmax\!\big(f_\theta(\tau(x))\big)_y,
+\label{eq:objective}
+\end{equation}
+where $\tau$ is the random affine augmentation of the recipe, and the weight decay enters through the update of
+Eq.~\eqref{eq:adamw} instead of as an additive penalty. The learning rate is chosen on the validation block from the same
+grid as every convolutional family, seed 0, and reused for seeds 1 and 2 and the null of the split. The report does not
+quote a number of parameters or a floating-point count because neither is recorded in the manifests, and it reads wall time
+and peak memory from them. Whether a batch of 64 fits in 8 GB is a risk named in the design: a family that does not fit
+runs with gradient accumulation and the fact is stated in its manifest.
+
+The assumptions follow ResNet-50's, with one addition: the recipe that produced the published weights is not reproduced
+here, so a difference between the two convolutional families may reflect the fit of the fine-tuning recipe to one design as
+well as the design itself. The comparison is therefore between the two
+families under one recipe and not between the two designs in general. The method enters the evaluation on the same
+footing as every other family: five folds of each variant, three seeds, a permutation null, a published split beside
+the block split, and the three test conditions. Its value in the ladder is as a second convolutional reference and as
+the candidate for the out-of-distribution scores if its features separate unknown rocks better than ResNet-50's. The family
+is the \texttt{convnext\_tiny} entry of \texttt{pipeline/ladder/models.py}.
+
+\paragraph{Adaptation to core.} ConvNeXt modernises a plain convolutional network with design choices taken from transformers while keeping the convolutional inductive bias that
+makes it efficient on images. In this study it is an additional point on the axis of architecture at similar scale to the residual network: the two are pretrained on the same
+large natural-image collection and fine-tuned with the same recipe, so a difference between them that exceeds the intervals of the record is attributable to the architecture and
+its weights. Fine-tuning moves every parameter from a starting point learned on natural photographs toward core photographs, and the learning rate is the single setting most able to destroy
+the starting point, which is why it is selected on the validation block and not fixed. The learning rate is selected on the validation block only, never on the test block, as in Algorithm~\ref{alg:select}.
+
+\paragraph{Pooled representation.} Whatever the backbone, the representation that the head and the out-of-distribution scores read is the spatial
+mean of the final feature map,
+\begin{equation}\label{eq:pool}
+\mathbf f(x) = \frac{1}{H'W'}\sum_{h=1}^{H'}\sum_{w=1}^{W'} \mathbf Z_{hw}(x),
+\end{equation}
+where $\mathbf Z_{hw}(x)\in\mathbb R^{d}$ is the activation at position $(h,w)$ of the last stage and $H'W'$ is the number of positions. The
+logits are then an affine function of $\mathbf f(x)$ as in Equation~\ref{eq:head}. The same quantity is the feature on which the Mahalanobis and nearest-neighbour scores of
+Section~\ref{sec:m-ood} are computed, so a method's classification and its novelty score share one representation, which is the design
+that lets the browser run both from a single forward pass. A larger or deeper network changes the dimension $d$ and the quality of the features and does not change this
+interface, which is why the ladder can compare backbones with one evaluation code path.
+
+\subsection{DINOv2 ViT-S/14 with a linear probe and with low-rank adaptation}\label{sec:m-dino}
+
+DINOv2~\cite{oquab2023} is a family of visual encoders pretrained by self-supervision on a curated image dataset, built so
+that their features work across image distributions and tasks without fine-tuning. The small vision transformer with
+14-pixel patches (ViT-S/14) is used here in two ways that bracket how much of the representation must be adapted to rock
+photographs: a linear probe on frozen features, which asks whether the general-purpose features already separate the
+lithologies, and low-rank adaptation of the attention projections with a trained head, which asks how much a small
+number of trainable parameters adds. The weights are timm's \texttt{vit\_small\_patch14\_dinov2.lvd142m} at an input of
+224 pixels, so the image becomes $(224/14)^2 = 256$ patch tokens plus one class token, and the pooled feature that timm
+returns without a classifier has 384 values. The cost of one forward pass is dominated by self-attention over the
+tokens, which grows with the square of their number and with the width.
+
+The linear probe fits a multinomial logistic regression on the 384-value features computed once for every crop (clean,
+under the lighting change, and the defect set) with the backbone frozen and in evaluation mode. The features are
+standardised with the mean and standard deviation of the training side. With $h_i$ the standardised feature,
+$W \in \mathbb{R}^{C\times 384}$ and $b \in \mathbb{R}^C$, the probe minimises
+\begin{equation}
+\min_{W,b}\; \frac{1}{2}\lVert W\rVert_F^2 + C_{\mathrm{p}} \sum_{i=1}^{n} -\log \softmax(W h_i + b)_{y_i},
+\label{eq:probe}
+\end{equation}
+where $C_{\mathrm{p}}$ is the inverse regularisation strength of scikit-learn's \texttt{LogisticRegression} (at most 3,000
+iterations). It is chosen from $\{0.1, 1, 10\}$ on the validation block of the split with seed 0. The probe is
+deterministic given the features, so one seed suffices, and its decision function serves as logits. The probe is cheap,
+under 10 minutes per method on the workstation by the design's estimate, and it is the only method of the evaluation whose representation is
+unchanged by the labels, which makes it the cleanest measure of what self-supervised pretraining already knows about this
+domain.
+
+Low-rank adaptation~\cite{hu2021lora} freezes the pretrained weights and injects trainable low-rank updates. A frozen
+weight matrix $W_0 \in \mathbb{R}^{d_{\mathrm{out}}\times d_{\mathrm{in}}}$ becomes
+\begin{equation}
+W = W_0 + \frac{\alpha}{r}\, B A, \qquad B \in \mathbb{R}^{d_{\mathrm{out}}\times r},\; A \in \mathbb{R}^{r\times d_{\mathrm{in}}},
+\label{eq:lora}
+\end{equation}
+with rank $r = 8$ and scale $\alpha = 16$, so the update is multiplied by $\alpha / r = 2$; $A$ starts random and $B$
+starts at zero, so training starts from the pretrained function. The adapters are placed on the attention projections
+(the modules named \texttt{qkv} and \texttt{proj} of each block) with a dropout of 0.1 on the adapter input, using the
+PEFT library 0.22.0, and a new linear head of Eq.~\eqref{eq:head} is trained from scratch. Everything else stays frozen,
+which keeps the optimiser state and the activations that need gradients small enough for 8 GB of GPU memory at a batch
+of 64, the reason this family is run with adaptation and not with full fine-tuning. The shared recipe of
+Section~\ref{sec:m-recipe} applies, with the learning-rate grid for adaptation, $\{3\cdot10^{-4}, 10^{-3}, 3\cdot10^{-3}\}$, one step above
+the grid of the fully fine-tuned families.
+
+Two assumptions bound the result. The first is that features learned from natural images separate rock textures at a
+resolution of 224 pixels; a crop of 512 pixels contains grain detail that the resize removes and a patch of 14 pixels sees
+only a small neighbourhood of what remains. The second is that a linear map from the pooled feature to the lithology is
+adequate, which the adaptation relaxes. Search of the sources found no peer-reviewed study of frozen DINOv2 features with a
+linear head on core-tray photographs, so no published number is available for comparison, and the probe is therefore also
+the first measurement of this kind on the dataset. The implementation is the \texttt{dinov2\_vits14\_lora} family of
+\texttt{models.py} for the adapted network and the \texttt{dinov2\_vits14\_linear} method of \texttt{classical.py} for the
+probe on features extracted by \texttt{features --dino}.
+
+\paragraph{Why a probe and an adapted network.} The two uses of the same backbone answer two different questions. The linear probe asks how much of
+the lithology signal is already present in features learned from natural images with no labels from core, and its cost is one pass over the
+data and a convex fit. The low-rank adaptation asks how much is gained by letting a small number of new parameters bend the frozen
+features toward the task, at a cost of a training run but with a small fraction of the parameters of the network updated. The gap
+between the two is the quantity of interest, and it is read per variant and per condition in the record. A probe that matches the adapted
+network would mean that the frozen features are already sufficient, and an adapted network far ahead of its probe would mean that
+core photographs lie far from the pretraining distribution; the report does not assume either, and states which one the
+intervals support.
+
+\subsection{MobileNetV3-Large and EfficientNet-B0, the browser candidates}\label{sec:m-mobile}
+
+Two compact networks are fine-tuned because they are the candidates for the model that ships in the page, where a budget
+of 10 MB of models and a median of 30 ms per 224-pixel window applies. MobileNetV3~\cite{howard2019} combines
+hardware-aware network architecture search with the NetAdapt algorithm and is tuned to mobile-phone processors; the Large
+model targets higher resource use than the Small one. EfficientNet~\cite{tan2019} scales a baseline found by architecture
+search by one compound coefficient $\phi$ that multiplies depth, width and input resolution together,
+\begin{equation}
+d = \alpha^{\phi}, \qquad w = \beta^{\phi}, \qquad r = \gamma^{\phi},
+\label{eq:compound}
+\end{equation}
+and B0 is the baseline network itself. The weights are
+timm's \texttt{mobilenetv3\_large\_100.ra\_in1k} and \texttt{efficientnet\_b0.ra\_in1k}; each returns its pooled feature,
+whose width is probed once per process because the head of MobileNetV3 makes it differ from the width of the last
+convolutional stage, and the head of Eq.~\eqref{eq:head} is added with fresh initialisation. Both are fine-tuned end to
+end with the shared recipe, with the learning rate chosen per split from the standard grid.
+
+The shipping decision adds a rule that the other families do not face. A model joins the page only when it passes the
+parity and budget check, written as a conjunction over the parity crops $\mathcal{P}$ and the browser's measurements,
+\begin{equation}
+\max_{x \in \mathcal{P}} \left\lVert z_{\mathrm{offline}}(x) - z_{\mathrm{page}}(x) \right\rVert_\infty \le 10^{-4}
+\;\wedge\; \sum_{m} \mathrm{size}(m) \le 10\ \mathrm{MB}
+\;\wedge\; \operatorname{median}_x t(x) \le 30\ \mathrm{ms},
+\label{eq:ship}
+\end{equation}
+where $z_{\mathrm{offline}}$ is the logit vector of the ONNX file run offline, $z_{\mathrm{page}}$ is the logit vector the same
+file returns through onnxruntime-web, the sum runs over every model the page loads and $t(x)$ is the time to classify one
+window in the reader's browser. The ONNX export fixes the contract of Section~\ref{sec:contract-onnx}: the input is
+\texttt{float32}$[N,3,224,224]$ and the outputs are the logits and the penultimate feature, with onnx 1.17.0 and
+onnxruntime 1.32.0 on the offline side of the parity check and onnxruntime-web 1.27.0 in the page. A method over budget is
+reported and not shipped, so the evaluation records, for these two families, the model size and the measured latency next to
+the accuracy.
+
+The assumptions are the ones of the convolutional families above, with two further caveats. Networks designed for
+mobile processors lose capacity on purpose, and the loss may show on the 35-class variant and under the defect set before
+it shows on the 7-class variant, where the nearest-neighbour reader already reaches 0.990 on the block folds. The latency
+that decides shipping is measured in a reader's browser with a single-threaded WebAssembly provider and depends on the
+device, so it is a measurement per device and not a property of the network. The two families therefore carry three numbers
+each in the evaluation, the macro-F1 with its interval, the size in megabytes and the median latency, and the
+decision comparison of the benchmark page plots macro-F1 against size and latency with the confidence intervals. The
+families are the \texttt{mobilenetv3\_large} and \texttt{efficientnet\_b0} entries of \texttt{models.py}. The proposed
+pretraining method of Section~\ref{sec:m-bs1} builds on MobileNetV3-Large for the same reason: it is the network that
+could ship.
+
+\paragraph{Two models, one question.} The pair is chosen because both are small enough for the browser, so the comparison asks which of two
+mobile designs gives the better macro-F1 for the size and latency it costs. MobileNetV3 was found by a hardware-aware architecture
+search and uses depthwise separable convolutions and a light attention on channels; EfficientNet scales depth, width and resolution
+together by a single coefficient. The shared recipe holds the training constant, so their difference is architectural, and the
+size and latency columns of the decision plot are measured on the machine that will run the page, not read from the papers. A
+model joins the page only through the parity and budget rule of Equation~\ref{eq:ship}, so a ranking by macro-F1 alone never decides the shipping, and
+a model over the size or latency budget is reported and left out however well it scores. If no compact model passes, the record says so and the page
+keeps the baseline that it already ships; the ladder is a means of choosing and not a commitment to replace.
+
+\subsection{The published reference results}\label{sec:m-published}
+
+The dataset's article reports test accuracies for six networks trained from scratch on low-resolution copies of the data
+\cite{dcid}. The values are kept beside the ladder as an external reference, with the labels of their split and
+resolution, and never enter its statistics: the reference is a flag in the record
+(\texttt{in\_statistics} is fixed to false), and a test checks that it is labelled and outside the statistics. The
+reference was produced at $32 \times 32$ pixels, on the dataset's own split, with the networks trained for 50 epochs from
+scratch on an RTX 4080 with Adam, a five-epoch warm-up from $10^{-4}$ to $10^{-3}$, a cosine decay to $10^{-5}$ and a
+batch of 64, without pretrained weights. None of this matches the ladder, which fine-tunes pretrained weights at 224 pixels
+on a split that does not leak, so a number of the reference and a number of the ladder are not comparable and the report
+never subtracts one from the other. Table~\ref{tab:published} lists the reference.
+
+\begin{table}[!t]
+\centering
+\caption{Published DCID results at 32-pixel resolution on the dataset's own split, trained from scratch (the article's Table 3): test accuracy on the 7-class and 35-class variants, and on the variants with defects added at level 0.4 (read from published.json). These rows are outside the ladder's statistics.}
+\label{tab:published}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Model & ACC7 & ACC35 & NDA7 & NDA35 & Train (s) \\
+\midrule
+VGG-11 & 0.996 & 0.979 & 0.991 & 0.946 & 931 \\
+ResNet-18 & 0.997 & 0.980 & 0.989 & 0.951 & 549 \\
+DenseNet-121 & 0.997 & 0.986 & 0.992 & 0.960 & 1204 \\
+MobileNet\_v2 & 0.997 & 0.979 & 0.985 & 0.944 & 911 \\
+ViT-Patch16 & 0.987 & 0.963 & 0.977 & 0.912 & 1330 \\
+Mixer-B16 & 0.989 & 0.962 & 0.970 & 0.914 & 1313 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three pieces of the article's protocol are reproduced by the ladder, because they define conditions rather than methods.
+The first is the defect condition. A defect image is kept by the authors when at least 40 percent of its pixels show the
+target lithology,
+\begin{equation}
+\frac{1}{|\Omega|}\sum_{u\in\Omega} \mathbb{1}\left[\, u \in \text{target lithology}\,\right] \ge 0.4,
+\label{eq:defect-keep}
+\end{equation}
+where $\Omega$ is the set of pixels of the image; the ladder uses the defect sets as the authors distribute them. The second
+is the combined lighting change, in which brightness, contrast and saturation are scaled by factors drawn uniformly from
+$[0.5, 1.5]$ and hue is shifted by a value drawn uniformly from $[-0.1, 0.1]$. For the 32-pixel variants the article reports
+that the accuracy falls from 0.996 to 0.810 on the 7-class variant and from 0.981 to 0.647 on the 35-class variant under
+the combination. The third is the observation of the article that the 7-class variant is suitable for evaluating the upper bound of
+accuracy, which the data study of Section~\ref{sec:data-study} explains.
+
+Two derived figures show how to read the reference. The article's confusion matrix of ResNet-18 at 256 pixels on the
+7-class variant lists 6 misclassified images of 7,000 test images, so its accuracy is
+\begin{equation}
+\mathrm{Acc} = 1 - \frac{E}{N} = 1 - \frac{6}{7000} \approx 0.9991,
+\label{eq:published-acc}
+\end{equation}
+a value that is derived here from the article's text and not reported by it. The reference is also a statement about a
+split: a value of 0.996 to 0.997 on the published 7-class split is the figure that a nearest-neighbour reader on
+frozen ImageNet embeddings reaches without training (0.9970), which locates the reference at the ceiling that the leak sets.
+No later peer-reviewed study that reports results on the dataset was found in the searches that preceded this work, so
+the reference is the only published comparison available, and the conditions it shares with the ladder, the defect sets and
+the lighting change, are the ones where the comparison is informative. The reference is stored in
+\texttt{data/derived/ladder/published.json} with its source, split, resolution and training protocol written as text.
+
+\paragraph{Using the reference.} The reference serves three purposes and no others. It tells a reader which published numbers exist for the dataset and
+under which conditions they were produced; it marks the ceiling that the leaking split sets, because a nearest-neighbour reader that never trains reaches the same
+region of accuracy on that split; and it supplies the contrast on which the data study rests, since a split that the simplest reader cannot exploit is a different
+measurement from one it can. Its numbers are never plotted on the same axis as the ladder's, and the tables that show both place them in separate blocks with the
+split and the resolution in the caption. A reference produced at $32\times 32$ pixels from scratch measures what a small network learns from small images, and a
+fine-tuned network at 224 pixels measures what a pretrained representation transfers; both are legitimate and neither answers the other's question. The comparison that the report does draw is
+the weaker and safer one, namely that the published protocol cannot distinguish methods that the block split separates, which is a statement about the protocol and not about any
+network.
+
+\subsection{Out-of-distribution scores}\label{sec:m-ood}
+
+A classifier that answers every image with a lithology is wrong whenever the image is not one of its classes. Three
+post-hoc scores turn a trained network into a detector of novel images, each defined on the penultimate feature $h$ or on
+the logits $z$ of a network trained on the known classes, with larger values meaning more novel. They are the ones the
+literature compares most~\cite{yang2022openood}, and they are the ones available without retraining. The Mahalanobis
+score~\cite{lee2018} models each class as a Gaussian with a common covariance on the features and takes the smallest
+distance to a class mean,
+\begin{equation}
+s_{\mathrm{M}}(x) = \min_{c} \,(h - \mu_c)\transp \Sigma^{-1} (h - \mu_c),
+\label{eq:mahalanobis}
+\end{equation}
+with the class means $\mu_c$ and one tied covariance $\Sigma$ estimated on the run's training images and a ridge of
+$10^{-6}$ times the mean variance added to the diagonal so that the matrix is invertible. The energy score~\cite{liu2020energy}
+is the negative log-sum-exp of the logits, which is low where the network is confident,
+\begin{equation}
+s_{\mathrm{E}}(x) = -\log \sum_{c=1}^{C} e^{z_c}.
+\label{eq:energy}
+\end{equation}
+The nearest-neighbour score~\cite{sun2022knn} is the Euclidean distance between the L2-normalised feature and its
+$k$-th nearest L2-normalised training feature, $s_{\mathrm{N}}(x) = \lVert \bar h - \bar h_{(k)}\rVert_2$ with
+$\bar h = h/\lVert h\rVert_2$, equal to $\sqrt{2 - 2\cos}$ of the angle to that neighbour, with $k = 50$ in the ladder. (The detector shipped in the page uses
+$k = 10$ on a bank of 400 features; the two settings answer different questions and are not mixed.) The maximum-softmax
+probability~\cite{hendrycks2017} serves the shipped detector's benchmark and is not a ladder score.
+
+The scores are evaluated on three families of novel images, always against the clean test side of the same split as the
+known images. Held-out lithologies test whether the detector flags a rock that was not in training: on fold 0 of the
+35-class variant the classes are put in five groups of seven, group $g$ holding the classes numbered $n$ with
+$(n-1) \bmod 5 = g$, and five networks are trained, each without one group, which must flag that group's test images. Defect
+sets test whether a damaged photograph is flagged, with the seed-0 network of each block fold of both variants against that
+variant's defect set. Non-core textures test an image that is not core at all: the same networks are scored on the
+Describable Textures Dataset~\cite{cimpoi2014}, 5,640 images in 47 classes. For each score and family the record holds three numbers with the novel images as
+the positive class: the AUROC, which equals the probability that a novel image scores above a known one with ties counted
+half (the Mann-Whitney statistic); the AUPR, computed stepwise over the distinct scores so that tied scores cannot change
+it; and the false-positive rate at 95 percent true-positive rate, the share of known images flagged at the threshold that
+flags 95 percent of the novel ones,
+\begin{equation}
+\mathrm{FPR}_{95} = \frac{\left|\{x \in \mathcal{D}_{\mathrm{known}} : s(x) \ge q_{0.05}(s \mid \mathcal{D}_{\mathrm{novel}})\}\right|}{|\mathcal{D}_{\mathrm{known}}|},
+\label{eq:fpr95}
+\end{equation}
+where $q_{0.05}$ is the 5th percentile of the scores of the novel images.
+
+The assumptions explain where each score is expected to fail. The Gaussian model with a tied covariance assumes that the
+classes are compact and similarly shaped in feature space, and a held-out lithology close to a known one in feature space
+is expected to look known. Energy and softmax scores read only the logits, so a confident misassignment of a novel rock to a
+known class is invisible to them. The nearest-neighbour score makes no distributional assumption but needs the bank of
+training features. In the ladder the scores read the features of the best family's networks, so the question the
+evaluation answers is whether the representation that classifies best is also the one that knows what it does not
+know. The implementation is \texttt{pipeline/ladder/ood.py}, which computes the Mahalanobis and neighbour scores on the GPU
+in double and single precision respectively and writes \texttt{data/derived/ladder/ood.json}.
+
+\paragraph{Fitting the detectors.} Each score is fitted on the training crops of the ladder network that it scores and applied to the test block, so the
+statistics (the class means and the shared covariance for the Mahalanobis distance, the bank of training features for the
+neighbour distance) never include a test image. The held-out lithology family removes whole groups of classes from training before the network is fitted,
+so that the removed classes are genuinely unseen, whereas the defect and texture families leave the network as trained. The three
+families therefore measure three different kinds of novelty, a lithology the network was never taught, a corrupted version of a
+lithology it knows, and a surface that is not core, and the report keeps them in separate tables because an
+average over them would hide the case in which a score separates one family and fails another. The area under the precision-recall curve is reported beside
+the ROC area because the novel class is the minority in the benchmark and the ROC area alone can look high when the precision is poor.
+
+\subsection{Majority smoothing and a hidden Markov model along the hole}\label{sec:m-seqbase}
+
+Two baselines turn the class probabilities of a crop classifier into a log along a hole, so that the proposed sequence
+model of Section~\ref{sec:m-bs2} is compared with what a practitioner would add to a crop classifier without training
+anything new. Both read the per-window class probabilities $p_t \in \mathbb{R}^{C}$ of a classifier along a sequence of
+$T$ windows. On the sequences built from real crops this classifier is the seed-0 network of the best ladder family on the
+fold. On the synthetic holes it is a multinomial logistic regression on that network's embeddings, fitted on the training
+holes with its regularisation chosen on the validation holes from $\{0.01, 0.1, 1, 10\}$, because the generator's six
+lithologies are not the seven classes of the dataset. The unsmoothed argmax sequence is recorded as well, as a reference
+for what smoothing adds.
+
+Majority smoothing gives each position the most frequent argmax class in a centred window of width $w$,
+\begin{equation}
+\hat c_t = \operatorname{mode}\left\{ \argmax_c p_{t+j}(c) \;:\; |j| \le \tfrac{w-1}{2} \right\},
+\label{eq:majority}
+\end{equation}
+with $w$ chosen from $\{1, 3, 5, 7, 9, 13\}$ on the validation sequences. Width 1 is the argmax sequence itself, so the
+choice includes the case in which smoothing does not help. The method has one parameter, runs in $O(Tw)$ and has a clear
+failure: a run of fewer than about $w/2$ windows, such as a thin bed, is erased, and a contact is displaced by up to
+$w/2$ windows when the classifier is wrong near it.
+
+The hidden Markov model has one state per class. Its transition matrix keeps the state with probability $p_{\mathrm{stay}}$
+and spreads the rest evenly over the other states,
+\begin{equation}
+A_{ij} = \begin{cases} p_{\mathrm{stay}} & i = j \\[2pt] \dfrac{1 - p_{\mathrm{stay}}}{C - 1} & i \neq j, \end{cases}
+\qquad p_{\mathrm{stay}} \in \{0.8, 0.9, 0.95, 0.98, 0.99\},
+\label{eq:hmm-a}
+\end{equation}
+and its emissions are the classifier's probabilities divided by the training class prior $\pi$, the scaled likelihood
+that turns a posterior into a quantity proportional to the likelihood of the observation given the class. Decoding by the
+Viterbi algorithm~\cite{rabiner1989} finds the state sequence of highest probability,
+\begin{equation}
+\hat c_{1:T} = \argmax_{c_{1:T}} \left[ \log \pi(c_1) + \sum_{t=1}^{T} \log \frac{p_t(c_t)}{\pi(c_t)} + \sum_{t=2}^{T} \log A_{c_{t-1} c_t} \right].
+\label{eq:viterbi}
+\end{equation}
+Algorithm~\ref{alg:viterbi} gives the recursion. The general cost is $O(T C^2)$ in time and $O(T C)$ in memory for the
+back-pointers. A sticky transition (a stay probability near 1) penalises each class change by $\log\big((1-p_{\mathrm{stay}}) /
+((C-1)\,p_{\mathrm{stay}})\big)$ in the log domain, so the stay probability sets the evidence a change needs: the model
+changes class only where the log-ratio of the probabilities of two classes outweighs that penalty. The stay probability is
+chosen on the validation sequences.
+
+\begin{algorithm}[t]
+\caption{Viterbi decoding of a window sequence with a sticky transition matrix.}
+\label{alg:viterbi}
+\begin{algorithmic}[1]
+\Require probabilities $p_t(c)$ for $t = 1..T$, class prior $\pi$, stay probability $p_{\mathrm{stay}}$
+\Ensure the class sequence $\hat c_{1:T}$ of highest probability
+\State $\delta_1(c) \gets \log \pi(c) + \log\big(p_1(c)/\pi(c)\big)$ for every class $c$
+\For{$t = 2, \dots, T$}
+  \For{every class $c$}
+    \State $\delta_t(c) \gets \log\big(p_t(c)/\pi(c)\big) + \max_{c'} \big[\delta_{t-1}(c') + \log A_{c'c}\big]$
+    \State $\psi_t(c) \gets \argmax_{c'} \big[\delta_{t-1}(c') + \log A_{c'c}\big]$
+  \EndFor
+\EndFor
+\State $\hat c_T \gets \argmax_c \delta_T(c)$; \quad for $t = T-1, \dots, 1$: $\hat c_t \gets \psi_{t+1}(\hat c_{t+1})$
+\end{algorithmic}
+\end{algorithm}
+
+Both baselines choose their one parameter on the validation sequences by the two-sided contact distance $D_K$ of
+Section~\ref{sec:protocol-seq}, the same criterion that decides the comparison. The reason is documented in the design
+and reproduced in the protocol: the one-sided contact error, which measures from each true contact to the nearest
+predicted one, is zero for a path that places a contact at every window, so a parameter chosen on it would favour
+the least smoothed path. The assumptions are that classes persist over many windows, that the classifier's errors are
+roughly independent between windows (which the overlap of windows at a stride of a quarter of their width violates) and
+that the transition probabilities are the same between every pair of classes (a thin, geologically unlikely bed between two
+rocks is as likely to be admitted as a common one). These assumptions make the model a fair, simple baseline and not a
+description of stratigraphy. Both baselines are in \texttt{pipeline/ladder/sequences.py}, written in numpy only.
+
+\paragraph{What the baselines cannot do.} Majority smoothing and the hidden Markov model both take the per-window class probabilities as given and act only on
+the sequence of decisions. Smoothing removes isolated flips but also removes real thin beds shorter than its window, so its window is a trade between
+noise and resolution that the grid of Appendix~\ref{app:grids} makes explicit. The hidden Markov model replaces the window by a stay probability and finds the
+single most probable path, which is optimal under its assumptions that the classes are conditionally independent given the state and that the transition
+probability does not depend on depth. Core violates both: adjacent windows share pixels, so their evidence is not independent, and lithologies do not
+alternate with a uniform probability. The temporal network of Section~\ref{sec:m-bs2} is the response to these two violations, and
+the comparison on the contact distance tells whether the response pays.
+
+\subsection{Defect-calibrated generator pretraining with correlation alignment}\label{sec:m-bs1}
+
+The first proposed method asks whether a procedural generator whose appearance is fitted to measurements of the target
+dataset can replace labelled real crops. The parts exist separately: generators whose parameters are adapted to the real
+distribution~\cite{kar2019}, randomisation ranges fitted to real data by maximum likelihood~\cite{tiboni2023}, a
+rock-image classifier pretrained on rule-based synthetic thin sections and fine-tuned on real ones~\cite{synsection2025},
+synthetic-to-real alignment of feature correlations~\cite{peng2017gcan}, and the correlation alignment loss
+itself~\cite{sun2016coral}. The claim is the combination on core-tray photographs with the share of each part measured by
+ablation, and the method is not called a new model. The method is the subject of a manuscript of its own; this
+subsection summarises it so that the ladder is complete.
+
+The measurement is part of the method. Every crop of a fold's training side of the 7-class variant and of the defect set's
+published training side gives one appearance vector of ten fields: the mean colour $(\bar R,\bar G,\bar B)$, the contrast
+$\sigma_Y$ of the luma, the correlation length $\ell$, the banding coherence and orientation, the sharpness, the shading and
+the marks. The correlation length is the smallest lag at which the radially averaged autocorrelation of the luma, computed
+from the power spectrum (the Wiener-Khinchin relation), falls below one half,
+\begin{equation}
+\rho(\mathbf r) = \frac{\mathcal{F}^{-1}\{|\mathcal{F}\{Y-\bar Y\}|^2\}(\mathbf r)}{\mathcal{F}^{-1}\{|\mathcal{F}\{Y-\bar Y\}|^2\}(\mathbf 0)},
+\qquad \ell = \min\{\, r : \langle\rho\rangle_{|\mathbf r| = r} < \tfrac12 \,\},
+\label{eq:corrlen}
+\end{equation}
+and the banding comes from the structure tensor $J = \sum (\nabla Y)(\nabla Y)\transp$ of the luma gradient, with eigenvalues
+$\lambda_1 \ge \lambda_2$,
+\begin{equation}
+c_{\mathrm{coh}} = \frac{\lambda_1 - \lambda_2}{\lambda_1 + \lambda_2}, \qquad
+\theta_{\mathrm{ori}} = \tfrac12 \operatorname{atan2}\!\left(2J_{xy},\, J_{xx} - J_{yy}\right).
+\label{eq:structure}
+\end{equation}
+The sharpness is the variance of the four-neighbour Laplacian of the luma over its variance, the shading is the magnitude
+of the least-squares plane through the luma divided by the mean luma, and the marks are the share of pixels darker than the
+first percentile of the class's clean luma. The measurement reads no test-side image, so the clean test blocks and the defect
+set's published test side, where robustness is scored, stay out; the defect images that are byte-identical to a base
+image are left out of the calibration as they are left out of the defect condition.
+
+The generator draws each analogue crop from one measured vector of its class, so it samples the empirical joint distribution
+and keeps the correlations between colour, contrast and texture; a vector comes from the defect crops with the defect set's
+share and otherwise from the clean crops. The renderer, the same TypeScript source as the page, builds a texture field of
+the class's family (bedded, laminated, massive, granular, vesicular or veined) with correlation length $1.6\,\ell$, adds the
+shading and the marks above a share of 0.005, chooses the blur whose sharpness is nearest the measured one over
+$\sigma \in \{0, 0.5, 0.75, 1, 1.5, 2, 3\}$ pixels, and rescales the contrast and the mean colour to the measured values.
+The uncalibrated ablation uses the same renderer with each vector drawn from wide hand-set ranges around a colour chosen
+from the class name alone. Each pretraining set holds 2,000 crops per class, rendered once per fold. Pretraining then
+minimises the analogue cross-entropy plus the correlation alignment loss between the penultimate features of an analogue
+batch and of a batch of unlabelled real crops of the fold's training side~\cite{sun2016coral},
+\begin{equation}
+\mathcal{L} = \mathcal{L}_{\mathrm{CE}} + \lambda_{\mathrm{c}}\,\frac{1}{4d^{2}}\,\lVert C_s - C_t \rVert_F^{2},
+\qquad C = \frac{1}{b-1}(F - \mathbf 1\bar F)\transp (F - \mathbf 1\bar F),
+\label{eq:coral}
+\end{equation}
+with $\lambda_{\mathrm{c}} = 1$, for 4 epochs at a learning rate of $10^{-3}$. The real crops' labels are never read.
+
+Fine-tuning then uses $k$ labelled real crops per class, $k \in \{0, 10, 100, 1000, \text{all}\}$, the same crops for every arm at
+a given fold and seed, with at least 300 steps for a small $k$ and the learning rate that the ladder selected for
+MobileNetV3-Large on that fold. Five arms share the protocol: the ImageNet initialisation, the method, and three ablations
+(calibration without alignment, alignment without calibration, neither). Hypothesis 1 states that with at most 100 labelled
+crops per class the method reaches a higher macro-F1 on the block folds than the ImageNet initialisation. It is judged at
+$k = 10$ and $k = 100$ by the paired-bootstrap interval of the difference $\Delta(k)$ of the mean macro-F1 over folds and seeds,
+and refuted if neither interval lies above zero. Hypothesis 2 states that the accuracy of the method with all labels falls
+less under the lighting change and on the defect test side than that of the best ladder method; it holds only when both
+conditions hold. Three paired contrasts at every $k$ credit each part of the method. Each pretrained arm's run at a fold
+and seed starts from a pretraining of its own, seeded by that fold and seed, so the fifteen runs behind each interval are
+independent replicates of the whole arm, the pretraining included. The analysis is written to the
+pretraining record of Section~\ref{sec:contract-bs1}, and the implementation is \texttt{bs1\_calibrate.py} and \texttt{bs1.py}.
+
+\subsection{A multi-stage temporal convolutional network with a boundary branch for contacts}\label{sec:m-bs2}
+
+The second proposed method places lithological contacts along the hole. Its architecture belongs to the action-segmentation
+family: dilated temporal convolutions over per-frame features~\cite{farha2019} with a boundary branch that regresses the
+boundary probability and refines the segmentation~\cite{ishikawa2021}. The claim is its first use for contacts on core-tray
+photographs, with a contact metric and a baseline set that the core literature does not report: Martin et
+al.~\cite{martin2021} predict lithology along cores with sliding windows and a sequence network, and state that contacts are
+not always predicted accurately. Interval labels give both ends of every interval, so training is fully supervised, and the
+method makes no weak-supervision claim. The method is the subject of a manuscript of its own, summarised here.
+
+The model reads the sequence of frozen window embeddings $x_{1:T}$ of a crop network. Each stage maps its input to 64
+channels and applies 8 dilated residual layers with dilation $2^{l}$ at layer $l = 0, \dots, 7$,
+\begin{equation}
+h^{(l+1)}_t = h^{(l)}_t + W_2\,\mathrm{ReLU}\!\Big(\sum_{j=-1}^{1} W_{1,j}\, h^{(l)}_{t + j\,2^{l}}\Big),
+\label{eq:tcn-layer}
+\end{equation}
+with dropout 0.3 inside the residual, so that the receptive field of a stage covers $2^{9} - 1 = 511$ windows, more than a
+tray. A second stage refines the softmax of the first. A two-tap convolution on the first stage's features gives the contact
+logit $b_t$ between positions $t-1$ and $t$. The loss sums, over the two stages, the cross-entropy and the truncated
+smoothing term of the multi-stage network, and adds a class-balanced binary cross-entropy on the contacts,
+\begin{equation}
+\mathcal{L} = \sum_{s}\Big[\mathcal{L}_{\mathrm{CE}}^{(s)} + 0.15\,\frac{1}{TC}\sum_{t,c}\min\!\big(\Delta_{t,c}^{2}, 16\big)\Big] + \mathcal{L}_{\mathrm{BCE}}\big(b, \mathbb{1}[\text{contact}]\big),
+\label{eq:tcn-loss}
+\end{equation}
+with $\Delta_{t,c} = \log \hat p^{(s)}_{t,c} - \log \hat p^{(s)}_{t-1,c}$, the previous position's log-probability held fixed, and the
+positive weight of the binary term equal to the ratio of non-contacts to contacts. Training uses Adam at $5 \times 10^{-4}$ for
+60 epochs with batches of 16 sequences. Inference keeps the local maxima of $\sigma(b_t)$ above a threshold chosen on the
+validation sequences from $\{0.3, \dots, 0.7\}$ by the two-sided contact distance, taken greedily and at least three
+positions apart, and each interval takes the class with the largest summed probability over it.
+
+The inputs are the frozen penultimate features and logits of the best ladder family's seed-0 network of each block fold. On
+sequences built from real crops the network is trained on 600 sequences of the training side and tuned on 60 of the
+validation block. On the synthetic holes it is trained on 600 spans of 40 to 120 windows cut from the training holes, with
+validation and test sequences being whole holes. The embeddings of the synthetic holes come from a network trained on the
+published split of the 7-class variant that never saw a generated tray. Hypothesis 3 is that the network places contacts
+closer to the truth than both baselines: it is refuted unless its two-sided contact distance is lower than that of the
+hidden Markov model and of majority smoothing, each difference with a paired-bootstrap interval over test sequences whose
+lower end is above zero, at an interval F1 not below either. The rule was amended before any result existed, from one
+judged on the one-sided error against the hidden Markov model alone, because the one-sided error is zero for a path that
+places a contact at every window. It is judged on each lane (the real-crop sequences of each variant and the synthetic holes)
+and on one pooled run over the test sequences of the three lanes. The cost is $O(T)$ per stage in time, since the dilated
+convolutions are linear in length, with 8 layers of 64 channels. The implementation is \texttt{bs2.py} with the sequence builders of \texttt{sequences.py} and \texttt{sseq.py}.
+
+\paragraph{Reading the hypotheses.} The proposed network is evaluated against both baselines and not against the better one alone, because the
+two fail differently: the smoothing misses short beds and the hidden Markov model can place a contact a few windows from the true depth. A
+hypothesis that holds against one baseline and fails against the other is reported as unsupported, and the tests of the pipeline
+enforce this reading in code, so a report that claims the contact hypothesis is supported while one baseline still wins cannot be generated from the
+record. The comparison uses the two-sided contact distance because a method that predicts no contact at all would otherwise obtain a perfect false-contact count and a
+method that predicts a contact at every window would obtain a perfect miss count; the distance penalises both, in the same unit as the depth axis.
+
+\subsection{The shipped application's models and detectors}\label{sec:m-shipped}
+
+The application ships two small networks trained on the generator's output, a real-core head, and four novelty scores, so
+that the page works without a server. The lithology network is a per-window classifier of $24 \times 24$ RGB patches into
+six lithologies: two convolutional layers of 16 and 32 channels with $3 \times 3$ kernels, rectifier and $2 \times 2$ max pooling
+(from $24$ to $12$ to $6$ pixels), a flatten to $32 \cdot 6 \cdot 6 = 1152$ values, a 64-unit layer with a rectifier, which
+is the 64-dimensional feature that the detectors read, and a six-way linear output. It is trained with Adam at $10^{-3}$ for 12
+epochs with batches of 256, on windows that the generator renders with a stride of 10 pixels, on a split by hole: about 20
+percent of the holes, identified by suite and seed, go entirely to the test side, so that overlapping windows of one tray
+cannot straddle the split. An earlier random patch-level split inflated the accuracy, which is why the split is grouped.
+The patch autoencoder has a stride-2 convolutional encoder (3 to 16 to 8 channels) and a transposed-convolution decoder, is
+trained on the same windows for 15 epochs, and scores a window by its reconstruction error
+\begin{equation}
+s_{\mathrm{rec}}(x) = \frac{1}{3P^2}\lVert x - g(e(x))\rVert_2^2 ,
+\label{eq:recon}
+\end{equation}
+where $e$ and $g$ are the encoder and the decoder and $P = 24$.
+
+The live novelty detector replaces the reconstruction score. It is the Mahalanobis score of Eq.~\eqref{eq:mahalanobis} on the
+64-dimensional feature of the lithology network, with the class means and the tied precision matrix stored in the file of
+Section~\ref{sec:contract-detector} so that the page computes it on every window. A nearest-neighbour score with $k = 10$ on
+a bank of 400 training features, the maximum-softmax probability and the energy score of Eq.~\eqref{eq:energy} are benchmarked
+beside it, as is the Mahalanobis score on the frozen ImageNet features of MobileNetV3-Small and ResNet-18 with both streams
+funnelled through 24 pixels so that no detector can separate the domains by raw resolution. The real-core head is a frozen
+ImageNet MobileNetV3-Small with a linear head trained on a seeded draw of 300 training and 120 test images per class from the
+7-class variant (2,062 training and 829 test images after a perceptual-hash deduplication across the two sides dropped 49),
+exported to ONNX with its input normalisation inside the graph at about 3.7 MB. Its evaluation uses the dataset's own split,
+which the data study shows is not grouped, so its accuracy is an upper bound, and the label-permutation null accompanies it.
+The segmentation around these networks is the run-merge of Section~\ref{sec:arch-live}. The implementations are
+\texttt{science/train\_litho.py} for the two networks and \texttt{science/ood\_bench.py} for the detectors and the head, and
+the networks are exported with opset 17.
+
+\section{Experimental protocol}\label{sec:protocol}
+
+The protocol is shared by every method, so that a difference between two methods is a difference between the methods and
+not between how they were run. It fixes the conditions under which each is scored, the metrics with their equations,
+the statistics that turn runs into intervals and comparisons, the seeds and repetitions, the hardware, and the
+criterion by which each method is accepted. The split of Section~\ref{sec:data-split} is read, never re-derived, and every
+hyperparameter is chosen on the validation block of the split it is used on (Section~\ref{sec:data-val}).
+
+\subsection{Conditions}\label{sec:protocol-conditions}
+
+Six conditions are scored. The clean condition is the test side of the split: for the block folds the test blocks of each
+fold, which together test every image once, and for the published split the dataset's own test side. R-LIGHT is the clean
+test crops under the combined lighting change of Section~\ref{sec:prob-robust}: brightness, contrast and saturation factors
+uniform in $[0.5, 1.5]$ and a hue shift uniform in $[-0.1, 0.1]$, applied in a random order per image, drawn once per
+variant from the fixed seed 20250413, rounded to 8 bits and cached, so that every method reads the same changed images.
+R-DEFECT is the variant's defect set, \texttt{noise-512-7} or \texttt{noise-512-35}, less the 4 and 10 images that are
+byte-identical to a base image; the defect set holds the same images in every fold, so each image's outcome is averaged
+over the folds before any resampling, and the defect images are scored with the labels of their classes. R-UNKNOWN is the
+held-out lithology family of the out-of-distribution evaluation: for each of five groups of seven classes of the 35-class
+variant, a network trained without the group must flag the group's test images. R-SEQ and S-SEQ are the two sequence
+sets of Section~\ref{sec:data-sequences}, with real texture and exact contacts and with generated trays and exact contacts.
+The clean and lit test sides are the five folds pooled, each image once, which is how the paired bootstraps resample
+them. For the defect and non-core families the known images are always the clean test side of the same split.
+
+\subsection{Metrics}\label{sec:protocol-metrics}
+
+For a crop classifier the metrics are the accuracy and the macro-F1 of Eq.~\eqref{eq:acc-f1}, the per-class recall and
+the confusion matrix. The per-class recall of class $c$ is read from the confusion matrix $M$, whose entry $M_{cc'}$ counts
+the test images of true class $c$ predicted as $c'$,
+\begin{equation}
+R_c = \frac{M_{cc}}{\sum_{c'} M_{cc'}}, \qquad
+P_c = \frac{M_{cc}}{\sum_{c'} M_{c'c}}, \qquad
+\mathrm{F1}_c = \frac{2P_cR_c}{P_c + R_c},
+\label{eq:recall}
+\end{equation}
+and the macro-F1 averages $\mathrm{F1}_c$ over the classes present in the truth, with $\mathrm{F1}_c = 0$ when both $P_c$ and
+$R_c$ vanish. Calibration is the expected calibration error of Eq.~\eqref{eq:ece} before and after the temperature of
+Eq.~\eqref{eq:temperature}. The label-permutation null of a split is the accuracy of the same method trained on the
+training labels permuted at random: a method that exceeds its null by less than the interval of the comparison has learned
+nothing.
+
+For the out-of-distribution scores the AUROC is the Mann-Whitney statistic, the probability that a novel image scores above a
+known one, with ties counted half,
+\begin{equation}
+\mathrm{AUROC} = \frac{1}{n_{\mathrm{k}} n_{\mathrm{n}}} \sum_{i=1}^{n_{\mathrm{k}}}\sum_{j=1}^{n_{\mathrm{n}}}
+\Big( \mathbb{1}[s_j^{\mathrm{n}} > s_i^{\mathrm{k}}] + \tfrac12 \mathbb{1}[s_j^{\mathrm{n}} = s_i^{\mathrm{k}}] \Big),
+\label{eq:auroc}
+\end{equation}
+the AUPR is the average precision with the novel images as positives, computed stepwise over the distinct scores so that tied
+scores are admitted together,
+\begin{equation}
+\mathrm{AUPR} = \sum_{m} \left( \mathrm{TPR}_m - \mathrm{TPR}_{m-1} \right) \mathrm{Prec}_m ,
+\label{eq:aupr}
+\end{equation}
+where $m$ runs over the distinct score thresholds in decreasing order, and the false-positive rate at 95 percent
+true-positive rate is Eq.~\eqref{eq:fpr95}.
+
+\subsubsection{Contact metrics}\label{sec:protocol-seq}
+
+Per sequence of $T$ windows with true contacts $\mathcal{K}$ and predicted contacts $\hat{\mathcal{K}}$ the one-sided contact
+error, the number of false contacts per 100 windows and the two-sided contact distance are
+\begin{equation}
+E = \frac{1}{|\mathcal{K}|}\sum_{k \in \mathcal{K}} \min_{\hat k \in \hat{\mathcal{K}}} |k - \hat k|, \qquad
+\mathrm{FC}_{100} = \frac{100}{T}\,\Big|\Big\{\hat k \in \hat{\mathcal{K}} : \min_{k \in \mathcal{K}} |k - \hat k| > 2\Big\}\Big| ,
+\label{eq:contact-error}
+\end{equation}
+with $E = T$ when $\hat{\mathcal{K}}$ is empty, and
+\begin{equation}
+D_K = \frac{\sum_{k \in \mathcal{K}} \min_{\hat k \in \hat{\mathcal{K}}} |k - \hat k| + \sum_{\hat k \in \hat{\mathcal{K}}} \min_{k \in \mathcal{K}} |k - \hat k|}{|\mathcal{K}| + |\hat{\mathcal{K}}|},
+\label{eq:contact-distance}
+\end{equation}
+with $D_K = 0$ when both sets are empty and $D_K = T$ when exactly one is. The one-sided error $E$ is reported but cannot
+decide a comparison: a path that places a contact at every window has $E = 0$. The two-sided distance charges a contact
+placed late and a spurious contact alike, and it chooses the baselines' and the network's settings and decides
+Hypothesis 3. The interval F1 is the segmental F1 at an intersection over union of 0.5~\cite{lea2017}: a predicted interval
+is a hit when its class equals a true interval's class and
+$|I \cap \hat I| / |I \cup \hat I| \ge 0.5$, each true interval being matched once, and
+$\mathrm{F1}_{\mathrm{int}} = 2\,\mathrm{prec}\cdot\mathrm{rec} / (\mathrm{prec} + \mathrm{rec})$ over the hits.
+
+\subsection{Statistics}\label{sec:protocol-stats}
+
+Across runs, a method's metric is reported as the mean over folds and seeds with a 95 percent Student-$t$ interval,
+\begin{equation}
+\bar{x} \pm t_{0.975,\,n-1}\,\frac{s}{\sqrt{n}},
+\label{eq:student}
+\end{equation}
+where $n = 15$ for a trained method on one variant (five folds and three seeds), $s$ is the sample standard deviation of the
+per-run values and $t_{0.975,\,n-1}$ is read from a table of the Student quantiles. The label-permutation null contributes one
+run per split to its interval, counted once and not once per seed. A deterministic method, such as the nearest-centroid
+baseline, runs once per fold and its interval is over folds. Intervals computed over runs share their test images across
+folds only through the contiguous design, which tests every image exactly once, so the five folds are not repeated
+measurements of the same images, but the three seeds of one fold are. The interval is therefore a measure of the
+variation of the method over folds and training randomness together.
+
+Between two methods the comparison is a paired bootstrap~\cite{efron1979} over the test images, so that the two methods
+are scored on the same resample. With $a_i$ and $b_i$ the outcomes of two methods on image $i$ and $\mathcal{I}^{(r)}$ the
+$r$-th resample of the image indices, the difference and its percentile interval are
+\begin{equation}
+\Delta = \frac{1}{n}\sum_{i} (a_i - b_i), \qquad
+\big[q_{0.025},\, q_{0.975}\big]\Big\{ \tfrac{1}{n}\sum_{i \in \mathcal{I}^{(r)}} (a_i - b_i) \Big\}_{r=1}^{R},
+\label{eq:bootstrap}
+\end{equation}
+with $R = 2{,}000$ resamples for the accuracy and 1,000 for the macro-F1 of the ladder, and 1,000 for the pretraining
+analysis. For the macro-F1 the statistic is recomputed from the confusion matrices of each resample. For sequences the unit
+resampled is the sequence, with 2,000 resamples. Every method is compared with each of the two feature-based baselines, and
+the method with the highest mean macro-F1 is compared with every other method; the latter comparisons are labelled
+descriptive, since the best method is picked on the same test sides. Algorithm~\ref{alg:bootstrap} states the procedure.
+No correction for multiple comparisons is applied; the intervals are descriptive except for the three hypotheses,
+each of which has one decision rule fixed before its runs.
+
+\begin{algorithm}[t]
+\caption{Paired percentile bootstrap of the difference of a metric between two methods.}
+\label{alg:bootstrap}
+\begin{algorithmic}[1]
+\Require outcomes of method $a$ and method $b$ on the same units (images or sequences), number of resamples $R$, a fixed seed
+\Ensure the difference $\Delta$ and its 95 percent interval
+\State $\Delta \gets \mathrm{stat}(a, b)$ on all units
+\For{$r = 1, \dots, R$}
+  \State draw $n$ unit indices with replacement; apply the same indices to $a$ and $b$ (and to the clean and lit copies of an image)
+  \State $\Delta^{(r)} \gets \mathrm{stat}(a[\mathcal{I}^{(r)}], b[\mathcal{I}^{(r)}])$
+\EndFor
+\State return $\Delta$, the 2.5 and 97.5 percent quantiles of $\{\Delta^{(r)}\}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Seeds, repetitions and hardware}\label{sec:protocol-hardware}
+
+Trained methods run on five folds of each variant and on the published split, with three seeds (0, 1 and 2) and one
+label-permutation null of seed 0 for each split; the deterministic methods run once per split. Seed 0 also serves the
+selection grid. The proposed pretraining method uses five folds and three seeds on the 7-class variant at five label counts and five arms. The
+sequence methods run on every block fold of both variants for the real-crop sequences and on five folds of holes for the
+synthetic set. Training runs on one RTX 4070 Laptop GPU with 8 GB of memory (driver 617.71, CUDA 12.4 build of torch) on
+a Windows 11 workstation, with the package versions of Table~\ref{tab:software}; every manifest records the versions,
+the wall time and the peak GPU memory of its run, and training never runs in continuous integration.
+
+\begin{table}[!t]
+\centering
+\caption{Software versions pinned for the evaluation, with the role of each package. The training stack runs on the workstation only; the web packages run in the page.}
+\label{tab:software}
+\small
+\begin{tabular}{@{}llp{3.7cm}@{}}
+\toprule
+Package & Version & Role \\
+\midrule
+torch & 2.6.0 (CUDA 12.4) & training and evaluation on the GPU \\
+torchvision & 0.21.0 & ResNet-50, image transforms \\
+timm & 1.0.32 & ConvNeXt-Tiny, EfficientNet, MobileNetV3, DINOv2 weights \\
+peft & 0.22.0 & low-rank adaptation \\
+scikit-learn & 1.10.0 & SVM, forest, logistic heads \\
+scikit-image & 0.26.0 & GLCM and LBP features \\
+scipy & 1.18.1 & tests and bootstrap helpers in the data study \\
+numpy & 2.4.6 & arrays throughout \\
+pillow & 12.3.0 & decoding and resizing \\
+onnx, onnxruntime & 1.17.0, 1.32.0 & the export and its offline parity side \\
+onnxruntime-web & 1.27.0 & the models in the page \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% PLANNED: run times. A sentence and table tab:runtimes (wall seconds and peak GPU MB per method, median and range over runs)
+% read from data/derived/ladder/runs/*.json keys wall_seconds, train_seconds, peak_gpu_mb, grouped by method. Not written
+% until the ladder runs end; the design's estimate (3 to 6 hours per fine-tuned family) is not repeated as a measurement.
+
+\subsection{Acceptance criteria}\label{sec:protocol-acceptance}
+
+Each method has a criterion fixed in the design before its runs. Table~\ref{tab:acceptance} lists them. The two
+feature-based baselines are recorded for every fold and condition with their confusion matrices, and the macro-F1 of the
+better of them is the floor that every learned method must beat by its confidence interval. The fine-tuned and probed
+networks are accepted when their runs are recorded with a manifest per run that matches the split and the record. The
+published reference is accepted when it is shown beside the ladder with its split and resolution and never in its
+statistics. The out-of-distribution scores are accepted when all three families are measured. The two sequence baselines
+are accepted when contact placement error and interval F1 are recorded on every sequence set. The two proposed methods are
+accepted by their hypotheses as stated, and a refuted hypothesis is reported as refuted with its interval and not removed.
+
+\begin{table*}[!t]
+\centering
+\caption{Acceptance criterion of each method and the test that guards it, as fixed in the design before the runs. A method meets its criterion by being recorded and compared as stated; the hypotheses are judged by their decision rules, never by a favourable direction alone.}
+\label{tab:acceptance}
+\small
+\begin{tabular}{@{}p{4.6cm}p{6.4cm}p{5.4cm}@{}}
+\toprule
+Method & Criterion & Guard \\
+\midrule
+Colour, GLCM and LBP features with an SVM and a forest & recorded for every fold and condition with its confusion matrix; its macro-F1 is the floor & every method has every fold \\
+Shipped nearest-centroid baseline & recorded on the same folds, so the shipped baseline is measured on real core & every method has every fold \\
+ResNet-50, ConvNeXt-Tiny, DINOv2 probe and adaptation & recorded with the manifest of every run & manifest matches the split and the record \\
+MobileNetV3-Large and EfficientNet-B0 & as above, plus size and browser latency & as above and the browser parity check \\
+Published reference results & shown beside the ladder, labelled with split and resolution, never in its statistics & published reference is labelled \\
+Out-of-distribution scores & AUROC, AUPR and FPR at 95 percent TPR on held-out lithologies, defect sets and non-core textures & the three families are all measured \\
+Majority smoothing and hidden Markov model & contact error and interval F1 on every sequence set & baselines recorded \\
+Defect-calibrated pretraining with alignment & Hypotheses 1 and 2 tested as stated; negative result if they fail & each hypothesis has its test \\
+Temporal network with boundary branch & Hypothesis 3 tested as stated; negative result if it fails & the network against both baselines \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Results}\label{sec:results}
+
+The results of the evaluation come from the records that the pipeline writes, and every number below is read from one of
+them: the learned-model metrics (\texttt{data/derived/cl-learned.json}), the out-of-distribution benchmark
+(\texttt{data/derived/ood-bench.json}) and, for the ladder, the ladder, pretraining and sequence records. This section
+holds the measurements of the shipped application, which exist now, and the plan of the ladder tables and figures, which
+are read from the records when the runs end.
+
+\subsection{The shipped application}\label{sec:results-shipped}
+
+On synthetic core, the lithology network of Section~\ref{sec:m-shipped} reaches an accuracy of 0.994 over six lithologies
+on 1,344 windows of four held-out holes, against 0.9286 for the nearest-centroid baseline on the same windows, trained on
+4,704 windows of 14 holes (Figure~\ref{fig:litho}). Its per-class recall lies between 0.9863 (sandstone) and 1.000 (basalt
+and limestone). The split is by hole, so no window of a test hole was seen in training. On real core, a linear head over the frozen
+ImageNet MobileNetV3-Small features at 224 pixels reaches a top-1 accuracy of 0.9916 and a macro-F1 of 0.9916 over seven
+lithologies on 829 test images, and a linear head over the 64-dimensional features of the synthetic-trained network reaches
+0.8878 and 0.8869 on the same images. The two heads differ in backbone and in input resolution, so their difference of 10.4
+percentage points combines both changes and does not isolate the cost of training on synthetic core. With the training labels
+permuted the first head falls to 0.1387, against a chance level of $1/7 = 0.1429$. Because the dataset's own split is not
+grouped (Section~\ref{sec:data-leak}), 0.9916 is an upper bound.
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=0.86\textwidth]{fig-litho.pdf}
-\caption{Lithology classification accuracy. \textbf{(a)} On synthetic core the convolutional network reaches
-$99.4\%$ against $92.9\%$ for a colour-and-texture baseline, on a split that holds out entire boreholes. On real
-DCID-7 core, a linear head over frozen ImageNet MobileNetV3-Small features (224-pixel input) reaches $99.2\%$ over
-seven lithologies, and a linear head over the 64-dimensional features of the synthetic-trained network (24-pixel
-input) reaches $88.8\%$. \textbf{(b)} Per-class recall of the network on the held-out synthetic holes: $0.986$ to
-$1.000$ across the six lithologies.}
+\caption{Lithology accuracy of the shipped application. (a) On synthetic core the network reaches 0.994 against 0.929 for the colour and texture nearest-centroid baseline on a split that holds out whole holes; on real core, a linear head over frozen MobileNetV3-Small features at 224 pixels reaches 0.992 over seven lithologies and a head over the synthetic network's 64-dimensional features reaches 0.888. (b) Per-class recall of the network on the held-out synthetic holes.}
 \label{fig:litho}
 \end{figure*}
 
-The classifier is a small convolutional network, two convolutional layers of $16$ and $32$ channels with max
-pooling, a $64$-unit feature layer and a six-way softmax, applied to $24\times24$-pixel RGB windows along each core
-channel. It is trained on procedurally generated core in six lithologies (granite, basalt, sandstone, limestone,
-schist and ore) and runs in the browser. Its accuracy is measured on a split that holds out entire boreholes, $14$
-holes for training ($4704$ windows) and $4$ for testing ($1344$ windows), so no window from a test hole is seen in
-training; random patch splits inflate core-logging accuracy by letting near-identical patches of one hole appear on
-both sides. On this split (Fig.~\ref{fig:litho}) the network reaches $99.4\%$ accuracy, against $92.9\%$ for a
-nearest-centroid classifier on colour and texture features evaluated on the same windows, a margin of $6.5$
-percentage points. Its per-class recall lies between $0.986$ (sandstone) and $1.000$ (basalt, limestone).
+The novelty benchmark separates real DCID-7 images (829 windows, out of distribution) from held-out synthetic windows
+(1,344, in distribution), with both streams reduced to 24 pixels. Table~\ref{tab:ood-shipped} gives the nine detectors and
+Figure~\ref{fig:ood} the area under the precision-recall curve. The autoencoder's reconstruction error ranks the two
+populations in the wrong order (AUROC 0.3078, below the 0.5 of a random score), because real core is smoother than the
+synthetic windows and reconstructs with lower error. Distance in a feature space works: the Mahalanobis distance in the
+frozen MobileNetV3-Small features reaches an AUROC of 0.9995 with 0.0022 of the synthetic windows flagged at 95 percent
+recall of the real ones, and the Mahalanobis distance in the lithology network's own 64-dimensional feature, the detector the page runs, reaches
+0.9463 with 0.282 flagged. The maximum-softmax and energy scores of the network reach 0.8875 and 0.8542. A control with pure
+noise and a smooth gradient flags every non-core window above the 95th percentile of the synthetic score, with medians
+that increase from synthetic (20.86) to real (201.77) to non-core (3,798.64), although the strictest reading, that every
+non-core window exceeds the most extreme real window, does not hold.
 
-\section{Real Core and the Sim-to-Real Gap}\label{sec:real}
-
-The real core comes from the open drill-core image dataset DCID~\cite{dcid}, in its seven-class form DCID-7 (red
-sandstone, light sandstone, gray siltstone, mudstone, granite, basalt and marble): a class-balanced subset of the
-dataset's own train and test split, with perceptual-hash deduplication across the split ($2062$ training and $829$
-test images). Two linear
-classification heads are trained on the real training images over frozen features (Fig.~\ref{fig:litho}a). Over the
-features of an ImageNet-pretrained MobileNetV3-Small~\cite{howard} at $224$-pixel input, the head reaches $99.2\%$
-top-1 accuracy on the test images (macro-F1 $0.992$). Over the $64$-dimensional features of the network trained on
-synthetic core, with each image reduced to the $24$-pixel window that network reads, the head reaches $88.8\%$
-(macro-F1 $0.887$). With permuted training labels the MobileNetV3-Small head falls to chance ($0.139$, against
-$1/7=0.143$). Real core is
-therefore learnable to high accuracy from real labels. The $10.4$-point difference between the two heads combines
-two changes, the backbone and the input resolution, and the runs do not separate them, so it bounds the combined
-effect rather than measuring the cost of synthetic training alone.
-
-\section{Detecting Out-of-Distribution Core}\label{sec:ood}
+\begin{table}[!t]
+\centering
+\caption{Nine detectors separating real DCID-7 windows (829, novel) from held-out synthetic windows (1,344, known), both reduced to 24 pixels: AUROC, AUPR with the novel windows as positives, and false-positive rate at 95 percent true-positive rate. Source: detectors in ood-bench.json.}
+\label{tab:ood-shipped}
+\footnotesize
+\begin{tabular}{@{}p{3.5cm}rrr@{}}
+\toprule
+Detector (space) & AUROC & AUPR & FPR$_{95}$ \\
+\midrule
+Mahalanobis (MobileNetV3-S) & 0.9995 & 0.9992 & 0.0022 \\
+$k$-NN, $k{=}10$ (MobileNetV3-S) & 0.9985 & 0.9975 & 0.0089 \\
+$k$-NN (ResNet-18) & 0.9876 & 0.9773 & 0.0499 \\
+Mahalanobis (ResNet-18) & 0.9851 & 0.9755 & 0.0826 \\
+$k$-NN (network, 64-d) & 0.9554 & 0.9219 & 0.1644 \\
+Mahalanobis (network, 64-d) & 0.9463 & 0.9215 & 0.2820 \\
+Max-softmax (network logits) & 0.8875 & 0.8336 & 0.4807 \\
+Energy (network logits) & 0.8542 & 0.7364 & 0.5737 \\
+Reconstruction error (pixel autoencoder) & 0.3078 & 0.2778 & 1.0000 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=0.76\textwidth]{fig-ood.pdf}
-\caption{Sim-to-real out-of-distribution detection: nine detectors separating real DCID-7 core (out of
-distribution, $829$ windows) from held-out synthetic core (in distribution, $1344$ windows), scored by the area
-under the precision-recall curve (AUPR). Both streams are reduced to the same $24$-pixel window. The dashed line is
-the chance level, the out-of-distribution fraction $0.38$. Distance detectors in a network's feature space reach
-$0.92$ to $0.999$, the softmax-based scores $0.74$ to $0.83$, and the autoencoder's reconstruction error falls below
-chance ($0.28$).}
+\caption{Nine detectors separating real DCID-7 windows (829, novel) from held-out synthetic windows (1,344, known), scored by the area under the precision-recall curve, with both streams reduced to 24 pixels. The dashed line is the chance level, the novel fraction 0.38; the reconstruction error falls below it.}
 \label{fig:ood}
 \end{figure*}
 
-The guard against silent sim-to-real error is an out-of-distribution detector (Fig.~\ref{fig:ood}). Nine detectors
-are benchmarked on separating real DCID-7 core (out of distribution) from held-out synthetic core (in distribution),
-with a control against a trivial cue: both streams are reduced to the same $24$-pixel window the classifier reads,
-so no detector can separate them by raw resolution or sharpness alone. The distance detectors work in a network's
-feature space, as the Mahalanobis distance to the nearest class mean under a shared covariance~\cite{lee} or as the
-distance to the $k$-th
-nearest neighbour ($k=10$) among normalised training features~\cite{sun}. In the frozen ImageNet features of
-MobileNetV3-Small and ResNet-18~\cite{he}, with the $24$-pixel windows upsampled to the backbones' input size, they
-reach AUPR $0.976$ to $0.999$; the best, the Mahalanobis distance in MobileNetV3-Small features, reaches $0.999$
-(AUROC $0.9995$) and flags $0.2\%$ of the synthetic windows at $95\%$ recall of the real ones. In the classifier's own
-$64$-dimensional features they reach $0.92$ (Mahalanobis: AUROC $0.95$, with $28\%$ of synthetic windows flagged at
-$95\%$ recall); this detector reuses the classifier's features and is the one the tool runs. The maximum softmax
-probability~\cite{hendrycks} and the energy score~\cite{liu} of the classifier reach $0.83$ and $0.74$. The
-reconstruction error of a patch autoencoder trained on synthetic core fails: its AUROC of $0.31$ means that real
-core reconstructs with lower error than held-out synthetic core, so the score ranks the two populations in the wrong
-order, and its AUPR of $0.28$ lies below the chance level of $0.38$. To detect that incoming core is unlike the
-training data, distance in a feature space works on this shift and reconstruction error does not.
+\subsection{The ladder on the contiguous-block folds}\label{sec:results-ladder}
 
-\section{Discussion and Scope}\label{sec:discuss}
+% PLANNED: this subsection reads data/derived/ladder/results.json (corelog.ladder/v1) and is written at the second pass.
+% PLANNED: table tab:ladder-7, the 7-class block folds: one row per method (the eleven of Table tab:methods that classify a crop,
+%   the two feature-based baselines separately), columns accuracy, macro-F1, ECE before, ECE after temperature, each as
+%   mean with the 95 percent Student-t interval over 15 runs. Keys: methods[].summary (clean) and methods[].runs[].clean.
+% PLANNED: table tab:ladder-35, the same for the 35-class block folds.
+% PLANNED: table tab:ladder-published, the published split beside the block split for every method (same keys, split
+%   "published"), with the published reference rows of published.json beside it, labelled with split and resolution.
+% PLANNED: table tab:conditions, accuracy and macro-F1 under the lighting change and on the defect sets per method:
+%   methods[].runs[].light and .defect; the drop from the clean condition with its paired-bootstrap interval from comparisons.
+% PLANNED: table tab:null, each method's label-permutation null accuracy against chance (null_accuracy, null_run).
+% PLANNED: table tab:perclass, per-class recall of the best method and of the baselines (per_class_recall), naming the
+%   classes whose gain comes only from red sandstone and granite, where the guard leaves long-range similarity.
+% PLANNED: figure fig:ladder-macrof1, macro-F1 with 95 percent intervals against method for both variants (results.json).
+% PLANNED: figure fig:size-latency, macro-F1 against model size and measured browser latency for the two compact networks
+%   (results.json methods summary; sizes and latency from the parity record once it exists).
+% PLANNED: figure fig:confusion, the confusion matrix of the best method on the 35-class block folds (runs[].clean.confusion).
+% PLANNED: figure fig:calibration, reliability diagram before and after temperature scaling (ece, ece_temperature, temperature).
+% PLANNED: reading of each table and figure in the text: what it shows, what it does not show, which comparison is a paired
+%   bootstrap against each feature-based baseline (comparisons) and which is descriptive.
 
-On synthetic core the classifier reaches $99.4\%$ and exceeds the colour-and-texture baseline; on real core a linear
-head reaches $99.2\%$ over ImageNet features and $88.8\%$ over the features of the synthetic-trained network; and the
-real core is separated from the synthetic training core at AUPR up to $0.999$ in a feature space, while
-reconstruction error fails. The measurements have limits. The six-class accuracy is measured on procedurally
-generated core, which allows controlled evaluation but is not a photograph of real rock. The real-core numbers come
-from one open dataset, and a deployment would need labels from the target operation. The two real-core heads differ
-in backbone and input resolution, so their difference is not a clean measure of the sim-to-real gap. The
-out-of-distribution benchmark tests one large shift, from synthetic to photographed core; smaller shifts between
-real operations, which motivate the detector, are not tested here.
+\subsection{Out-of-distribution scores}\label{sec:results-ood}
 
-\section{Conclusion}
+% PLANNED: table tab:ood-ladder, AUROC, AUPR and FPR at 95 percent TPR for the three scores on the three families (held-out
+%   lithologies, defect sets, non-core textures), mean over networks with the per-network range. Keys: ood.json
+%   families.<family>.<score>.{auroc,aupr,fpr_at_95_tpr} and families.<family>.networks[].
+% PLANNED: figure fig:ood-roc, per-score curves for the held-out lithology family (ood.json; curves recomputed from the
+%   score arrays saved beside the runs), and the group-by-group AUROC of the five networks.
 
-CoreLog Vision classifies drill-core lithology from tray imagery, at $99.4\%$ on held-out synthetic boreholes
-(against $92.9\%$ for a colour-and-texture baseline) and at $99.2\%$ on real DCID-7 core with a linear head over
-ImageNet features. Of nine out-of-distribution detectors, distance detectors in a network's feature space separate
-real from synthetic core at AUPR $0.92$ to $0.999$, and the reconstruction error of an autoencoder ranks them in the
-wrong order. A feature-space distance that reuses the classifier's own features is enough to flag this shift.
+\subsection{Defect-calibrated generator pretraining}\label{sec:results-bs1}
+
+% PLANNED: reads data/derived/ladder/bs1.json (corelog.bs1/v1).
+% PLANNED: table tab:bs1-curve, macro-F1 against labelled crops per class (0, 10, 100, 1000, all) for the five arms with
+%   the 95 percent interval: curve.<arm>.<k>.macro_f1.{mean,lo,hi}; and the accuracy under R-LIGHT and R-DEFECT
+%   (accuracy_light, accuracy_defect).
+% PLANNED: table tab:bs1-gain, the paired-bootstrap gain over the ImageNet initialisation at each k:
+%   macro_f1_gain_over_imagenet.<arm>.<k>.{diff,lo,hi,runs,resamples}, with the outcome of Hypothesis 1 (the first-hypothesis outcome keys,
+%   label_counts_with_a_gain) stated as supported or refuted.
+% PLANNED: table tab:bs1-ablation, the three contrasts: ablation.{cal_coral_minus_uncal_coral, cal_coral_minus_cal,
+%   cal_minus_uncal}.<k>; the outcome of Hypothesis 2 (the second-hypothesis outcome keys).
+% PLANNED: figure fig:bs1-curve, the learning curves of the five arms with intervals (curve).
+
+\subsection{Contact localisation}\label{sec:results-bs2}
+
+% PLANNED: reads data/derived/ladder/sequence.json (corelog.sequence/v1).
+% PLANNED: table tab:seq-main, contact error, contact distance, false contacts per 100 windows and interval F1 of the
+%   argmax baseline, majority smoothing, the hidden Markov model and the temporal network on each lane (R-SEQ of each
+%   variant and S-SEQ): variants.<name>.mean.{argmax,majority,hmm,bs2}.{...} and synthetic.
+% PLANNED: table tab:seq-contacts, the paired-bootstrap differences of the contact distance and the interval F1 against both
+%   baselines per lane and pooled, and the outcome of Hypothesis 3: the third-hypothesis outcome keys (pooled, lanes, scope).
+% PLANNED: figure fig:seq-example, one S-SEQ hole with true contacts, the hidden Markov model's and the temporal
+%   network's predicted contacts (sequence.json synthetic test holes).
+% PLANNED: figure fig:seq-distance, the contact distance per test sequence of each method (sequence.json per-sequence keys).
+
+\subsection{Ablations and sensitivities}\label{sec:results-ablation}
+
+% PLANNED: the three contrasts of the pretraining record (section above), the seven contrasts of the contact method
+%   (sequence record, variants.<lane>.ablation: argmax_head, fixed_threshold, no_boundary_loss, no_smoothing, one_stage,
+%   shallow, probabilities_input), the effect of the label-permutation null on each
+%   method, the temperature found at the bracket (temperature_at_bound count), and the per-class reading of the ladder.
+
+\section{Validation}\label{sec:validation}
+
+Validation here means the checks that the measurements are what they claim to be, apart from the measurements themselves.
+Each result of the report has a test that runs without the large archive, on small planted inputs whose answer is known, and
+a second family of tests that run on the committed records. The tests are written before the code they check, and a
+test that passes on a record the code did not produce does not count.
+
+\subsection{Tests of the split and of the data study}\label{sec:val-split}
+
+The split of Section~\ref{sec:data-split} is checked by adversarial tests rather than by a single assertion. One test builds
+a sequence with a planted run of near-duplicate images and asserts that no training image lies within the guard of any
+test image; a second asserts that the committed split tests every image exactly once and keeps the guard on every fold; a
+third plants a damaged image and asserts that it is left out and named in the record instead of being dropped silently. A
+fourth family reads the record of the data study and asserts that the published reader accuracies and the block reader
+accuracies equal the stored values. These tests are the reason the sizes of Table~\ref{tab:split-sizes} can be read as
+facts: the 6,999 test images of the second fold of the 35-class variant is the count the test finds, with one unreadable image
+reported by name.
+
+Two further tests read the record of the splits themselves. One recomputes, from the committed index lists, the sizes of Table~\ref{tab:split-sizes} and
+asserts that the folds are disjoint, that every image appears once in the test role of exactly one fold, and that the validation block lies
+after the training blocks of its fold in the inferred order. The other recomputes the perceptual-hash distance of every moved near-duplicate and asserts that it is at
+most eight bits, so the rule of Section~\ref{sec:data-split} is checked by an independent computation and not by the code that applied it.
+
+\subsection{Tests of the ladder and of its record}\label{sec:val-ladder}
+
+The record of the ladder is checked for shape and for meaning. Shape tests assert that every method has every fold, that every
+run carries every metric and every condition, that the published reference is labelled with its split and resolution and is
+kept out of the statistics, that every family of out-of-distribution scores is measured, that each pretraining hypothesis has
+the test that decides it, and that the synthetic lane has the same shape as the real one. Meaning tests run the metrics on
+planted inputs: a perfect prediction gives an accuracy of one and a calibration error of zero, a constant prediction gives the
+class frequency, and the hypothesis rules are exercised in both directions, so that the contact hypothesis is supported only
+when both baselines lose on the two-sided contact distance and the robustness hypothesis needs both conditions to hold. The
+manuscript's tables are themselves tested: a test reads each table's numbers back from the record and fails when they differ,
+so a number in this report cannot drift from the record that produced it.
+
+\subsection{Tests of the sequences and of the browser}\label{sec:val-seq}
+
+The sequence code is checked against oracles. A uniform tray must give a pixel accuracy above 0.85, and a sharp boundary must
+be located within 20 pixels. The sequence tests assert that the temporal network is compared with the baselines on the same
+windows and that both baselines are recorded. The browser pipeline is checked by its own tests in TypeScript, covering the
+feature extractor, the segmentation, the analogue generator and the contract of the network's output, so that the page and
+the offline code agree on the quantities that matter. Two gates that the design names are not yet written in the tests
+directory: the browser parity and size budget test, and the test that the published numbers equal their record; both are
+tracked in the backlog and are listed as limits in Section~\ref{sec:limitations}.
+
+The two contract gates that are not yet written would close the loop between the page and the offline code: the first compares the logits of the
+exported network run offline with those returned in the page and checks the size and latency budget of Equation~\ref{eq:ship}, and the second checks that every number
+printed in the tables of the report equals the number in the record that produced it. Until they exist, the parity of the browser is a stated requirement and not a
+measured fact, and the report treats it that way.
+
+\subsection{Units and conventions}\label{sec:val-units}
+
+Every quantity of the report has one unit, stated where it is defined: a contact position in windows along a hole, a distance
+in windows, a tolerance of two windows for a false contact, a latency in milliseconds on named hardware, a size in bytes,
+and a calibration error in probability. The tests assert that the contact distance is two-sided, that it is zero for a perfect
+prediction and that it grows by the shift when a prediction moves by that shift, which is the property that makes the
+distance a fair decider between methods that miss contacts and methods that invent them. Splits are named by their type
+(published, contiguous block) in every table, and no number carries an unlabelled split.
+
+Each section of this report that reports a measurement has at least one such check, and the checks fail in the direction that protects the reader: a missing record, an unlabelled split,
+an unmeasured family or a reference counted among the statistics stops the generation of the report instead of producing a table with a gap. A check that has never been seen to fail
+proves nothing, so each of the planted-input tests contains a case built to fail, and the tests of the hypothesis rules contain cases in which the hypothesis must be refuted.
+
+\section{Discussion}\label{sec:discussion}
+
+% PLANNED: written after the ladder results exist; every statement below is conditional on the records.
+% PLANNED: 1. What the block split changes. Compare each method's published-split and block-split macro-F1 with their
+%   intervals (tab:ladder-published); state which methods lose most and whether the order of methods changes. Source:
+%   results.json, split "published" versus "block". No claim of size before the numbers.
+% PLANNED: 2. What the robustness conditions show. Light and defect drops by method (tab:conditions) and the label-permutation
+%   null (tab:null); whether fine-tuned networks lose more or less than the feature baselines.
+% PLANNED: 3. Whether defect-calibrated pretraining helps and where. Outcome of Hypothesis 1 and Hypothesis 2 with the
+%   ablation: which contrast carries the gain, at which label count it vanishes. Report a refuted hypothesis as refuted.
+% PLANNED: 4. Whether the temporal network beats the hidden Markov model and majority smoothing on the two-sided contact
+%   distance (Hypothesis 3), per lane and pooled; what S-SEQ adds beyond R-SEQ.
+% PLANNED: 5. What the shipped compact network gives up against the best network of the ladder (size, latency, macro-F1), read
+%   from the sizes and the parity record.
+% PLANNED: 6. What a logging geologist would do with the result: where the tool is trustworthy (confident, in distribution)
+%   and where it must hand over (out-of-distribution flag, contact uncertainty).
+% PLANNED: 7. Positioning against the closest prior work: the dataset article's own protocol (random split), the synthetic
+%   thin-section work and the temporal action segmentation family; no ranking claim beyond what the tables carry.
+
+\section{Limitations}\label{sec:limitations}
+
+The study has limits that bound what its numbers can be taken to mean, and they are listed with the evidence for each.
+
+\subsection{Limits of the data and of the split}\label{sec:lim-data}
+
+The contiguous-block split removes the leak that the data study measures but does not prove that none is left. The source
+order of the images is inferred from the nearest-neighbour structure of the dataset, because the archive carries no depth, hole
+or tray identifier, so a block of the inferred order is a block of similar images and not a documented hole. The guard of 200
+images (100 for the 35-class variant) is a choice justified by the measured decay of similarity with lag, and a longer
+correlation beyond the guard would still inflate a score. Labels propagate along the same order: an image carries the label of
+its class directory, and the dataset article does not report how often two loggers would disagree on a crop, so the report has
+no inter-logger number and every accuracy is an accuracy against one labelling. All images come from one source in South
+Australia, so no number transfers to another geology without a new measurement; the held-out lithology family of the
+out-of-distribution scores is a proxy for that transfer and nothing more. The licence of the dataset is stated as
+Creative Commons attribution, non-commercial on the repository card and as non-commercial, no-derivatives in the article; the
+report reproduces no image and treats the stricter reading as binding for redistribution.
+
+\subsection{Limits of the models and of the compute}\label{sec:lim-model}
+
+All trainings ran on one laptop graphics processor with 8 GB of memory, which fixed the recipe (eight epochs, a batch of 64,
+mixed precision) and the choice of the small variant of each network. A larger backbone, a longer schedule or a joint search
+over the learning rate and the augmentation might change the order of the methods; the learning rate is chosen on one
+validation block of the first seed and kept for the other seeds, so seed variance is measured without the cost of retuning.
+The transformer is fine-tuned by low-rank adaptation only; full fine-tuning of the transformer is not run. The out-of-distribution
+scores are computed on features of networks trained on seven or thirty-five classes, and their separation of held-out
+lithologies depends on how the groups of the held-out family are formed, a rule that is fixed in advance and not tuned.
+The synthetic-to-real transfer of the pretraining method is measured on one generator with ten appearance fields; another generator would
+need its own measurement.
+
+\subsection{Limits of the shipped application and of the record}\label{sec:lim-app}
+
+The shipped lithology network is trained on synthetic core and reaches 0.8878 on real images through a linear head, below
+the 0.9916 of the frozen ImageNet backbone, so the page's own network is not the strongest model of the report; it is kept
+because it runs in the browser within the size budget. The nearest-centroid logits in the offline port omit the factor 0.6
+that the browser applies to the squared distance, so the two rank classes identically and differ in the softmax; the parity
+record, not yet written, is the place where this difference will be measured. Two artefacts carry the schema string of the
+out-of-distribution contract (Section~\ref{sec:contract-ood}), and the exported lithology network emits its feature vector
+only after the benchmark re-exports it, which makes the run order of the training and the benchmark part of the contract
+(Section~\ref{sec:repro}). The dollar figures of the introduction come from the cited agencies' pages in their own currency
+and are not converted.
+
+\section{Reproducibility}\label{sec:repro}
+
+Everything in this report is regenerated by scripts of the repository from the dataset archive, whose SHA-256 digest is
+published with the dataset and checked by the cache builder before any image is read. Three environment variables name the
+roots: one for the training data, one for the datasets and one for the models, plus two for the archive and its cache;
+nothing in the repository carries a machine path.
+
+The ladder is run by one script that takes the training, data and models roots and an optional list of families, and by a second script
+for the feature-based methods. Both are idempotent: a method whose record exists is skipped. The default families are
+ResNet-50, MobileNetV3-Large, EfficientNet-B0, ConvNeXt-Tiny and the low-rank DINOv2 adaptation; the default feature-based methods are the nearest-centroid
+baseline, the DINOv2 linear probe, the random forest and the radial-basis SVM. The steps underneath are module commands of
+the data pipeline: building the cache from the archive, preparing the light-change set, extracting features, scoring the
+out-of-distribution families (with the texture set supplied separately), preparing and running the pretraining arms from the
+best ladder method, and running the sequence study from the best network. The data study runs as two commands, feature
+extraction and the study itself. The shipped application is rebuilt by the pipeline entry point, with an option to retrain; the
+lithology network must be trained before the benchmark re-exports it with the feature output.
+
+Software versions are pinned (Table~\ref{tab:software}); the random seeds are 0 to 2 for training and 20250413 for the
+lighting change, and the bootstrap uses a stated seed per comparison, so a rerun on the same hardware reproduces the records
+up to the non-determinism of the graphics libraries, which is not removed.
+
+\section{Conclusions}\label{sec:conclusions}
+
+% PLANNED: written after the results exist, from the records only: (1) what the corrected split showed about the published
+%   protocol (data-study numbers, already measured); (2) which method is best on the block folds and by how much, with its
+%   interval; (3) the outcome of each of the three hypotheses; (4) what the shipped application offers and what it does
+%   not; (5) the next measurement, naming what stays open. No sentence of this section may state a result not in a record.
 
 \appendices
-\section{Reproduction}\label{app:repro}
 
-The repository artifacts under \path{data/derived/} carry the lithology-classifier metrics (\path{cl-learned.json}:
-the network and baseline accuracy on the borehole-grouped split and the confusion matrix) and the
-out-of-distribution benchmark (\path{ood-bench.json}: the nine detectors, the resolution control, the label
-permutation null and the two real-core heads on DCID-7). They are produced by \path{train_litho.py} and
-\path{ood_bench.py} under \path{data-pipeline/pipeline/science/}; \path{fetch_dcid.py} in the same folder fetches the
-DCID-7 subset. The figure script under \path{manuscripts/corelog-vision/figures/} reads \path{cl.json} in the data
-folder beside it, a copy of those artifacts. The models are trained with PyTorch and exported to ONNX for the
-browser.
+\section{Contract summaries}\label{app:schemas}
 
+Table~\ref{tab:schema-ids} lists the schema identifier of each committed contract with the record it describes. The schemas
+are JSON Schema documents under the contracts directory of the repository, and the pipeline validates every record against
+its schema before it writes it. Section~\ref{sec:contracts} describes each contract in prose.
+
+\begin{table}[!t]
+\centering
+\caption{Schema identifiers of the committed contracts, the record each describes and the section of this report that describes it. The identifiers are the strings the records carry in their schema field.}
+\label{tab:schema-ids}
+\footnotesize
+\begin{tabular}{@{}p{1.9cm}p{3.6cm}p{1.6cm}@{}}
+\toprule
+Schema & Record & Section \\
+\midrule
+corelog.dcid-splits/v2 & Split of every image into folds and roles & \ref{sec:contract-splits} \\
+corelog.train-manifest/v1 & Training run provenance & \ref{sec:contract-manifest} \\
+corelog.ladder/v1 & Per-method, per-fold metrics & \ref{sec:contract-ladder} \\
+corelog.sequence/v1 & Contact localisation results & \ref{sec:contract-sequence} \\
+corelog.bs1/v1 & Pretraining arms and hypotheses & \ref{sec:contract-bs1} \\
+corelog.ood/v1 & Out-of-distribution scores & \ref{sec:contract-ood} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:schema-ids} gives the identifiers, and the remaining contracts, those of the browser model, the case manifest and trace, the real-image attribution
+and the detector statistics, are described in Section~\ref{sec:contracts} but have no schema file of their own at the time of writing; the contracts catalog marks the parity schema as still to be written.
+A consumer of the records therefore validates the six listed schemas mechanically and the others by the tests that read them. The version suffix of every identifier is part of
+the contract: a change that removes or renames a field raises the suffix, a change that adds an optional field does not, and a record with a suffix that the reader does not know is refused instead of being read as the nearest version.
+The split schema carries the suffix v2 in the catalog and in the schema file, and Table~\ref{tab:schema-ids} lists that identifier.
+
+
+
+Validation of a record happens at three points. The pipeline validates a record against its schema before it is written, so a stage cannot publish a
+file that violates its own contract. The tests of Section~\ref{sec:validation} read the committed records and assert the properties that a schema cannot express, such as the
+existence of every fold of every method. The page reads the records through typed loaders that refuse an unknown schema suffix. The three layers are
+redundant on purpose: the schema catches a malformed field, the tests catch a well-formed record that says something impossible, and the loaders catch a record that is
+valid but belongs to another version of the product. A change to any schema is made together with the change of its writer, its tests and the section of this report that describes it, so that the four never disagree about a field.
+
+\section{Hyperparameter grids}\label{app:grids}
+
+The grids searched by each family are fixed before any run and recorded in the training manifests. The feature-based support
+vector machine searches the penalty over $\{1, 10, 100\}$ and the kernel width as a scale in $\{0.3, 1, 3\}$ divided by the
+number of features, 64; the random forest uses 500 trees and a feature fraction of the square root or 0.3; the DINOv2 linear
+probe searches the inverse regularisation in $\{0.1, 1, 10\}$; the low-rank adaptation searches the learning rate in
+$\{3\!\times\!10^{-4}, 10^{-3}, 3\!\times\!10^{-3}\}$ with rank 8, scale 16 and dropout 0.1 on the query-key-value and projection
+matrices. The majority smoothing window is searched in $\{1, 3, 5, 7, 9, 13\}$ and the hidden Markov stay probability in
+$\{0.8, 0.9, 0.95, 0.98, 0.99\}$; the temporal network's boundary threshold is searched in $\{0.3, 0.4, 0.5, 0.6, 0.7\}$
+with a minimum gap of three windows. Every choice is made on the validation block of the first seed and kept for the other seeds.
+
+
+The grids are small by design. A grid that is large relative to the validation block lets the selection fit the noise of that block, so each family searches
+only the settings that the cited sources identify as the ones that matter for it: the penalty and the kernel width for the support vector machine, the feature fraction for the forest,
+the regularisation for a linear probe on frozen features, and the learning rate for the networks. The learning rate is the one setting that the shared recipe does not fix,
+because the same value cannot suit a backbone fine-tuned end to end, a low-rank adaptation and a head trained on frozen features, and the three differ by an order of magnitude or more in the values that work. Every other setting is fixed once, in Section~\ref{sec:m-recipe}, and applied to every network
+alike, so that a difference between two networks is not a difference of tuning effort.
+
+The selection protocol is the one of Algorithm~\ref{alg:select}. For each family, variant and split the grid is run on the first seed, the setting with the best
+macro-F1 on the validation block is kept, and the remaining seeds are run with that setting only. A setting at the edge of its grid is reported as such in the record, because
+an optimum at an edge means that the grid did not bracket the best value and the reported number is a lower bound on what the family could reach; the calibration temperature carries the same flag when it
+reaches the bracket of Equation~\ref{eq:temperature}. No setting is chosen on the test block of any fold, and no test image enters any statistic that selects a setting.
 \balance
-
-\begin{thebibliography}{00}
-
-\bibitem{krizhevsky} A.~Krizhevsky, I.~Sutskever, and G.~E. Hinton, ``ImageNet classification with deep
-convolutional neural networks,'' \emph{Communications of the ACM}, vol.~60, no.~6, pp.~84--90, 2017.
-doi:10.1145/3065386.
-
-\bibitem{he} K.~He, X.~Zhang, S.~Ren, and J.~Sun, ``Deep residual learning for image recognition,'' in \emph{Proc.
-IEEE Conf. Computer Vision and Pattern Recognition (CVPR)}, 2016, pp.~770--778. doi:10.1109/CVPR.2016.90.
-
-\bibitem{howard} A.~Howard \emph{et al.}, ``Searching for MobileNetV3,'' in \emph{Proc. IEEE/CVF Int. Conf.
-Computer Vision (ICCV)}, 2019, pp.~1314--1324. arXiv:1905.02244.
-
-\bibitem{alzubaidi} F.~Alzubaidi, P.~Mostaghimi, P.~Swietojanski, S.~R. Clark, and R.~T. Armstrong, ``Automated
-lithology classification from drill core images using convolutional neural networks,'' \emph{Journal of Petroleum
-Science and Engineering}, vol.~197, art.~107933, 2021. doi:10.1016/j.petrol.2020.107933.
-
-\bibitem{fu} D.~Fu \emph{et al.}, ``Deep learning based lithology classification of drill core images,'' \emph{PLOS
-ONE}, vol.~17, no.~7, art.~e0270826, 2022. doi:10.1371/journal.pone.0270826.
-
-\bibitem{dcid} J.-Y. Li \emph{et al.}, ``A large-scale, high-quality dataset for lithology identification:
-Construction and applications,'' \emph{Petroleum Science}, vol.~22, no.~8, pp.~3207--3228, 2025.
-doi:10.1016/j.petsci.2025.04.013.
-
-\bibitem{hendrycks} D.~Hendrycks and K.~Gimpel, ``A baseline for detecting misclassified and out-of-distribution
-examples in neural networks,'' in \emph{Int. Conf. Learning Representations (ICLR)}, 2017. arXiv:1610.02136.
-
-\bibitem{lee} K.~Lee, K.~Lee, H.~Lee, and J.~Shin, ``A simple unified framework for detecting out-of-distribution
-samples and adversarial attacks,'' in \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2018.
-arXiv:1807.03888.
-
-\bibitem{liu} W.~Liu, X.~Wang, J.~Owens, and Y.~Li, ``Energy-based out-of-distribution detection,'' in
-\emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2020. arXiv:2010.03759.
-
-\bibitem{sun} Y.~Sun, Y.~Ming, X.~Zhu, and Y.~Li, ``Out-of-distribution detection with deep nearest neighbors,'' in
-\emph{Proc. Int. Conf. Machine Learning (ICML)}, 2022. arXiv:2204.06507.
-
-\end{thebibliography}
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
 
 \end{document}

@@ -1,0 +1,940 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[hidelinks]{hyperref}
+\usepackage{orcidlink}
+\usepackage{balance}
+
+\graphicspath{{../figures/}}
+
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.75}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.80}
+
+% IEEEtran hard-codes an em-dash after the abstract and index-terms names; the CAOS
+% content standard (ADR-0067) excludes em-dashes, so the separator is a full stop.
+\makeatletter
+\def\abstract{\normalfont
+    \if@twocolumn
+      \@IEEEabskeysecsize\bfseries\textit{\abstractname}.\ \relax
+    \else
+      \bgroup\par\addvspace{0.5\baselineskip}\centering\vspace{-1.78ex}\@IEEEabskeysecsize\textbf{\abstractname}\par\addvspace{0.5\baselineskip}\egroup\quotation\@IEEEabskeysecsize
+    \fi\@IEEEgobbleleadPARNLSP}
+\def\IEEEkeywords{\normalfont
+    \if@twocolumn
+      \@IEEEabskeysecsize\bfseries\textit{\IEEEkeywordsname}.\ \relax
+    \else
+      \bgroup\par\addvspace{0.5\baselineskip}\centering\@IEEEabskeysecsize\textbf{\IEEEkeywordsname}\par\addvspace{0.5\baselineskip}\egroup\quotation\@IEEEabskeysecsize
+    \fi\@IEEEgobbleleadPARNLSP}
+\makeatother
+
+% Page-1 header block (conventions/manuscript-header-standard.md). The four document
+% macros are set by the publishing tool when the version DOI is reserved; until then both
+% DOIs hold the placeholder of the header standard.
+\newcommand{\doctype}{Preprint}
+\newcommand{\docversion}{v1.0}
+\newcommand{\docdate}{18 December 2026}
+\newcommand{\versiondoi}{10.5281/zenodo.NNNNNNNN}
+\newcommand{\conceptdoi}{10.5281/zenodo.NNNNNNNN}
+\newcommand{\docrepo}{github.com/fsantibanezleal/CAOS\_CoreLog}
+\newcommand{\headerblock}{%
+\begin{center}
+\fbox{\parbox{0.94\textwidth}{\small\raggedright
+\textbf{\doctype} \quad$\cdot$\quad \docversion, \docdate \quad$\cdot$\quad Licence CC BY 4.0\\[2pt]
+CAOS open-research programme \quad$\cdot$\quad CAOS\_CoreLog, lithology from drill-core imagery\\[2pt]
+Version DOI \href{https://doi.org/\versiondoi}{\texttt{\versiondoi}} \quad$\cdot$\quad
+concept DOI (always latest) \href{https://doi.org/\conceptdoi}{\texttt{\conceptdoi}}\\[2pt]
+Not peer reviewed. Source code, data and computational records: \href{https://\docrepo}{\texttt{\docrepo}}
+}}
+\end{center}}
+
+% Notation shared by the method, theory and experimental sections.
+\newcommand{\Fs}{F_{\mathrm{s}}}
+\newcommand{\Ft}{F_{\mathrm{t}}}
+\newcommand{\Cs}{C_{\mathrm{s}}}
+\newcommand{\Ct}{C_{\mathrm{t}}}
+\newcommand{\Lcoral}{\mathcal{L}_{\mathrm{CORAL}}}
+\newcommand{\Lce}{\mathcal{L}_{\mathrm{CE}}}
+\newcommand{\Fone}{\mathrm{F1}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newtheorem{proposition}{Proposition}
+\newtheorem{conjecture}{Conjecture}
+
+\begin{document}
+
+\title{Defect-Calibrated Generator Pretraining with Correlation Alignment\\ for Drill-Core Lithology Classification}
+
+\author{Felipe~Santib\'a\~nez-Leal~\orcidlink{0000-0002-0150-3246}%
+\thanks{F. Santib\'a\~nez-Leal is with the CAOS open-research programme, Santiago, Chile
+(e-mail: fsantibanez@gmail.com; ORCID 0000-0002-0150-3246).}%
+\thanks{Code and computational records (MIT) at
+\url{https://github.com/fsantibanezleal/CAOS_CoreLog}.}}
+
+% The leading {} lets IEEEtran's \MakeUppercase reach \doctype, so the whole head is set in capitals.
+\markboth{{}\doctype\ \docversion, 2026}%
+{Santib\'a\~nez-Leal: Defect-calibrated generator pretraining with correlation alignment}
+
+\IEEEaftertitletext{\vspace{-0.6\baselineskip}\headerblock\vspace{0.2\baselineskip}}
+
+\maketitle
+
+% TITLE RULE (conventions/manuscript-content-bar.md section 7): the title above states only the method and the task.
+% It is re-derived from the results (Results section) before publication, and the title of coverage.json,
+% product.json and the repository are changed in the same edit.
+
+\begin{abstract}
+Classifying the lithology of drill core from tray photographs needs labelled crops, which are scarce and tied to one
+acquisition setup. A procedural core generator supplies unlimited labelled images, but crops drawn from hand-set
+appearance ranges differ from photographs in colour, texture scale, sharpness, shading and marks. We propose
+defect-calibrated generator pretraining with correlation alignment. Each generated crop takes the appearance of a real
+crop of its class, measured as a vector of ten statistics on the clean training crops or, with the share of the defect
+set, on a published set of defective crops. A network is pretrained on $2{,}000$ generated crops per class with a
+cross-entropy loss plus the correlation alignment loss on penultimate features against unlabelled real crops, then
+fine-tuned with $0$, $10$, $100$, $1{,}000$ or all labelled real crops per class. On the seven-class Drill Core Image
+Dataset we test whether the method raises macro-F1 over an ImageNet-initialised network at $10$ or $100$ labels per
+class, and whether its accuracy falls less under a lighting change and on a defect test set than that of the strongest
+fully supervised network. Three ablations separate calibration from alignment. We state the claim against the
+closest published works, which combine the parts in other domains, and derive a bound that links the alignment loss to a
+Wasserstein distance between feature distributions. % PLANNED: one sentence with the result of the label-count curve (macro-F1 gain with its 95 percent
+% interval at k = 10 and k = 100, from data/derived/ladder/bs1.json, keys macro_f1_gain_over_imagenet.cal_coral.10 and
+% .100, fields diff, lo, hi) and one with the robustness outcome (keys h1b.light and h1b.defect). Kept out until the
+% record exists; the abstract must stay between 150 and 250 words after the sentences are added.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Drill-core logging, lithology classification, procedural data generation, domain adaptation, correlation alignment,
+few-label fine-tuning, block cross-validation.
+\end{IEEEkeywords}
+
+\section{Introduction}\label{sec:intro}
+
+\IEEEPARstart{L}{ogging} drill core means reading each tray and naming the rock at each depth interval, a task
+that takes a geologist hours per hole and whose consistency depends on the logger. Its scale is set by drilling
+volume: Australia drilled $10{,}659{,}000$ m in 2025, $11.4$ percent more than in 2024~\cite{ga2025drilling}, and
+Chile's exploration budget reached USD $874.7$ million in the same year, of which $51.4$ percent ($449.3$ million)
+was spent inside operating mines~\cite{cochilco2025}. Every tray is photographed, so computer vision can propose the
+log from the photographs, and convolutional networks do it well when labelled crops are plentiful~\cite{alzubaidi2021,fu2022,li2025dcid}.
+Labelled crops are not plentiful at a new site. A mine that wants to adopt a lithology classifier holds photographs
+under its own lighting, tray, camera and defects, labels for a few crops at most, and no budget to label thousands.
+
+Two routes reduce the label demand. The first starts the network from weights trained on ImageNet, which transfers
+well to many tasks~\cite{kornblith2018} though not to all~\cite{raghu2019transfusion}. The second trains on synthetic
+images whose labels are free. A procedural generator can render unlimited labelled core, but a network trained only
+on generated crops reaches $88.8$ percent on real DCID crops with a linear head, against $99.2$ percent for a head
+over frozen ImageNet features, in an earlier report of this work whose two heads also differ in backbone and input
+resolution~\cite{santibanez2026corelog}. The generated crops are drawn from ranges chosen by hand, and nothing ties
+those ranges to what the real photographs contain. Domain randomisation widens the ranges until the real domain falls
+inside them~\cite{tobin2017dr,tremblay2018dr}, which costs capacity and gives no guarantee, and the real images carry
+defects (fractures, missing sections, dark marks, shadows) that hand-set ranges rarely cover.
+
+We propose to measure the target instead. The method of this paper, defect-calibrated generator pretraining with
+correlation alignment, measures ten appearance statistics on every real training crop of a fold and on a published
+set of defective crops, renders each synthetic crop from one measured vector of its class, pretrains a network on the
+rendered crops while a correlation alignment loss pulls the penultimate feature covariance of the rendered crops
+towards that of unlabelled real crops, and fine-tunes the network on $k$ labelled real crops per class. Calibration
+changes what the generator draws; alignment changes what the network encodes; the two are separable, so the study
+includes the three ablations that remove either part or both.
+
+The parts of the method exist separately. Meta-Sim adapts a scene generator to a real distribution~\cite{kar2019metasim},
+offline domain randomisation fits randomisation ranges to real data~\cite{tiboni2023dropo,fickinger2025odr}, SynSection
+pretrains a rock-image classifier on rule-based synthetic thin sections~\cite{ransinangue2025synsection}, and correlation
+alignment adapts synthetic features to real ones~\cite{sun2015coral,sun2016deepcoral}. We do not claim any part as new.
+The claim is the combination on core-tray photographs, with a measured contribution for each part, a learning curve over
+label counts, and a robustness test under a lighting change and a defect set. Among the works we could read, none fits
+the generator to the target dataset's own crops and defect images, aligns features with correlation alignment, and
+reports a label-count curve on core photographs; most of them were read at the level of their abstracts, and the
+statement does not extend to literature we did not reach.
+
+The contributions are:
+\begin{enumerate}
+\item A measurement procedure that reduces a real crop to a vector of ten appearance statistics, with the equation for
+each, and a generator that renders a crop from such a vector (Section~\ref{sec:method}).
+\item A pretraining and fine-tuning protocol with correlation alignment on penultimate features, five arms (the
+proposed method and four references), and five label counts per class (Section~\ref{sec:method}).
+\item A bound that relates the alignment loss to the squared Wasserstein distance between Gaussian surrogates of the
+feature distributions, with the conditions under which it holds and the evidence for the part it cannot prove
+(Section~\ref{sec:theory}).
+\item An experimental design on the seven-class Drill Core Image Dataset~\cite{li2025dcid} with contiguous-block folds, a
+guard, paired bootstrap intervals, three ablation contrasts, and two hypotheses stated before the runs
+(Section~\ref{sec:design}).
+\end{enumerate}
+Section~\ref{sec:related} places the method among the published works, Section~\ref{sec:problem} states the problem,
+and Sections~\ref{sec:limits} and~\ref{sec:repro} give the limits and the commands that rebuild every number.
+% PLANNED: one closing sentence of the Introduction with the main measured result (label count, gain, interval),
+% written from data/derived/ladder/bs1.json after the runs end.
+
+\section{Related Work}\label{sec:related}
+
+The method draws on six bodies of work. We group them by what each assumes, what it provides, and where it stops
+short of the problem of this paper.
+
+\subsection{Domain randomisation and procedural data}
+
+Domain randomisation trains on simulated images whose rendering is randomised, so that the real world appears to the
+model as one more variation; with non-realistic random textures it produced a real-world object detector accurate to
+$1.5$ cm~\cite{tobin2017dr}. Randomising lighting, pose and object textures in non-realistic ways and then fine-tuning
+on real data gave a detector that beat training on real data alone~\cite{tremblay2018dr}. For segmentation, global and
+local texture randomisation targets the texture part of the synthetic-to-real gap~\cite{peng2021texture}. Procedural
+images can also carry representation learning alone: images from random noise processes train a contrastive learner
+without any real image~\cite{baradad2021noise}, and a set of $21{,}000$ short programs reduces the gap between
+pretraining on real and on procedural images by $38$ percent~\cite{baradad2022programs}. These works fix the
+randomisation ranges by design or by search over a validation task. None ties the ranges to measurements of the target
+images, which is the step this paper adds, and none addresses lithology.
+
+\subsection{Fitting the generator to real data}
+
+A smaller body of work adapts the generator to the real distribution. Meta-Sim edits the attributes of a scene
+grammar so that rendered data matches a real target distribution, with an optional task-driven objective~\cite{kar2019metasim}.
+In robotics, SimOpt adapts the simulation parameter distribution with a few real roll-outs~\cite{chebotar2018simopt},
+DROPO fits the randomisation distribution to offline real data by maximum likelihood~\cite{tiboni2023dropo}, and the
+statistical analysis of that family casts offline domain randomisation as maximum-likelihood estimation over a
+parametric simulator family~\cite{fickinger2025odr}. These methods fit simulator parameters through a learned or
+optimised adapter, in settings of scene graphs or robot dynamics. Our calibration needs no adapter: it measures
+ten statistics on each real crop, so the empirical joint distribution of colour, contrast and texture is the sampling
+distribution. The price is that the generator must be able to reproduce the measured statistics, which Section~\ref{sec:method}
+tests by measuring the rendered crops. Among the works we read, none evaluates the idea on photographs of rock.
+
+\subsection{Synthetic data for rocks and minerals}
+
+In geoscience the use of synthetic images is recent. SynSection renders carbonate thin sections from sedimentological
+rules, pretrains on $100{,}000$ synthetic pairs and fine-tunes on real images, reporting a gain of $7.2$ percent and a
+top accuracy of $94.9$ percent~\cite{ransinangue2025synsection}. PetroGAN generates thin-section images with StyleGAN2
+trained on $10{,}070$ images and reaches a Fr\'echet Inception Distance of $12.49$, without testing classifiers trained
+on its output~\cite{ferreira2022petrogan}. Parametric jointed-rock images, pretrained on and then fine-tuned on real
+images, support joint-trace mapping when real data are scarce, and fine-tuning is the more robust choice when real
+labels are noisy~\cite{chiu2026joints}. A neural network trained on synthetic X-ray tomography of pyrite with
+adversarial domain adaptation performs best when real data are added~\cite{neelakantan2024pyrite}. All four work on
+thin sections, tomography or fracture traces, none fits the generator to measured statistics of the target, and none
+reports a label-count curve on core-tray photographs. The common thread is a generator designed from domain rules or learned from images, whose output is judged by realism or by a downstream task and not fitted to the measured statistics of the target images.
+
+\subsection{Domain adaptation and correlation alignment}
+
+Correlation alignment (CORAL) minimises domain shift by aligning the second-order statistics of source and target
+features without target labels, with a linear transformation of the source features~\cite{sun2015coral,sun2016chapter}.
+Deep CORAL extends it to a nonlinear transformation learned in the network, by adding to the classification loss a
+term that aligns the correlations of layer activations~\cite{sun2016deepcoral}; this is the loss we use. Adversarial
+alignment learns domain-invariant features with a gradient reversal layer~\cite{ganin2015dann}. For synthetic-to-real
+transfer, a generative network can synthesise images whose low-level statistics match real ones, which lowers the
+discrepancy in feature space~\cite{peng2017dgcan}. The generalisation theory of learning from different domains bounds
+the target error by the source error, a divergence between the two domains and the error of the best joint
+hypothesis~\cite{bendavid2010}; Section~\ref{sec:theory} uses it. These methods assume a given source domain. Here the
+source domain is itself the object we shape, which is the reason to combine calibration with alignment instead of
+choosing one.
+
+\subsection{ImageNet initialisation, self-supervised features and few-label fine-tuning}
+
+ImageNet weights, for residual networks~\cite{he2016resnet} and their successors, are the default initialisation. Across $16$ networks and $12$ datasets, ImageNet accuracy correlates
+with transfer accuracy at $r = 0.99$ for fixed features and $0.96$ for fine-tuning~\cite{kornblith2018}, while for
+medical imaging transfer gives little benefit and lightweight models match ImageNet architectures~\cite{raghu2019transfusion}.
+Our backbone is MobileNetV3-Large~\cite{howard2019mnv3}, the browser candidate of the product, in the ImageNet-trained
+form that serves as the reference arm. Self-supervised features trained on curated data transfer without
+fine-tuning~\cite{oquab2023dinov2}, and a DINOv2 model has been evaluated on computed-tomography images of
+rocks~\cite{brondolo2024dino}. Fine-tuning on a small set of real images after synthetic pretraining is the practice of the
+works in the first and third groups above~\cite{tremblay2018dr,ransinangue2025synsection,chiu2026joints}. The question
+that the label-count curve of this paper answers is how many real labels per class the pretraining replaces. The proposed method keeps the ImageNet initialisation underneath: every arm starts from the same weights, and the generated crops and the alignment loss are added on top of it, so the comparison with the ImageNet arm isolates what the added pretraining contributes.
+
+\subsection{Rock and core image classification}
+
+Classification of core photographs began with convolutional networks on borehole crops. A study of $76{,}500$ crops from
+$28$ boreholes compared ResNet, Inception and ResNeXt networks~\cite{alzubaidi2021}; GoogLeNet, ResNet and VGG reached up
+to $95$ percent on a validation set of core photographs~\cite{baraboshkin2019}; a fine-tuned ResNeSt-50 reached $99.60$ percent
+on ten lithologies, with a random image-level split of $15{,}000$ crops from $18$ boreholes~\cite{fu2022}. A hybrid
+vision transformer with central-difference convolutions beats the second-best method by $8$ percent on whole carbonate
+images and the best convolutional network by at least $24$ percent on patches, balanced accuracy~\cite{cruz2026lithovision}.
+Sliding windows along depth over core photographs predict lithology at centimetre scale, with bed boundaries as a byproduct
+that are not always predicted accurately~\cite{martin2021}. The dataset we use, DCID, holds $35{,}000$ crops of $512 \times 512$
+pixels in seven classes and as many in $35$ classes, cut from tray scans of South Australian wells and labelled by depth
+interval~\cite{li2025dcid}. Its article trains six networks from scratch at $32 \times 32$ pixels and reports, for the seven-class variant on
+its own split, accuracies of $0.996$ to $0.997$ for four convolutional networks and $0.987$ and $0.989$ for a vision
+transformer and an MLP-Mixer.
+
+\subsection{Robustness to lighting and acquisition defects, and the evaluation of leakage}
+
+The DCID article adds defects to crops (fractures, missing sections, marks, impurities) and changes brightness, contrast,
+saturation and hue. With $40$ percent defects the six networks reach $0.970$ to $0.992$ on the seven-class variant and
+$0.912$ to $0.960$ on the $35$-class variant, and under the combined lighting change the article reports $0.810$ and
+$0.647$ for the two variants, against $0.996$ and $0.981$ without it~\cite{li2025dcid}. Benchmarks of common corruptions show that
+corruption robustness changed little from AlexNet-class to ResNet-class classifiers~\cite{hendrycks2019corruptions}.
+Reported accuracy also depends on how the test set is drawn: near-duplicates between training and test sets lowered
+the accuracy of CIFAR classifiers by $9$ to $14$ percent when removed~\cite{barz2019duplicates}, tiles of one subject on both
+sides inflated performance by up to $41$ percent in pathology~\cite{bussola2019tiles}, and block validation is advised
+wherever dependence exists~\cite{roberts2017}. Section~\ref{sec:design} applies that evidence: DCID's published split puts
+neighbouring crops of one core on both sides, so every result is reported on contiguous blocks with a guard.
+
+\subsection{Where the proposed method stands}
+
+Relative to the works above, the method differs in three testable ways: the generator is fitted to statistics measured
+on the target dataset's own crops and defect images by a recorded procedure; the fitted generator is combined with
+correlation alignment on penultimate features; and the combination is evaluated by a label-count curve with ablations
+on core-tray photographs. The closest works are SynSection for the pretrain-then-fine-tune pattern on rock
+images~\cite{ransinangue2025synsection}, Meta-Sim and offline domain randomisation for fitting the generator to real
+data~\cite{kar2019metasim,tiboni2023dropo}, and generative correlation alignment for the synthetic-to-real
+step~\cite{peng2017dgcan}. We therefore describe the method as a combination of published parts and measure the share of each. The limits are as clear: the parts are not new, the generator is built for seven classes of one dataset, and the claim rests on measurements on that dataset. A positive outcome supports the method for sites that can measure their own crops; a negative outcome is reported with the same interval and shows how far an ImageNet-initialised network already goes with few labels.
+
+\section{Problem Formulation}\label{sec:problem}
+
+\subsection{Data, folds and the shift to be bridged}
+
+A crop is an RGB image $x \in \{0,\dots,255\}^{n \times n \times 3}$ with $n = 224$ pixels, resized once from the
+$512 \times 512$ photograph of the Drill Core Image Dataset (DCID) by bicubic interpolation. Each crop has a label
+$y \in \{1,\dots,C\}$ with $C = 7$ lithologies (red sandstone, light sandstone, gray siltstone, mudstone, granite,
+basalt and marble), assigned to every crop of a depth interval from the geologist's description of that
+interval~\cite{li2025dcid}. The data study of Section~\ref{sec:design} orders each class along its source sequence and cuts it
+into five folds. For fold $f$ the training side $\mathcal{T}_f$ holds crops with labels, the test side
+$\mathcal{E}_f$ holds crops that lie farther than a guard from every training crop, and a validation block taken from the
+training side chooses learning rates. The defect set $\mathcal{N}$ is a separate collection of $14{,}000$ photographs of
+the same seven classes with fractures, missing sections, dark marks and impurities; it has a published training side
+$\mathcal{N}^{\mathrm{tr}}$ and a published test side $\mathcal{N}^{\mathrm{te}}$.
+
+Let $p_{\mathrm{s}}$ be the distribution of generated crops and $p_{\mathrm{t}}$ the distribution of real crops. The
+generator reproduces the class-conditional structure of a rock (bedded, laminated, massive, granular, vesicular or
+veined texture) but not the sensor, the light or the damage of a photograph, so $p_{\mathrm{s}} \neq p_{\mathrm{t}}$. Two
+test conditions probe the part of that gap that matters at a new site: the combined lighting change, a random brightness,
+contrast and saturation factor in $[0.5, 1.5]$ and a hue shift in $[-0.1, 0.1]$ applied to every test crop, and the
+defect test side $\mathcal{N}^{\mathrm{te}}$.
+
+\subsection{The learning problem}
+
+The learner receives a network $h_\theta : x \mapsto (z, f)$ that returns class logits $z \in \R^C$ and a penultimate
+feature $f \in \R^d$, a generator $G$ that renders labelled crops, the unlabelled crops $\mathcal{U}_f$ of the training
+side (their labels are never read), and $k$ labelled crops per class $\mathcal{L}_{f,s}(k) \subset \mathcal{T}_f$, drawn
+with seed $s$. It returns parameters $\hat\theta$. The quantities of interest are the macro-averaged F1 score on the test side and the
+accuracy under each condition $c \in \{\mathrm{clean}, \mathrm{light}, \mathrm{defect}\}$:
+\begin{align}
+\Fone_{\mathrm{macro}} &= \frac{1}{C}\sum_{j=1}^{C} \frac{2\,P_j R_j}{P_j + R_j}, \label{eq:macrof1}\\
+\mathrm{acc}_c &= \frac{1}{|\mathcal{E}_c|}\sum_{(x,y)\in\mathcal{E}_c} \mathbb{1}\big[\arg\max_j z_j(x;\hat\theta) = y\big], \label{eq:acc}
+\end{align}
+where $P_j$ and $R_j$ are the precision and recall of class $j$ on the clean test side, and $\mathcal{E}_{\mathrm{clean}} =
+\mathcal{E}_f$, $\mathcal{E}_{\mathrm{light}}$ holds the same crops after the lighting change, and $\mathcal{E}_{\mathrm{defect}} =
+\mathcal{N}^{\mathrm{te}}$. The design question is not the value of either quantity but its dependence on $k$ and on the
+pretraining that precedes fine-tuning. The learner is judged by what it returns, not by how it is trained: the labels of the unlabelled crops are never read, the test side and the defect test side never enter the measurement or the training, and the only knobs that depend on labels are the learning rate, chosen on the validation block, and the count $k$ itself. The quantity is reported per label count, so that the curve and not one point answers whether pretraining substitutes for labels.
+
+\subsection{Assumptions and where each comes from}
+
+Five assumptions bound the claims. The labels propagate from depth intervals to crops, so a crop that straddles a
+contact carries the label of its interval and a few labels are wrong by construction; the label noise is common to all arms. The
+source order of the crops is inferred from the file index, which the publisher does not document; the data study shows the
+inference holds for the alignment statistics but does not prove which tray a crop came from. The texture family of each class
+is assigned by hand from the descriptions in the DCID article, a modelling choice that the appearance vector cannot
+correct. The ten appearance statistics are assumed to carry the part of the real appearance that the network needs; this is what
+the ablation without alignment tests. The calibration reads the training side of a fold and the published training side of the
+defect set only, so no crop that is scored has contributed a measurement.
+
+\subsection{Notation}
+
+The measurement symbols describe one crop, the generator symbols describe the distribution that crops are drawn from, and the alignment symbols describe batches of features. A subscript s marks the generated side and a subscript t the real side; a hat marks an estimate from a sample. The same letters name the measurement of a real crop and the target of the renderer, because the renderer is built to return a crop whose measurement equals its target. Sets are in calligraphic type, vectors in lower case and matrices in upper case. Table~\ref{tab:notation} collects the symbols used from here on, with units where they apply. Pixel values are on the
+$0$ to $255$ scale, lengths in pixels, and the feature dimension $d$ is the size of the pooled output of the backbone.
+
+\begin{table}[!t]
+\caption{Notation. Symbols of the measurement, the generator, the alignment loss and the evaluation, with their meaning
+and unit. Pixel intensities are on the 0 to 255 scale; the crop side is $n = 224$ pixels; $k$ counts labelled real crops per class.}
+\label{tab:notation}
+\centering\small
+\begin{tabular}{@{}p{0.15\columnwidth}p{0.52\columnwidth}p{0.16\columnwidth}@{}}
+\toprule
+Symbol & Meaning & Unit \\
+\midrule
+$C$, $n$ & number of classes (7); crop side & 1; px \\
+$Y$ & luma $0.299R + 0.587G + 0.114B$ of a crop & intensity \\
+$\bar R,\bar G,\bar B$ & mean colour of a crop & intensity \\
+$\sigma_Y$ & contrast: standard deviation of luma & intensity \\
+$\ell$ & correlation length of luma & px \\
+$\kappa$, $\theta$ & banding coherence and direction & 1; rad \\
+$s$ & sharpness: $\mathrm{Var}(\Delta Y)/\mathrm{Var}(Y)$ & 1 \\
+$a$ & shading: plane gradient over mean luma & 1 \\
+$m$ & marks: share of dark pixels & 1 \\
+$v$ & appearance vector of ten fields & mixed \\
+$\pi_{\mathrm d}$ & share of defect vectors in the sampling mixture & 1 \\
+$F_{\mathrm s}, F_{\mathrm t}$ & penultimate features of a generated and of a real batch, $b \times d$ & 1 \\
+$C_{\mathrm s}, C_{\mathrm t}$ & feature covariances of the two batches, $d \times d$ & 1 \\
+$\lambda$ & weight of the alignment loss (1) & 1 \\
+$k$ & labelled real crops per class & 1 \\
+$\Delta(k)$ & macro-F1 difference of an arm and the ImageNet arm & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Proposed Method}\label{sec:method}
+
+\subsection{Overview and the five arms}\label{sec:overview}
+
+The method has three stages. A measurement stage reduces every real training crop of a fold, and every crop of the defect
+set's published training side, to an appearance vector. A generation stage renders $2{,}000$ labelled crops per class, each from one
+measured vector of its class. A training stage pretrains the network on the rendered crops with a cross-entropy loss and,
+for the arms that align, the correlation alignment loss to unlabelled real crops, then fine-tunes on $k$ labelled real crops
+per class. Calibration and alignment are independent switches, so five arms share one protocol
+(Table~\ref{tab:arms}): the ImageNet reference with no pretraining, the proposed method with both switches on, and
+three ablations.
+
+\begin{table}[!t]
+\caption{The five arms. Each arm starts from the same ImageNet-trained MobileNetV3-Large weights; the columns give the
+source of its $2{,}000$ generated crops per class (none, measured vectors or hand-set ranges), whether the correlation alignment loss acts during pretraining,
+and what the arm isolates. The ImageNet arm has no pretraining and is not run at $k = 0$.}
+\label{tab:arms}
+\centering\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\columnwidth}>{\raggedright\arraybackslash}p{0.14\columnwidth}>{\raggedright\arraybackslash}p{0.11\columnwidth}>{\raggedright\arraybackslash}p{0.24\columnwidth}@{}}
+\toprule
+Arm & Source & Align & What it isolates \\
+\midrule
+ImageNet & none & no & the reference initialisation \\
+Calibrated, aligned & measured & yes & the proposed method \\
+Calibrated & measured & no & calibration without alignment \\
+Uncalibrated, aligned & hand-set & yes & alignment without calibration \\
+Uncalibrated & hand-set & no & pretraining on generated crops alone \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The appearance vector and its measurement}\label{sec:measure}
+
+An appearance vector $v \in \R^{10}$ holds the ten fields of Table~\ref{tab:fields}. With luma
+\begin{equation}
+Y = 0.299\,R + 0.587\,G + 0.114\,B \quad \text{over the } n \times n \text{ crop}, \label{eq:luma}
+\end{equation}
+the first four fields are the mean colour $(\bar R, \bar G, \bar B)$ and the contrast $\sigma_Y$, the standard deviation of
+$Y$. The correlation length $\ell$ is read from the autocorrelation of the mean-removed luma, which the Wiener-Khinchin
+relation gives from the power spectrum, radially averaged over lag vectors $\mathbf{r}$:
+\begin{equation}
+\begin{split}
+\rho(\mathbf{r}) &= \frac{\mathcal{F}^{-1}\{|\mathcal{F}\{Y-\bar Y\}|^2\}(\mathbf{r})}{\mathcal{F}^{-1}\{|\mathcal{F}\{Y-\bar Y\}|^2\}(\mathbf{0})},\\
+\ell &= \min\{\, r : \langle \rho \rangle_{|\mathbf{r}| = r} < \tfrac12 \,\}.
+\end{split} \label{eq:corrlen}
+\end{equation}
+A crop of constant luma gets $\ell = n$, and a profile that never falls below one half gets $\ell = n/2$. The banding strength
+and direction come from the structure tensor of the luma gradient summed over the crop, $J = \sum (\nabla Y)(\nabla Y)^\top$,
+with eigenvalues $\lambda_1 \ge \lambda_2$:
+\begin{equation}
+\kappa = \frac{\lambda_1 - \lambda_2}{\lambda_1 + \lambda_2}, \qquad
+\theta = \tfrac12 \operatorname{atan2}\!\big(2J_{xy},\, J_{xx} - J_{yy}\big). \label{eq:structure}
+\end{equation}
+The coherence $\kappa$ is $0$ for isotropic texture and $1$ for perfectly oriented bands; $\theta$ is the gradient direction, so
+bands run across it. The remaining three fields are the sharpness, the shading and the marks:
+\begin{align}
+s &= \frac{\mathrm{Var}(\Delta Y)}{\mathrm{Var}(Y)}, \qquad
+a = \frac{\lVert (\beta_u, \beta_v) \rVert_2}{\bar Y}, \label{eq:sharpshade}\\
+m &= \frac{1}{n^2}\,\big|\{(i,j) : Y_{ij} < \tau_c\}\big|, \label{eq:marks}
+\end{align}
+where $\Delta$ is the four-neighbour Laplacian over the interior pixels, $(\beta_u, \beta_v, \beta_0)$ is the least-squares
+plane $Y \approx \beta_u u + \beta_v v + \beta_0$ over the crop's coordinates normalised to $[-\tfrac12, \tfrac12]$, and $\tau_c$
+is the first percentile of the pooled luma of $200$ clean training crops of class $c$ drawn at random with the fold index as seed.
+The sharpness is scale-free, which keeps it comparable across crops of different contrast.
+
+\begin{table}[!t]
+\caption{The ten fields of the appearance vector, in the order the measurement writes them and the renderer reads them. Fields are
+measured on the 224-pixel crops of the cache; the unit column gives the scale a value is on.}
+\label{tab:fields}
+\centering\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.09\columnwidth}>{\raggedright\arraybackslash}p{0.17\columnwidth}>{\raggedright\arraybackslash}p{0.38\columnwidth}>{\raggedright\arraybackslash}p{0.12\columnwidth}@{}}
+\toprule
+Index & Field & Definition & Unit \\
+\midrule
+1--3 & mean colour & mean of each RGB channel & 0--255 \\
+4 & contrast & standard deviation of luma, $\sigma_Y$ & 0--255 \\
+5 & scale & correlation length of luma, $\ell$ & px \\
+6 & coherence & structure-tensor anisotropy, $\kappa$ & 0--1 \\
+7 & angle & gradient direction, $\theta$ & rad \\
+8 & sharpness & variance ratio of Laplacian to luma, $s$ & 1 \\
+9 & shading & plane gradient over mean luma, $a$ & 1 \\
+10 & marks & share of pixels below $\tau_c$, $m$ & 0--1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The measurement is part of the method and is written, for each fold, as a record of the vectors of every class from the clean
+training crops and from the defect crops, the threshold $\tau_c$ of every class and the share of defect vectors. It reads no
+test-side crop and no crop of the defect set's published test side, which is where robustness is scored. The defect images
+whose bytes equal a base image are left out of the measurement as they are out of the defect test, because they are clean
+crops that arrived through the defect folder.
+
+\subsection{Calibrated sampling of the generator}\label{sec:sampling}
+
+Each generated crop of class $c$ takes one measured vector of that class, drawn at random. The generator therefore samples the
+empirical joint distribution of the ten fields and keeps the correlations between colour, contrast and texture that a product
+of marginal ranges would lose. With $\mathcal{V}_c^{\mathrm{clean}}$ the vectors of the fold's clean training crops of class $c$ and
+$\mathcal{V}_c^{\mathrm{def}}$ those of the defect crops, the vector of a generated crop is
+\begin{equation}
+\begin{split}
+v &\sim \begin{cases}
+\mathrm{Unif}\big(\mathcal{V}_c^{\mathrm{def}}\big) & \text{with probability } \pi_{\mathrm d} \text{ if } \mathcal{V}_c^{\mathrm{def}} \neq \emptyset,\\
+\mathrm{Unif}\big(\mathcal{V}_c^{\mathrm{clean}}\big) & \text{otherwise},
+\end{cases}\\
+\pi_{\mathrm d} &= \frac{|\mathcal{V}^{\mathrm{def}}|}{|\mathcal{V}^{\mathrm{def}}| + |\mathcal{V}^{\mathrm{clean}}|},
+\end{split} \label{eq:sampling}
+\end{equation}
+where the sizes are summed over classes. The defect set's published training side holds at most $11{,}200$ images; on the first fold the
+training side holds $20{,}000$ clean crops after the validation block is set aside, so $\pi_{\mathrm d} \approx 0.36$ there (derived from the
+counts of the training manifest), and more than one generated crop in three carries the appearance of a defective photograph.
+
+The uncalibrated generator of the ablations uses the same renderer with each vector drawn from wide hand-set ranges. The colour is
+a class colour chosen from the class name alone (for example $(150, 85, 70)$ for red sandstone and $(215, 215, 210)$ for marble),
+perturbed uniformly by up to $40$ per channel. Contrast is uniform in $[5, 45]$, correlation length in $[1, 16]$ px, coherence in
+$[0, 0.3]$, direction in $[-\pi, \pi]$, log sharpness uniform between $\log 0.2$ and $\log 6$, shading in $[0, 0.5]$, and marks absent
+with probability $0.7$ and uniform in $[0.005, 0.3]$ otherwise. A single uncalibrated set serves every fold. The ranges are generous
+on purpose, so the comparison measures what the measurement adds to a generator that already covers a wide appearance space.
+
+\subsection{The analogue renderer}\label{sec:renderer}
+
+The renderer turns $(v, \text{family}, \text{seed})$ into a $224 \times 224$ crop and is the same TypeScript code that runs in the
+product's page, executed in Node for the offline sets. The texture field is the sum of an isotropic grain and oriented
+bands, mixed by the measured coherence, plus a family term for the structure a vector cannot carry. With lattice step
+$s_\ell = \max(1, 1.6\,\ell)$, the grain is a sum of three octaves of value noise $V$, and the band is a sine along the gradient
+direction with a noise-modulated phase:
+\begin{align}
+g(x,y) &= V\!\big(\tfrac{x}{s_\ell},\tfrac{y}{s_\ell}\big) + \tfrac12 V\!\big(\tfrac{2x}{s_\ell},\tfrac{2y}{s_\ell}\big) + \tfrac14 V\!\big(\tfrac{4x}{s_\ell},\tfrac{4y}{s_\ell}\big), \label{eq:grain}\\
+b(x,y) &= \sin\!\Big(\tfrac{2\pi u}{P} + 2\,V\!\big(\tfrac{w}{8 s_\ell},\tfrac{u}{8 s_\ell}\big)\Big), \notag\\
+u &= x\cos\theta + y\sin\theta, \quad w = -x\sin\theta + y\cos\theta, \label{eq:band}
+\end{align}
+with period $P = 4 s_\ell$ ($0.6$ of it for the laminated family). Both fields are standardised to zero mean and unit variance and mixed as
+$f = \operatorname{std}\big(\sqrt{\kappa}\,b + \sqrt{1-\kappa}\,g + e\big)$, where $e$ is the family term: dark and light patches at the grain scale for
+granular rock, sparse light round vesicles for vesicular rock, thin dark veins across a mottled ground for veined rock, and zero for the
+bedded, laminated and massive families. The factor $1.6$ is the measured relation between the lattice step of the octave sum and the correlation
+length it produces.
+
+The colour field follows from the vector. With $\bar y_m$ the luma of the mean colour and a random shading phase $\varphi$,
+\begin{equation}
+\begin{split}
+I_c(x,y) = {}&\Big(\bar m_c + \sigma_Y\, f(x,y)\,\tfrac{\bar m_c}{\bar y_m}\Big)\\
+&\times\Big(1 + a\big[\cos\varphi\,(\tfrac{x}{n-1}-\tfrac12) + \sin\varphi\,(\tfrac{y}{n-1}-\tfrac12)\big]\Big),
+\end{split} \label{eq:colour}
+\end{equation}
+for channel $c$ with mean $\bar m_c$. When the marks target is at least $0.005$ (about one fracture on a $224$-pixel crop) the renderer draws straight dark
+fractures of random direction, offset and half-width between $1$ and $6$ pixels, up to $40$ of them, until their share reaches the target; marked pixels take
+$0.35\,\bar m_c$. A bisection over the blur widths $\{0, 0.5, 0.75, 1, 1.5, 2, 3\}$ pixels finds the Gaussian blur whose sharpness, measured as in
+Equation~\eqref{eq:sharpshade}, is nearest the target on a logarithmic scale. Blur lowers contrast, so the unmarked pixels are rescaled about their mean by
+$g_\sigma = \sigma_Y/\hat\sigma$, with $\hat\sigma$ the luma standard deviation after blur, and three passes shift the unmarked pixels so the mean of the clipped crop returns to the
+measured colour. On $42$ measured vectors the rendered crops' own measurements correlate with the targets at $0.999$ for the mean, $0.974$ for the contrast and
+$0.979$ for the correlation length.
+
+Table~\ref{tab:recipe} lists the numerical choices of the renderer and of the two training stages that follow.
+
+\begin{table}[!t]
+\caption{Parameters of the generator and of the two training stages, read from the implementation. The generated set holds $2{,}000$ crops
+per class, $14{,}000$ in all, rendered once per fold for the calibrated generator and once for all folds for the uncalibrated one.}
+\label{tab:recipe}
+\centering\small
+\begin{tabular}{@{}p{0.34\columnwidth}p{0.4\columnwidth}@{}}
+\toprule
+Item & Value \\
+\midrule
+Lattice step & $\max(1, 1.6\,\ell)$ px \\
+Blur widths & 0, 0.5, 0.75, 1, 1.5, 2, 3 px \\
+Mark threshold, mark colour & 1st percentile of class luma; $0.35\times$ mean \\
+Pretraining & 4 epochs, batch 64, learning rate $10^{-3}$, $\lambda = 1$ \\
+Fine-tuning, small $k$ & at least 300 steps, batch $\min(64, kC)$ \\
+Fine-tuning, all labels & 8 epochs, batch 64 \\
+Optimiser & AdamW, weight decay 0.05 on weight matrices \\
+Schedule & 5 percent linear warm-up, cosine to zero \\
+Precision, augmentation & bf16 autocast; quarter turn, flip, crop of area $U(0.5, 1)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Correlation alignment on penultimate features}\label{sec:coral}
+
+Let $F_{\mathrm s} \in \R^{b \times d}$ be the penultimate features of a batch of $b$ generated crops and $F_{\mathrm t}$ those of a batch of $b$
+unlabelled real crops of the fold's training side. Their covariances and the alignment loss of Sun and Saenko~\cite{sun2016deepcoral} are
+\begin{equation}
+\begin{split}
+C &= \frac{1}{b-1}\,(F - \mathbf{1}\bar F)^\top (F - \mathbf{1}\bar F),\\
+\Lcoral &= \frac{1}{4d^2}\,\lVert \Cs - \Ct \rVert_F^2,
+\end{split} \label{eq:coral}
+\end{equation}
+with $\bar F$ the row of column means and $\lVert\cdot\rVert_F$ the Frobenius norm. The loss compares centred second moments, so it does
+not move the feature means; the mean shift is left to the cross-entropy and to fine-tuning, a consequence we return to in Section~\ref{sec:theory}.
+The scale $1/(4d^2)$ makes the loss independent of the feature dimension for features of comparable magnitude. With $b = 64$ and $d > 64$ each batch
+covariance has rank at most $63$, so the loss aligns the dominant directions that a batch resolves; each sample covariance is unbiased for its population covariance, but the squared distance between two sample covariances
+overestimates the squared distance between the population covariances by the variance of the estimators, a bias that
+grows as the batch shrinks.
+
+\subsection{The pretraining schedule}\label{sec:pretrain}
+
+The network is MobileNetV3-Large~\cite{howard2019mnv3} initialised from ImageNet weights, with a linear head over the pooled feature, for every arm.
+The calibrated and uncalibrated arms that align minimise, over generated pairs $(x_{\mathrm s}, y_{\mathrm s})$ and unlabelled real crops
+$x_{\mathrm t}$,
+\begin{equation}
+\mathcal{L}_{\mathrm{pre}}(\theta) = \Lce\big(z(x_{\mathrm s};\theta), y_{\mathrm s}\big) + \lambda\,\Lcoral\big(\Fs(\theta), \Ft(\theta)\big), \label{eq:pretrain}
+\end{equation}
+and the arms without alignment set $\lambda = 0$. The two batches pass through the network in two separate forward calls in training mode, so
+each is normalised with its own batch statistics. Both batches receive the augmentation of the supervised protocol: a random quarter turn, a horizontal
+flip with probability one half, and a crop of area $U(0.5, 1)$ and aspect ratio log-uniform in $[3/4, 4/3]$ resized back to $224$ pixels. The learning rate
+$\eta_t$ over $T$ steps rises linearly for $T_w = \max(1, \lfloor 0.05\,T \rfloor)$ steps and then follows a cosine decay to zero~\cite{loshchilov2016sgdr}:
+\begin{equation}
+\eta_t = \eta_0 \cdot \begin{cases} (t+1)/T_w & t < T_w,\\ \tfrac12\big(1 + \cos\!\big(\pi\,\tfrac{t - T_w}{\max(1, T - T_w)}\big)\big) & t \ge T_w, \end{cases} \label{eq:schedule}
+\end{equation}
+with AdamW~\cite{loshchilov2017adamw} at $\eta_0 = 10^{-3}$ and weight decay $0.05$ on weight matrices, none on biases and normalisation
+parameters. With $14{,}000$ generated crops and batch $64$ the pretraining has $T = 4 \cdot \lfloor 14000/64 \rfloor = 872$ steps (derived), with $43$ warm-up steps.
+The unlabelled real batch cycles through a permutation of the training side and restarts when exhausted. The pretrained weights depend on the
+arm and the fold, with the fold index as seed, and are shared by the three fine-tuning seeds of that fold.
+
+\subsection{The fine-tuning schedule and the label counts}\label{sec:finetune}
+
+Fine-tuning starts from the pretrained weights (from ImageNet weights for the reference arm) and minimises the cross-entropy on $k$ labelled real crops per
+class, $k \in \{0, 10, 100, 1000, \text{all}\}$, drawn without replacement from the training side by a random number generator seeded with $10{,}000 + s$, so
+that every arm sees the same crops at a given fold and seed. The learning rate is the one the supervised protocol selected for MobileNetV3-Large on that fold's own
+validation block. The number of steps keeps small label sets from under-training:
+\begin{equation}
+\begin{split}
+T(k) &= \max\!\big(300,\; 8 \lfloor kC / \min(64, kC) \rfloor\big) \quad (k \text{ numeric}),\\
+T(\text{all}) &= 8\,\lfloor |\mathcal{T}_f| / 64 \rfloor,
+\end{split} \label{eq:steps}
+\end{equation}
+which gives $300$ steps at $k = 10$ and $k = 100$ and $872$ steps at $k = 1000$ (derived from $\lfloor 7000/64 \rfloor = 109$). At $k = 0$ no
+fine-tuning takes place: the head trained during pretraining on the generated classes, which are the seven real classes, classifies the real crops directly,
+which measures how much the pretraining alone transfers. The reference arm is not run at $k = 0$, since its head is untrained and its accuracy is chance by construction.
+
+\begin{algorithm}[!t]
+\caption{Calibrate, render, pretrain with alignment and fine-tune for one fold $f$ and one arm.}
+\label{alg:method}
+\small
+\begin{algorithmic}[1]
+\Require training crops $\mathcal{T}_f$ (labels hidden for alignment), defect training crops $\mathcal{N}^{\mathrm{tr}}$, flags $\mathrm{cal}, \mathrm{align}$, label count $k$, seed $s$
+\State \textbf{Measure:} for every crop in $\mathcal{T}_f \cup \mathcal{N}^{\mathrm{tr}}$ compute $v$ by Eqs.~\eqref{eq:luma}--\eqref{eq:marks}; group by class
+\For{each class $c$ and $i = 1,\dots,2000$}
+  \If{$\mathrm{cal}$} draw $v$ by Eq.~\eqref{eq:sampling} \Else{} draw $v$ from the hand-set ranges \EndIf
+  \State render crop $x_i$ from $(v, \text{family}(c), \text{seed}_i)$ by Eqs.~\eqref{eq:grain}--\eqref{eq:colour}
+\EndFor
+\State $\theta \gets$ ImageNet weights with a new linear head
+\For{epoch $= 1,\dots,4$; each batch of 64 generated crops}
+  \State $\mathcal{L} \gets \Lce$ on the generated batch
+  \If{$\mathrm{align}$} draw 64 unlabelled real crops; $\mathcal{L} \gets \mathcal{L} + \lambda\,\Lcoral(F_{\mathrm s}, F_{\mathrm t})$ by Eq.~\eqref{eq:coral} \EndIf
+  \State AdamW step with the schedule of Eq.~\eqref{eq:schedule}
+\EndFor
+\If{$k > 0$}
+  \State draw $k$ labelled crops per class with seed $10{,}000 + s$; fine-tune for $T(k)$ steps by Eq.~\eqref{eq:steps}
+\EndIf
+\State \Return scores on the clean test side, the lighting-changed test side and the defect test side
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Complexity and implementation}\label{sec:complexity}
+
+The measurement costs one two-dimensional transform of $n^2 = 50{,}176$ pixels per crop, $O(n^2 \log n)$, plus linear passes for the gradients, the
+Laplacian and the plane fit, and runs once per fold over about $31{,}000$ crops on the first fold on the CPU. Rendering is dominated by the noise fields and the
+blur bisection, at most four blurred candidates per crop. A pretraining step costs two forward passes and one backward pass of the backbone plus the covariance
+products, $O(b\,d^2)$ time and $O(d^2)$ memory for the alignment term. All arms share the same network, so their costs differ only by the alignment term and
+by the rendered set. The implementation is in three modules of the repository: the measurement in the calibration module of the ladder
+(\path{data-pipeline/pipeline/ladder/bs1_calibrate.py}), the arms, schedules and tests in the method module (\path{data-pipeline/pipeline/ladder/bs1.py}), and the
+renderer in the page's own code (\path{frontend/src/cv/analogues.ts}), with the batch renderer \path{data-pipeline/pipeline/science/gen_analogues.mjs}.
+Training used PyTorch $2.6.0$ with CUDA $12.4$, torchvision $0.21.0$ and timm $1.0.32$ on one laptop GPU with $8$ GB of memory.
+
+\section{Theory}\label{sec:theory}
+
+The method makes two moves, and the theory treats them separately. Alignment acts on the features of the network; calibration acts on the
+images the generator draws. We prove what the alignment loss controls, state what it cannot control, and give a conjecture for calibration with the
+evidence that exists before the experiments and the measurements that would refute it.
+
+\subsection{What the alignment loss controls}\label{sec:theory-coral}
+
+Let the generated and the real crops induce feature distributions with means $\mu_{\mathrm s}, \mu_{\mathrm t} \in \R^d$ and covariances
+$\Sigma_{\mathrm s}, \Sigma_{\mathrm t} \in \R^{d \times d}$, and let $\mathcal{N}_{\mathrm s}$ and $\mathcal{N}_{\mathrm t}$ be the Gaussians with those
+moments, the Gaussian surrogates of the two distributions. The 2-Wasserstein distance between Gaussians splits into a mean term and the Bures--Wasserstein
+distance between covariances~\cite{bhatia2017bures}:
+\begin{equation}
+\begin{split}
+W_2^2(\mathcal{N}_{\mathrm s}, \mathcal{N}_{\mathrm t}) &= \lVert \mu_{\mathrm s} - \mu_{\mathrm t} \rVert_2^2 + d_B^2(\Sigma_{\mathrm s}, \Sigma_{\mathrm t}),\\
+d_B^2(A,B) &= \mathrm{tr}A + \mathrm{tr}B - 2\,\mathrm{tr}\big(A^{1/2} B A^{1/2}\big)^{1/2}.
+\end{split} \label{eq:w2gauss}
+\end{equation}
+The correlation alignment loss of Equation~\eqref{eq:coral} is the squared Frobenius distance between the covariances, not $d_B^2$. The next result bounds the second
+by the first, which is what makes the loss a controlled proxy for the covariance part of the transport distance.
+
+\begin{proposition}\label{prop:bures}
+Let $A, B \in \R^{d \times d}$ be symmetric with $A, B \succeq \lambda_{\min} I$ for some $\lambda_{\min} > 0$. Then
+\begin{equation}
+d_B^2(A,B) \;\le\; \lVert A^{1/2} - B^{1/2} \rVert_F^2 \;\le\; \frac{\lVert A - B \rVert_F^2}{4\lambda_{\min}} . \label{eq:burescoral}
+\end{equation}
+Consequently, with $\Lcoral(\Sigma_{\mathrm s}, \Sigma_{\mathrm t}) = \lVert \Sigma_{\mathrm s} - \Sigma_{\mathrm t} \rVert_F^2 / (4 d^2)$ the population
+loss and $\Sigma_{\mathrm s}, \Sigma_{\mathrm t} \succeq \lambda_{\min} I$,
+\begin{equation}
+W_2^2(\mathcal{N}_{\mathrm s}, \mathcal{N}_{\mathrm t}) \;\le\; \lVert \mu_{\mathrm s} - \mu_{\mathrm t} \rVert_2^2 + \frac{d^2}{\lambda_{\min}}\,\Lcoral(\Sigma_{\mathrm s}, \Sigma_{\mathrm t}). \label{eq:w2bound}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+For the first inequality, $\lVert A^{1/2} - B^{1/2} \rVert_F^2 = \mathrm{tr}A + \mathrm{tr}B - 2\,\mathrm{tr}(A^{1/2}B^{1/2})$. For $M = A^{1/2}B^{1/2}$ we have
+$\mathrm{tr}\,M \le \lVert M \rVert_*$, the sum of the singular values of $M$, and $M^\top M = B^{1/2} A B^{1/2}$ has the same eigenvalues as $A^{1/2} B A^{1/2}$,
+so $\lVert M \rVert_* = \mathrm{tr}(A^{1/2} B A^{1/2})^{1/2}$. Hence $\mathrm{tr}(A^{1/2}B^{1/2}) \le \mathrm{tr}(A^{1/2}BA^{1/2})^{1/2}$, which gives
+$d_B^2(A,B) \le \lVert A^{1/2} - B^{1/2} \rVert_F^2$. For the second, let $X = A^{1/2} - B^{1/2}$. Then $A - B = A^{1/2} X + X B^{1/2}$. Write $A^{1/2} = U \,\mathrm{diag}(a_i)\, U^\top$
+and $B^{1/2} = V \,\mathrm{diag}(b_j)\, V^\top$ with $a_i, b_j \ge \sqrt{\lambda_{\min}}$ and $U, V$ orthogonal, and set $\tilde X = U^\top X V$, $\tilde D = U^\top (A-B) V$. Then
+$\tilde D_{ij} = (a_i + b_j)\tilde X_{ij}$, so $|\tilde X_{ij}| \le |\tilde D_{ij}| / (2\sqrt{\lambda_{\min}})$. The Frobenius norm is invariant under orthogonal transformations, so
+$\lVert X \rVert_F \le \lVert A - B \rVert_F / (2\sqrt{\lambda_{\min}})$. Equation~\eqref{eq:w2bound} follows from Equation~\eqref{eq:w2gauss} and $\lVert \Sigma_{\mathrm s} - \Sigma_{\mathrm t} \rVert_F^2 = 4d^2\,\Lcoral$.
+\end{proof}
+
+Two features of the bound matter. It controls only the covariance part: the mean term $\lVert \mu_{\mathrm s} - \mu_{\mathrm t} \rVert_2^2$ is untouched by the alignment
+loss, so a residual mean gap must be closed by the cross-entropy and by fine-tuning. And it needs $\lambda_{\min} > 0$ for the population covariances. Penultimate features of a pooled convolutional network lie
+near a lower-dimensional set, so $\lambda_{\min}$ can be small and the bound loose; the bound is a guarantee about how the loss relates to transport, not a prediction of its size.
+A bound free of $\lambda_{\min}$ exists for the trace norm of the covariance difference but is not proved here.
+
+\subsection{From feature distance to target error}\label{sec:theory-risk}
+
+Let $g : \R^d \to \R$ be $L_g$-Lipschitz, for instance the margin or the entropy of a linear head applied to the feature. For any coupling $\gamma$ of the two Gaussian surrogates,
+$|\E_{\mathcal{N}_{\mathrm s}} g - \E_{\mathcal{N}_{\mathrm t}} g| \le L_g\,\E_\gamma \lVert f_{\mathrm s} - f_{\mathrm t} \rVert \le L_g \sqrt{\E_\gamma \lVert f_{\mathrm s} - f_{\mathrm t} \rVert^2}$
+by Jensen's inequality, and the optimal coupling gives
+\begin{equation}
+\big|\E_{\mathcal{N}_{\mathrm s}} g - \E_{\mathcal{N}_{\mathrm t}} g\big| \;\le\; L_g\, W_2(\mathcal{N}_{\mathrm s}, \mathcal{N}_{\mathrm t}). \label{eq:lipschitz}
+\end{equation}
+For softmax cross-entropy through a linear head with operator norm $\lVert W \rVert$, the gradient with respect to the logits has norm at most $\sqrt{2}$, so the loss is $\sqrt{2}\,\lVert W \rVert$-Lipschitz in
+the feature for a fixed label. The link to the target classification error goes through the generalisation bound of learning from different domains~\cite{bendavid2010}: for a hypothesis $h$ in a class
+$\mathcal{H}$ with source error $\epsilon_{\mathrm s}$ and target error $\epsilon_{\mathrm t}$,
+\begin{equation}
+\epsilon_{\mathrm t}(h) \;\le\; \epsilon_{\mathrm s}(h) + \tfrac12\, d_{\mathcal{H}\Delta\mathcal{H}}(\mathcal{D}_{\mathrm s}, \mathcal{D}_{\mathrm t}) + \lambda^\ast, \label{eq:bendavid}
+\end{equation}
+where $\lambda^\ast$ is the combined error of the best hypothesis on both domains. Alignment shrinks the divergence term as it brings the feature distributions together. It does not control $\lambda^\ast$,
+and it is class-blind: it matches the covariance of all features, not of each class, so a feature space can match in covariance and still confuse classes. Class-conditional agreement therefore has to come from the generator's labels,
+which is the part of the problem that calibration must carry.
+
+\subsection{Why calibration should reduce the shift}\label{sec:theory-cal}
+
+Let $\hat p_c$ be the empirical distribution of the appearance vectors of the real training crops of class $c$. By construction, the vector of a calibrated crop is a draw from $\hat p_c$ (or from the defect mixture), so the appearance
+vector of a generated crop and that of a real crop of the same class have the same law up to the sampling error of $\hat p_c$, which shrinks as the training side grows. For the uncalibrated sampler the appearance law is the product
+of independent ranges chosen by hand, whose joint support differs from that of the real vectors wherever the ten fields are correlated, for instance contrast with sharpness. The renderer introduces an error $\varepsilon(v)$ between the target vector and the vector of the rendered crop, which was measured on a set of $42$ vectors as a correlation of
+$0.999$ with the target for the mean colour, $0.974$ for the contrast and $0.979$ for the correlation length.
+
+\begin{conjecture}\label{conj:cal}
+Let $\Phi$ map a crop to its penultimate feature and $\mathcal{D}_{\mathrm{cal}}$, $\mathcal{D}_{\mathrm{unc}}$ be the distributions of calibrated and uncalibrated generated crops of one class, $\mathcal{D}_{\mathrm{real}}$ that of
+real crops of that class. If the renderer error $\varepsilon$ is small compared with the spread of the real vectors, then for a network that is Lipschitz in the appearance fields,
+$W_2(\Phi_\#\mathcal{D}_{\mathrm{cal}}, \Phi_\#\mathcal{D}_{\mathrm{real}}) < W_2(\Phi_\#\mathcal{D}_{\mathrm{unc}}, \Phi_\#\mathcal{D}_{\mathrm{real}})$ before any alignment, and the gap that remains after calibration is
+due to what the ten fields do not describe: crystal shapes, vesicle patterns and vein geometry.
+\end{conjecture}
+
+The conjecture is not proved, and it can fail in three ways. The ten fields may omit a property to which the network is sensitive, so calibration moves the generated crops closer in appearance but not in feature space.
+The renderer error may exceed the spread of the real vectors for a class. Or the uncalibrated ranges, being wide, may cover the real support well enough that the wide set transfers as well. The evidence before the runs is the renderer's reproduction
+of its targets and the earlier measurement that a head over the features of a network trained only on hand-set synthetic crops reached $88.8$ percent on real crops against $99.2$ percent for a head over ImageNet features, with the caveat that the two heads
+differed in backbone and resolution~\cite{santibanez2026corelog}. The measurements that decide it are the ablation contrasts of Section~\ref{sec:design}, which credit calibration with and without alignment, and a measurement of the feature
+distances of Equation~\eqref{eq:w2gauss} between generated and real crops for each arm.
+% PLANNED: figure fig:feature-gap, the mean gap and the covariance gap of Equation (w2gauss) between generated and real
+% training-side features, per arm and fold. It needs the pretrained weights of the five arms (models root, pretrain-<arm>-<fold>.pt)
+% and the cached crops, and a script that is not yet written; it is listed in figures/PLANNED.md as an analysis the record does not hold.
+
+\subsection{Conditions and limits of the argument}\label{sec:theory-limits}
+
+The bound of Proposition~\ref{prop:bures} holds under four conditions, each of which the experiments probe or report. The covariances of both feature distributions must be bounded below by $\lambda_{\min} > 0$, which depends on the backbone
+and is estimated on the features of the pretrained networks. The Gaussian surrogate must describe the feature distributions to the accuracy that matters, which is doubtful for the rectified features of a pooled network and is not tested
+here. The minibatch estimate of the loss must approximate the population loss: with $b = 64$ the estimate is biased upwards by the estimator variances, as noted in Section~\ref{sec:coral}. And the classes must be aligned jointly with the
+marginal, which neither the bound nor the loss ensures. When these conditions fail, the alignment loss is still a regulariser that equalises second moments, and the proposition says nothing about how much it helps; the ablation without alignment
+measures that help directly.
+
+\section{Experimental Design}\label{sec:design}
+
+\subsection{Hypotheses}\label{sec:hypotheses}
+
+Two hypotheses are stated here, before any run of the five arms exists, with the rule that refutes each.
+
+\begin{description}
+\item[Hypothesis 1.] With at most $100$ labelled real crops per class, a network pretrained on the generator calibrated to measurements of the crops and defect images of DCID and aligned to unlabelled real crops by correlation
+alignment reaches a higher macro-F1 on the block folds than the same network initialised from ImageNet and fine-tuned with the same labels. It is supported when, at $k = 10$ or $k = 100$, the $95$ percent interval of the macro-F1 difference between the proposed arm
+and the ImageNet arm has a lower end above zero, and refuted otherwise.
+\item[Hypothesis 2.] The accuracy of the proposed arm fine-tuned with all labels falls less, under the combined lighting change and on the defect test side, than that of the fully supervised network with the highest mean clean macro-F1 on the same folds. It is supported for a condition
+when the interval of the difference of the two drops lies above zero, and supported as a whole only when both conditions are supported.
+\end{description}
+
+The ablation contrasts of Section~\ref{sec:ablation-design} are part of the design and not further hypotheses: they apportion a gain that Hypothesis 1 detects. A gain that the uncalibrated generator also reaches is credited to pretraining on generated crops, not to calibration.
+
+\subsection{Data and provenance}\label{sec:data}
+
+The data are the seven-class variant of the Drill Core Image Dataset~\cite{li2025dcid}: $35{,}000$ crops of $512 \times 512$ pixels, $5{,}000$ per class, cut from tray scans of South Australian wells, with $4{,}000$ training and
+$1{,}000$ test crops per class on the publisher's split. The archive is the publisher's file of $3{,}819{,}926{,}174$ bytes with SHA-256 \texttt{dd96722\ldots d61f}, equal to the checksum the publisher's repository reports. One image of the $35$-class
+variant fails its integrity check and is left out; the seven-class variant has no exact duplicate. The data are licensed CC BY-NC 4.0 by the publisher's repository; the journal article reads CC BY-NC-ND, a discrepancy we record and that bars commercial use of the data and of the networks trained on it.
+
+The publisher does not state how the test side was drawn, and the data show how: the cosine similarity of a test crop to its nearest training crop is distributed as that of a training crop to its nearest other training crop
+(medians $0.9412$ and $0.9408$, Kolmogorov-Smirnov statistic $0.0098$), and crops one file index apart are more alike than random pairs of the class, with an excess that decays with the index lag. The published split therefore took about one crop in five from each class's source sequence, and neighbouring crops of one core lie on both sides. A nearest-neighbour reader that trains nothing
+illustrates the effect (Table~\ref{tab:leak}): it reaches $0.9970$ on the published split and $0.9903$ on contiguous blocks, so the error roughly triples once neighbours along the core are kept apart, in line with the leakage reported elsewhere~\cite{barz2019duplicates,bussola2019tiles,roberts2017}.
+
+\begin{table}[!t]
+\caption{Accuracy of a nearest-neighbour reader over ImageNet ResNet-50 embeddings on the seven-class variant, for the published split, five random folds of the block folds' training size, and the contiguous-block folds, with the median cosine
+to the nearest training crop. The reader trains nothing, so the drop from the first rows to the last measures how much the evaluation was helped by near copies. Source: the data study's measurement record.}
+\label{tab:leak}
+\centering\small
+\begin{tabular}{@{}p{0.46\columnwidth}p{0.18\columnwidth}p{0.17\columnwidth}@{}}
+\toprule
+Split & Accuracy & Median cosine \\
+\midrule
+Published (28{,}000 train, 7{,}000 test) & 0.9970 & 0.9412 \\
+Random folds, same training size & 0.9968 & 0.9396 \\
+Contiguous blocks, five folds & 0.9903 & 0.9290 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The contiguous-block split puts each class's crops back in source order by the rank
+\begin{equation}
+r_i = \operatorname{rank}\!\Big(\frac{\mathrm{idx}_i - 1/2}{n_{\mathrm{side}(i)}}\Big), \label{eq:rank}
+\end{equation}
+which interleaves the two published sides by relative position, and cuts the sequence into $KB$ contiguous blocks with $K = 5$ folds and $B = 2$ blocks of $500$ crops per fold. Block $b$ is tested in fold $b \bmod K$, so every crop is tested exactly once and the two test blocks of a fold lie far apart. A crop within $200$ ranks of a test block joins neither side (the guard), as does a training crop whose perceptual hash is a near-duplicate of a test crop of the fold ($139$ such moves
+over the five folds). Each fold tests $7{,}000$ crops and trains on $22{,}369$ to $23{,}774$ (Table~\ref{tab:folds}). A validation block taken from the end of the longest stretch of the training sequence that is farther than the guard from every test crop, with its own guard, chooses the learning rate; the proposed method and its four
+references read the same split file, and none re-derives a split. Neither guard removes every long-range similarity: red sandstone and granite keep an excess similarity past $500$ training indices, which part of any split of one sequence shares.
+
+\begin{table}[!t]
+\caption{The five contiguous-block folds of the seven-class variant: crops on the training side, on the test side, and in the guard, read from the committed split record. Each crop is tested once across the folds; guard crops belong to neither side.}
+\label{tab:folds}
+\centering\small
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Fold & Train & Test & Guard \\
+\midrule
+0 & 23{,}774 & 7{,}000 & 4{,}226 \\
+1 & 22{,}383 & 7{,}000 & 5{,}617 \\
+2 & 22{,}369 & 7{,}000 & 5{,}631 \\
+3 & 22{,}369 & 7{,}000 & 5{,}631 \\
+4 & 23{,}766 & 7{,}000 & 4{,}234 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The defect set of the seven-class variant holds $14{,}000$ photographs ($11{,}200$ on its published training side, $2{,}800$ on its test side), most named after their class with a defect index. They are separate photographs: the nearest base crop of a defect image has a median cosine of
+$0.81$, shares its class in $87.5$ percent of the cases, and lies on the same published side in $68.0$ percent, which is what a side-blind draw gives. Four images are byte-identical to a base crop and are left out, leaving $13{,}996$. The calibration reads the training side only; the defect condition of Hypothesis 2 is scored on the test side, so no scored image was measured.
+
+\subsection{Methods compared, all run by the product}\label{sec:baselines}
+
+The comparison set is run on the same folds, seeds, test conditions and crop cache. It has the four references of Table~\ref{tab:arms}, which differ from the proposed method in one switch each, and the supervised comparison set for Hypothesis 2: a support-vector machine with a radial kernel and a random forest over colour moments, grey-level co-occurrence statistics and local binary patterns;
+the shipped nearest-centroid reader over eight colour and texture features; ResNet-50, ConvNeXt-Tiny, EfficientNet-B0 and MobileNetV3-Large fine-tuned end to end from ImageNet weights; and DINOv2 ViT-S/14 with a linear probe and with low-rank adaptation. The same fine-tuning recipe serves every network: $8$ epochs, batch $64$, AdamW with weight decay $0.05$, a linear warm-up over
+$5$ percent of the steps then cosine decay to zero, bf16 autocast, and one learning rate per network, variant and split chosen on the validation block. The comparator for Hypothesis 2 is the method with the highest mean clean macro-F1 on the block folds, read from that comparison record at analysis time, so the choice cannot depend on the
+conditions it is tested on. The published results of the DCID article (Section~\ref{sec:related}) are labelled with their split and resolution and are never mixed into these statistics.
+
+\subsection{Conditions and metrics}\label{sec:metrics}
+
+Three conditions score every run. The clean condition is the fold's test side. The lighting condition applies to the same crops the article's combined setting, in a random order per crop: brightness, contrast and saturation factors uniform in $[0.5, 1.5]$ and a hue shift uniform in $[-0.1, 0.1]$, drawn once from the seed $20250413$, rounded to eight bits and cached, so that every method reads
+the same images. The defect condition is the test side of the defect set. The metrics are the macro-F1 of Equation~\eqref{eq:macrof1} and the accuracy of Equation~\eqref{eq:acc}, with the classes present in the truth. The macro-F1 weights every class equally, which suits the balanced test blocks of $1{,}000$ crops per class, and the accuracy is reported alongside because Hypothesis 2 is stated on accuracy drops, which read more directly than differences of F1. Both are computed from stored logits and not from a score saved during training, so a metric can be added without a new run. Over the runs of one arm and label count the record gives the mean with a $95$ percent Student interval
+$\bar x \pm t_{0.975,\,n-1}\, s / \sqrt{n}$.
+
+\subsection{Protocol}\label{sec:protocol}
+
+Each fold trains one pretrained network per pretrained arm, four in all, and fine-tunes every arm at each label count with three seeds ($0$, $1$, $2$). The ImageNet arm has four label counts and each other arm five, so one fold and seed hold $24$ runs, $360$ fine-tuning runs over five folds and three seeds, preceded by $20$ pretrainings. The same labelled crops serve every arm at a given fold and seed. A pretrained network is
+shared by the three seeds of its fold, so the seeds vary the labelled crops, the batch order and the augmentation but not the pretraining; the bootstrap intervals below describe the sampling variation of the test crops and not the variation between pretrainings, a limit that Section~\ref{sec:limits} states. Every run scores the clean, lighting and defect conditions and stores its logits, from which every number in the paper is recomputed. No arm is scored on a crop it has seen, and no learning rate, step count or seed is chosen on a test side.
+
+\subsection{Statistics and the paired bootstrap}\label{sec:stats}
+
+For Hypothesis 1, let $\mathcal{R}$ be the set of fold and seed pairs for which both arms have a run at label count $k$. The macro-F1 difference of an arm and the ImageNet arm is
+\begin{equation}
+\Delta(k) = \frac{1}{|\mathcal{R}|}\sum_{(f,s)\in\mathcal{R}} \Big[\Fone\big(y_f, \hat y^{\,\mathrm{arm}}_{f,s,k}\big) - \Fone\big(y_f, \hat y^{\,\mathrm{ImageNet}}_{f,s,k}\big)\Big]. \label{eq:delta}
+\end{equation}
+Its interval comes from $1{,}000$ bootstrap resamples: in each, one resample of the test crops with replacement is drawn per fold and applied to both arms and to all three seeds, and $\Delta(k)$ is recomputed. The interval is the $2.5$ and $97.5$ percent quantiles of the resampled values. The same procedure with a different reference arm gives the ablation contrasts. For Hypothesis 2, with $\mathrm{acc}_c^{\,m}$ the accuracy of method $m$ under condition $c$, the difference of drops is
+\begin{equation}
+\begin{split}
+D_c = {}&\big(\mathrm{acc}_{\mathrm{clean}}^{\,\mathrm{ladder}} - \mathrm{acc}_c^{\,\mathrm{ladder}}\big)\\
+&- \big(\mathrm{acc}_{\mathrm{clean}}^{\,\mathrm{prop}} - \mathrm{acc}_c^{\,\mathrm{prop}}\big), \quad c \in \{\mathrm{light}, \mathrm{defect}\},
+\end{split} \label{eq:drop}
+\end{equation}
+averaged over folds, with the proposed arm at all labels and the comparator both at seed $0$. In each of $1{,}000$ resamples one set of clean test indices per fold serves both methods and both the clean and the lighting-changed copies of the same crops, and one set of defect test indices per fold serves both methods. Hypothesis 2 is supported for $c$ when the lower interval end of $D_c$ is above zero.
+The interval treats test crops as the sampling unit within each fold and does not account for the dependence of neighbouring crops of one core; the guard reduces but does not remove it.
+
+\subsection{Ablation contrasts}\label{sec:ablation-design}
+
+Beside the gain of each arm over the ImageNet arm, three paired contrasts at every label count credit each part of the method (Table~\ref{tab:contrasts}). The same bootstrap and the same fold, seed and crop pairing serve every contrast: both arms of a contrast see the same labelled crops at a given fold and seed and the same resampled test crops in every draw, so the interval measures the difference and not the sum of two independent variances. The first contrast says whether measuring the target adds anything once alignment is present, the second whether alignment adds anything once the generator is calibrated, and the third whether calibration matters without alignment. If calibration mattered only without alignment, the first contrast would be near zero and the third positive, meaning that alignment removes the shift that calibration removes; if alignment helped only with the uncalibrated generator, the second contrast would be near zero.
+
+\begin{table}[!t]
+\caption{The three paired ablation contrasts. Each row subtracts a reference arm from a comparison arm in macro-F1 at every label count, using the interval of Equation~\eqref{eq:delta}; the last column names what a positive contrast credits.}
+\label{tab:contrasts}
+\centering\small
+\begin{tabular}{@{}p{0.27\columnwidth}p{0.27\columnwidth}p{0.25\columnwidth}@{}}
+\toprule
+Comparison arm & Reference arm & A positive contrast credits \\
+\midrule
+Calibrated, aligned & Uncalibrated, aligned & calibration, given alignment \\
+Calibrated, aligned & Calibrated & alignment, given calibration \\
+Calibrated & Uncalibrated & calibration alone \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% PLANNED (Results section, to be written from data/derived/ladder/bs1.json after the runs end; no number is written before that):
+%  - Table tab:main-curve: macro-F1 of the five arms at k in {0,10,100,1000,all}, mean and 95 percent interval over runs.
+%    Reads curve.<arm>.<k>.macro_f1 with fields n, mean, lo, hi.
+%  - Table tab:gain: gain over the ImageNet arm with its bootstrap interval at k in {10,100,1000,all}, for the four other arms.
+%    Reads macro_f1_gain_over_imagenet.<arm>.<k> with fields diff, lo, hi, runs, resamples; Hypothesis 1 reads h1a.verdict and
+%    h1a.label_counts_with_a_gain.
+%  - Table tab:robust: accuracy under clean, lighting and defect conditions of the proposed arm at all labels and of the comparator,
+%    with D_light and D_defect. Reads curve.cal_coral.all.accuracy_{clean,light,defect} and h1b.{light,defect}.{ladder_drop_minus_bs1_drop,lo,hi,verdict},
+%    h1b.ladder_method, h1b.verdict.
+%  - Figure fig:curve: the learning curve, macro-F1 against k on a log axis (k = 0 on a broken axis), one line per arm with its interval.
+%  - Figure fig:gain: Delta(k) with its interval per arm, with zero marked.
+%  - Figure fig:robust: the accuracy drop from clean to lighting and to defects, per method, with the interval of D_c.
+%  - Section Results: the reading of each table and figure, and whether each hypothesis held, with the rule of Section hypotheses.
+%  - Section Ablation: table tab:ablation from ablation.cal_coral_minus_uncal_coral, ablation.cal_coral_minus_cal and ablation.cal_minus_uncal,
+%    each at k in {10,100,1000,all}, fields diff, lo, hi; one paragraph per contrast; the credit statement of Section ablation-design.
+%  - Section Discussion: why the results are what they are, per-class recall of the arms (to be read from the stored logits), failure cases,
+%    the negative results, what the result implies for a site with few labels. Written only after the Results section exists.
+%  - Section Conclusions: the finding with its numbers and the next steps. The Abstract result sentences and the title are re-derived from the same record.
+
+% =====================================================================================================================
+% PLANNED SECTION: Results. Heading and structure only; nothing is written until data/derived/ladder/bs1.json exists.
+%
+% \section{Results}\label{sec:results}
+%   \subsection{Learning curve}        % table tab:main-curve, figure fig:curve (reads curve.<arm>.<k>.macro_f1)
+%   \subsection{Gain over the ImageNet arm and Hypothesis 1}   % table tab:gain, figure fig:gain; h1a.verdict, h1a.label_counts_with_a_gain
+%   \subsection{Robustness to lighting and defects, Hypothesis 2}   % table tab:robust, figure fig:robust; h1b.*
+%   \subsection{Zero-label transfer}    % the k = 0 row of curve for the four pretrained arms; the reading of what pretraining alone transfers
+%   Every table and figure is read in the text: what it shows, what it does not show, what follows. Each hypothesis is stated as
+%   supported or refuted with the interval that decides it. Uncertainty is the Student interval over runs and the bootstrap interval of
+%   Section stats; runs and resamples are read from the record (fields runs, resamples).
+%
+% PLANNED SECTION: Ablation. Table tab:ablation from ablation.cal_coral_minus_uncal_coral, ablation.cal_coral_minus_cal, ablation.cal_minus_uncal,
+%   one row per contrast and label count with diff, lo, hi; one paragraph per contrast crediting calibration, alignment and pretraining as
+%   Section ablation-design states; figure fig:ablation (the three contrasts against k with their intervals).
+%
+% PLANNED SECTION: Discussion. Why the arms rank as they do, tied to the feature-gap measurement of Section theory-cal; the failure cases
+%   (the classes with the lowest recall per arm, from the stored logits); the negative results, if any (a hypothesis refuted, a contrast whose interval
+%   contains zero); what the curve implies for a site with 10 to 100 labels per class; how the ceiling of the seven-class variant bounds the room for gain.
+%
+% =====================================================================================================================
+
+\section{Limitations}\label{sec:limits}
+
+\subsection{Internal validity}
+
+The five arms share one network, one recipe and one generated-set size, so the study answers a narrow question: whether a calibrated, aligned pretraining of MobileNetV3-Large with four epochs, a learning rate of $10^{-3}$, an alignment weight of one
+and $2{,}000$ generated crops per class beats the ImageNet initialisation of the same network. Neither the alignment weight, the number of epochs nor the size of the generated set is tuned, so a refuted hypothesis does not show that the method fails at other settings, and a
+supported one does not show that these settings are best. The backbone is the browser candidate of the product; a larger network, or a self-supervised initialisation such as DINOv2~\cite{oquab2023dinov2}, may change both the reference and the gain.
+
+Each pretrained network is trained once per arm and fold and shared by the three fine-tuning seeds of that fold, so the fifteen runs of an arm and label count are five independent pretrainings, each seen through three fine-tuning draws. The Student intervals over runs are therefore narrower than a full
+resampling of the pretraining would give, and the bootstrap intervals describe the sampling variation of the test crops and not the variation between pretrainings. The two training batches pass through the network in separate forward calls, each normalised with its own batch statistics, so the running statistics that the final network uses average both domains; the effect of that choice is not isolated. The
+minibatch alignment loss is biased upwards by the variance of the covariance estimators, and a batch of $64$ resolves at most $63$ feature directions (Section~\ref{sec:coral}). The block folds with a guard remove the near copies the data study could detect, but red sandstone and granite keep similarity beyond the guard, and a bootstrap over test crops treats neighbouring crops as independent. The comparator of Hypothesis 2 is taken at seed $0$ of each fold, so its own variation across seeds is not sampled.
+
+\subsection{Construct validity}
+
+The labels are depth-interval descriptions propagated to every crop of the interval, so crops that straddle a contact carry the label of their interval and every score is bounded by that noise. The defect condition compares the clean test accuracy with the accuracy on a different set of photographs: the defect images are separate photographs and not damaged copies of the base crops, so the drop of Equation~\eqref{eq:drop} for the defect condition mixes a change of condition with a change of image set. The lighting condition is a random brightness, contrast, saturation and hue change of the same crops, a narrower stand-in
+for the lighting of a different site than a photograph taken there would be. The ten appearance fields stand for the appearance that matters to the network, which the renderer reproduces with a correlation of $0.999$, $0.974$ and $0.979$ for mean colour, contrast and correlation length on $42$ vectors; the other seven fields and the family structure
+were not measured against their targets in that check. The ImageNet reference is the \texttt{ra\_in1k} MobileNetV3-Large checkpoint of the timm library, trained with a particular augmentation recipe, and another checkpoint could move the reference.
+
+The seven-class variant sits near its ceiling: a nearest-neighbour reader over frozen ResNet-50 embeddings reaches $0.9903$ on the block folds (Table~\ref{tab:leak}), and published convolutional networks reach $0.996$ to $0.997$ on the publisher's split~\cite{li2025dcid}. At $100$ labels per class an ImageNet-initialised network may already be close to that ceiling, which limits the gain that Hypothesis 1 can show. The $35$-class variant is harder, but the generator renders analogues of the seven classes only, so the study does not use it.
+
+\subsection{External validity and scope}
+
+The calibration is to DCID, a dataset of crops from South Australian wells under one photographic setup; the claim is that the measurement procedure adapts the generator to a target, not that a generator calibrated on DCID transfers to another mine. A site would repeat the measurement on its own crops, and the measurement needs unlabelled crops only. The defect set is the
+dataset authors' own and covers what they chose to represent (fractures, missing sections, marks, impurities); defects outside that list are not calibrated. Whether a measured gain, if any, survives a change of camera is not tested: the lighting condition is a transformation of the same crops and not a second acquisition. The study classifies crops. It does not locate contacts along a hole, estimate mineralogy or grade, or replace the geologist's sign-off. The data licence (CC BY-NC) bars commercial use of the data and of the networks trained on them. The statement that no published work combines the three parts holds for the works we could read, most of them at the level of their abstracts.
+
+\section{Reproducibility}\label{sec:repro}
+
+Code and records are in the repository \url{https://github.com/fsantibanezleal/CAOS_CoreLog}, MIT licensed. Every number in this paper that comes from a run is read from a record that a committed command writes, and none is typed by hand. The commands, run from the \path{data-pipeline} folder in the precompute environment, are
+\path{python -m pipeline.ladder.bs1_calibrate --folds 0 1 2 3 4} for the measurement, \path{python -m pipeline.ladder.bs1 prepare} for the generated sets, \path{python -m pipeline.ladder.bs1 all} for the pretraining, fine-tuning and scoring of every arm, fold, label count and seed, and \path{python -m pipeline.ladder.bs1 analyse} for the tests.
+The roots for the crop cache, the data and the model weights are read from the environment variables \texttt{CORELOG\_TRAINING}, \texttt{CORELOG\_DATA} and \texttt{CORELOG\_MODELS}, and the dataset archive from \texttt{CORELOG\_DCID\_ZIP}.
+
+The records are the split of the data study (\path{data/derived/dcid/splits.json}, schema version $2$) and its measurements (\path{data/derived/dcid/measure.json}); the training manifests of the supervised comparison set (\path{data/derived/ladder/runs/}) and its learning-rate selection (\path{data/derived/ladder/selection/}); and the record of this study
+(\path{data/derived/ladder/bs1.json}, schema \path{docs/contracts/schemas/bs1.schema.json}), which holds the curve of every arm, the gains with their intervals, the three ablation contrasts and the two hypothesis outcomes. The logits of every run are stored in the data root as one file per arm, label count, fold and seed, which is the input of every metric. Training ran on one laptop GPU with $8$ GB of memory (NVIDIA RTX 4070 Laptop, driver
+$617.71$) with PyTorch $2.6.0$, CUDA $12.4$, torchvision $0.21.0$, timm $1.0.32$ and NumPy $2.4.6$, never in continuous integration. The wall time and the loss curve of each pretraining are written beside its weights.
+% PLANNED: one sentence that names the figure and table scripts once they exist; the run times (seconds per pretraining and per fine-tuning) as one sentence from pretrain-<arm>-<fold>.json and the seconds field of each run output,
+% and the commands that build tables and figures (manuscripts/generator-pretraining/figures/make_figs.py, to be written; see figures/PLANNED.md).
+
+% =====================================================================================================================
+% PLANNED SECTION: Conclusions. The finding for each hypothesis with its number and interval, what the ablation credits to calibration and to alignment,
+%   and the next steps (other backbones, the 35-class variant with a generator of its classes, a site-specific calibration). Written after the Results.
+% =====================================================================================================================
+
+\balance
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
