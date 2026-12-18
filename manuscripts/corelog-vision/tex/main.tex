@@ -741,6 +741,12 @@ the sequences built per role, the number of test sequences and test contacts, an
 baseline, majority smoothing, the hidden Markov model and the proposed network. It adds the mean over folds and the
 outcome of the contact hypothesis with the paired-bootstrap interval of each difference. A synthetic block repeats the
 shape by hole, and a pooled block, written only from one run over all three lanes, covers every test sequence.
+Each fold also keeps the validation contact distance of every candidate setting (smoothing width, stay probability and
+threshold) and the network's training loss per epoch; each lane keeps the four methods' scores on every test sequence, three
+example sequences with their true and predicted classes, and the seven ablations of the network, each with its means, its
+per-fold means, its chosen thresholds and its paired contrasts against the full network. The record carries a version,
+1.2.0 since the contact distance was divided by the true contacts instead of by every contact; a record of an older
+version is discarded and recomputed rather than read.
 A lane not run is absent, and a sequence without a true contact is scored: its contact distance is the sequence length
 when a contact is predicted.
 
