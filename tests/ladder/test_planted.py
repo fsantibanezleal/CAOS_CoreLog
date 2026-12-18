@@ -220,6 +220,183 @@ def test_each_fold_and_seed_has_its_own_pretraining():
     assert len(seeds) == 15
 
 
+# ------------------------------------------------------------------------------------------- BS-2 ablation (2026-12-18)
+
+def _world(n_c=3, per=1000, seed=0):
+    """Crops of n_c classes in stretches, each class cut into train, validation and test crops, and sequences on them."""
+    from pipeline.ladder import sequences as Q
+    from pipeline.ladder import split as S
+    label = np.repeat(np.arange(n_c), per)
+    rank = np.tile(np.arange(per), n_c)
+    role = np.tile(np.r_[np.full(400, S.TRAIN), np.full(200, S.VAL), np.full(400, S.TEST)], n_c)
+    seqs = {p: Q.build(label, rank, role, code, n, seed=seed + k)
+            for k, (p, code, n) in enumerate((("train", S.TRAIN, 12), ("val", S.VAL, 8), ("test", S.TEST, 10)))}
+    return label, seqs
+
+
+def _soft_of(label, n_c, flip=0.2):
+    def soft(q):
+        rng = np.random.default_rng(int(q.idx[0]) + 7)
+        wrong = rng.random(len(q.idx)) < flip
+        cls = np.where(wrong, (q.label + 1) % n_c, q.label)
+        return np.eye(n_c)[cls] * 0.8 + 0.2 / n_c
+    return soft
+
+
+def _fake_infer(net, seqs, feats):
+    """What a trained network would return: a sharp contact peak at every true contact, shifted two windows when the
+    network is marked bad, and the classes of the sequence with a few wrong positions."""
+    out = []
+    for q in seqs:
+        prob = np.eye(3)[q.label] * 0.9 + 0.1 / 3
+        pb = np.full(len(q.label) - 1, 0.05)
+        shift = 2 if net.bad else 0
+        for c in q.contacts:
+            pb[min(c - 1 + shift, len(pb) - 1)] = 0.9
+        out.append((prob, pb))
+    return out
+
+
+def _fake_train(seqs, feats, n_classes, seed, arch=None):
+    arch = bs2.ARCH if arch is None else arch
+    return types.SimpleNamespace(loss_curve=[1.0, 0.5, 0.25], arch=arch, bad=arch["layers"] == 4,
+                                 channels_are_classes=feats.shape[1] == n_classes)
+
+
+def test_there_are_exactly_seven_ablations_with_a_change_and_a_question():
+    assert list(bs2.ABLATIONS) == ["argmax_head", "fixed_threshold", "no_boundary_loss", "no_smoothing", "one_stage",
+                                   "shallow", "probabilities_input"]
+    for spec in bs2.ABLATIONS.values():
+        assert len(spec["change"]) > 20 and len(spec["question"]) > 20 and spec["read"] in ("argmax", "fixed", "chosen")
+    # read without cuts: no threshold; read with cuts: chosen on validation, except the fixed one
+    assert {n for n, s in bs2.ABLATIONS.items() if s["read"] == "argmax"} == {"argmax_head", "no_boundary_loss"}
+    assert bs2.ABLATIONS["fixed_threshold"]["read"] == "fixed"
+
+
+def test_retrained_ablations_change_only_what_they_name():
+    base = dict(bs2.ARCH)
+    assert bs2.ablation_arch("no_boundary_loss") == {**base, "boundary_weight": 0.0}
+    assert bs2.ablation_arch("no_smoothing") == {**base, "smooth_weight": 0.0}
+    assert bs2.ablation_arch("one_stage") == {**base, "stages": 1}
+    assert bs2.ablation_arch("shallow") == {**base, "layers": 4}
+    for n in ("argmax_head", "fixed_threshold", "probabilities_input"):
+        assert bs2.ablation_arch(n) == base
+    assert bs2.ARCH["layers"] == 8 and bs2.ARCH["stages"] == 2          # the global is never edited
+
+
+def test_shallow_has_four_layers_and_one_stage_has_no_refinement():
+    full = bs2.network(16, 3)
+    assert len(full.first.layers) == 8 and len(full.refine) == 1
+    shallow = bs2.network(16, 3, bs2.ablation_arch("shallow"))
+    assert len(shallow.first.layers) == 4 and len(shallow.refine[0].layers) == 4
+    one = bs2.network(16, 3, bs2.ablation_arch("one_stage"))
+    assert len(one.refine) == 0 and len(one.first.layers) == 8
+    # receptive field 2^(L+1) - 1 windows: dilations 1 .. 2^(L-1) on kernel 3
+    dil = [m.conv.dilation[0] for m in shallow.first.layers]
+    assert dil == [1, 2, 4, 8] and 1 + 2 * sum(dil) == 31
+
+
+def test_probabilities_input_has_one_channel_per_class():
+    label, seqs = _world(n_c=3)
+    soft = _soft_of(label, 3)
+    emb = np.random.default_rng(0).normal(size=(len(label), 64)).astype(np.float32)
+    table = bs2.ablation_input("probabilities_input", emb, soft, seqs, 3)
+    assert table.shape == (len(label), 3)
+    q = seqs["test"][0]
+    np.testing.assert_allclose(table[q.idx], soft(q), atol=1e-6)
+    assert bs2.ablation_input("shallow", emb, soft, seqs, 3) is emb          # every other ablation reads the embedding
+
+
+def test_reads_without_cuts_have_no_threshold_and_chosen_ones_pick_by_validation():
+    label, seqs = _world()
+    net_good, net_bad = types.SimpleNamespace(bad=False), types.SimpleNamespace(bad=True)
+    outs = _fake_infer(net_good, seqs["test"], np.zeros((1, 3)))
+    paths, t, vals = bs2.read_out("argmax", outs, [], [])
+    assert t is None and vals == {} and all(p.tolist() == q.label.tolist() for p, q in zip(paths, seqs["test"]))
+    paths, t, _ = bs2.read_out("fixed", outs, [], [])
+    assert t == 0.5 and len(paths) == len(seqs["test"])
+    # a chosen read: the validation outputs peak at 0.9, so every threshold up to 0.7 cuts; the choice is by criterion
+    v_out = _fake_infer(net_good, seqs["val"], np.zeros((1, 3)))
+    paths, t, vals = bs2.read_out("chosen", outs, v_out, seqs["val"])
+    assert t in bs2.THRESH and set(vals) == set(bs2.THRESH) and vals[t] == min(vals.values())
+    assert vals[t] == 0.0                                                    # planted peaks sit on the true contacts
+    paths, t, vals = bs2.read_out("chosen", _fake_infer(net_bad, seqs["test"], np.zeros((1, 3))),
+                                  _fake_infer(net_bad, seqs["val"], np.zeros((1, 3))), seqs["val"])
+    assert vals[t] > 0.0
+
+
+def test_every_ablation_is_paired_with_the_full_model():
+    # planted: the ablation misplaces every contact by two windows, the full model by none
+    n = 40
+    full = [{"contact_error": 0.0, "contact_distance": 0.0, "false_contacts_per_100": 0.0, "interval_f1": 0.9,
+             "accuracy": 0.95} for _ in range(n)]
+    abl = [{"contact_error": 2.0, "contact_distance": 2.0 + 0.1 * (k % 3), "false_contacts_per_100": 1.0,
+            "interval_f1": 0.5, "accuracy": 0.9} for k in range(n)]
+    rec = bs2.ablation_record("shallow", [abl[:20], abl[20:]], [0.5, 0.4], full)
+    d = rec["ablation_minus_full_contact_distance"]
+    assert d["diff"] > 0 and d["lo"] > 0 and d["resamples"] == 2000          # the removed part helps: a positive interval
+    assert rec["full_minus_ablation_interval_f1"]["lo"] > 0 and rec["ablation_minus_full_contact_error"]["lo"] > 0
+    assert rec["mean"]["contact_distance"] == pytest.approx(2.1, abs=0.01) and rec["threshold"] == [0.5, 0.4]
+    assert len(rec["per_fold"]) == 2 and len(rec["change"]) > 20 and len(rec["question"]) > 20
+    # the reverse: an ablation that is better yields a negative interval
+    better = bs2.ablation_record("shallow", [full[:20], full[20:]], [None, None], abl)
+    assert better["ablation_minus_full_contact_distance"]["hi"] < 0
+    # not the same sequences: refused, never a silent truncation
+    with pytest.raises(ValueError):
+        bs2.ablation_record("shallow", [abl[:10]], [0.5], full)
+
+
+def _fake_folds(n_folds=2):
+    label, _ = _world()
+    for fold in range(n_folds):
+        _, seqs = _world(seed=10 * fold)
+        feats = np.random.default_rng(fold).normal(size=(len(label), 8)).astype(np.float32)
+        prior = np.full(3, 1 / 3)
+        yield fold, 3, feats, _soft_of(label, 3), prior, seqs, lambda res: {}
+
+
+def test_lane_records_curves_per_sequence_examples_and_ablations(monkeypatch):
+    monkeypatch.setattr(bs2, "train_model", _fake_train)
+    monkeypatch.setattr(bs2, "infer", _fake_infer)
+    out = bs2.lane(_fake_folds())
+    assert [f["fold"] for f in out["folds"]] == [0, 1]
+    for f in out["folds"]:
+        assert set(f["curves"]) == {"majority_width", "hmm_stay", "bs2_threshold"}
+        assert set(f["curves"]["bs2_threshold"]) == {str(t) for t in bs2.THRESH}
+        assert set(f["curves"]["majority_width"]) == {str(w) for w in bs2.WIDTHS}
+        assert f["bs2_loss_curve"] == [1.0, 0.5, 0.25]
+        assert f["chosen"]["bs2_threshold"] == float(min(f["curves"]["bs2_threshold"],
+                                                         key=f["curves"]["bs2_threshold"].get))
+    ps = out["per_sequence"]
+    n = sum(f["n_test_sequences"] for f in out["folds"])
+    assert ps["fold"] == [0] * out["folds"][0]["n_test_sequences"] + [1] * out["folds"][1]["n_test_sequences"]
+    assert len(ps["n_windows"]) == len(ps["n_contacts"]) == n
+    for m in ("argmax", "majority", "hmm", "bs2"):
+        assert {"contact_distance", "contact_error", "false_contacts_per_100", "interval_f1"} <= set(ps[m])
+        assert all(len(v) == n for v in ps[m].values())
+    ex = out["examples"]
+    assert len(ex) == 3
+    for e in ex:
+        assert len(e["contact_probability"]) == len(e["label"]) - 1
+        assert all(len(e[k]) == len(e["label"]) for k in ("argmax", "majority", "hmm", "bs2"))
+    assert set(out["ablation"]) == set(bs2.ABLATIONS)
+    for name, a in out["ablation"].items():
+        assert len(a["per_fold"]) == 2 and len(a["threshold"]) == 2, name
+        thr = a["threshold"]
+        assert all(t is None for t in thr) == (bs2.ABLATIONS[name]["read"] == "argmax"), name
+    # the bad network (shallow) misplaces contacts by two windows: positive, so the removed part helps
+    assert out["ablation"]["shallow"]["ablation_minus_full_contact_distance"]["lo"] > 0
+    # the same sequences, in the same order, for the full model and every ablation (the pairing)
+    assert out["ablation"]["one_stage"]["ablation_minus_full_contact_distance"]["diff"] == 0.0
+
+
+def test_lane_without_ablations_has_no_ablation_key(monkeypatch):
+    monkeypatch.setattr(bs2, "train_model", _fake_train)
+    monkeypatch.setattr(bs2, "infer", _fake_infer)
+    out = bs2.lane(_fake_folds(1), ablations=())
+    assert "ablation" not in out and "per_sequence" in out
+
+
 class _Flaky:
     """An array whose reads fail: `short` times with a memory shortage, then for good if `fatal`."""
 

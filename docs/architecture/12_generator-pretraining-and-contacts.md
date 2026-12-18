@@ -42,7 +42,8 @@ c = \frac{\lambda_1 - \lambda_2}{\lambda_1 + \lambda_2}, \qquad
 - the sharpness $`s = \operatorname{Var}(\Delta Y) / \operatorname{Var}(Y)`$ with the four-neighbour Laplacian;
 - the shading, the gradient magnitude of the least-squares plane $`Y \approx a u + b v + d`$ over the crop's
   normalised coordinates, divided by $`\bar Y`$;
-- the marks, the share of pixels darker than the first percentile of the class's clean luma.
+- the marks, the share of pixels darker than the first percentile of the class's clean luma; that percentile is
+  taken, per class, over 200 training crops chosen at random with the fold number as the seed.
 
 The measurement is part of the method and is recorded per fold (`calibration-<fold>.json` in the data root). It reads
 no test-side image: the clean test blocks and the defect set's published test side, where robustness is scored, stay
@@ -54,7 +55,8 @@ Each analogue crop takes one measured vector of its class, drawn at random, so t
 joint distribution and keeps the correlations between colour, contrast and texture; a vector comes from the defect
 crops with the defect set's share, otherwise from the clean crops. The renderer (`analogues.ts`) builds a texture field
 of the class's family (bedded, laminated, massive, granular, vesicular, veined; the article's Table 1 descriptions),
-with correlation length $`1.6\,\ell`$ and the measured banding direction and coherence. It adds the planar shading
+whose octave sum of value noise has a lattice step of $`1.6\,\ell`$ (the step of the lattice, not the field's own
+correlation length, which is about the step divided by 1.6) and the measured banding direction and coherence. It adds the planar shading
 and, above a share of 0.005, dark marks, then picks the blur whose sharpness is nearest the measured one by bisection
 over $`\sigma \in \{0, 0.5, 0.75, 1, 1.5, 2, 3\}`$. Last, it rescales contrast on the unmarked pixels and shifts the
 mean back to the measured colour. On 42 measured vectors the rendered crops' own measurements correlate with the
@@ -108,7 +110,7 @@ alignment), calibrated with CORAL against calibrated alone (the alignment), cali
 not to calibration.
 
 **H1b.** The accuracy drop from clean to the lighting change, and from clean to the defect test side, is compared
-between the proposed arm with all labels and the best ladder method on the same folds:
+between the proposed arm with all labels and the best ladder method on the same folds, seed 0 of both methods:
 $`D = (\mathrm{acc}_{\mathrm{clean}} - \mathrm{acc}_{\mathrm{cond}})_{\mathrm{ladder}} - (\mathrm{acc}_{\mathrm{clean}} - \mathrm{acc}_{\mathrm{cond}})_{\mathrm{proposed}}`$.
 The ladder method is the one with the highest mean clean macro-F1 on the DCID-512-7 block folds, read from the ladder
 record. The bootstrap is paired: in each of 1,000 resamples, one resample of each fold's test images is applied to both
@@ -167,12 +169,14 @@ stages, the cross-entropy and the truncated smoothing term of MS-TCN, and adds a
 on the contacts:
 
 ```math
-\mathcal{L} = \sum_{s}\Big[\mathcal{L}_{\mathrm{CE}}^{(s)} + 0.15\,\frac{1}{TC}\sum_{t,c}\min\!\big(\Delta_{t,c}^{2}, 16\big)\Big] + \mathcal{L}_{\mathrm{BCE}}\big(b, \mathbb{1}[\text{contact}]\big),
+\mathcal{L} = \sum_{s}\Big[\mathcal{L}_{\mathrm{CE}}^{(s)} + 0.15\,\frac{1}{N_{\mathrm{tr}}}\sum_{t}\sum_{c}\min\!\big(\Delta_{t,c}^{2}, 16\big)\Big] + \mathcal{L}_{\mathrm{BCE}}\big(b, \mathbb{1}[\text{contact}]\big),
 \qquad \Delta_{t,c} = \log \hat p^{(s)}_{t,c} - \log \hat p^{(s)}_{t-1,c},
 ```
 
-where the BCE's positive weight is the ratio of non-contacts to contacts, and the previous position's
-log-probability is held fixed. Training uses Adam at $`5 \times 10^{-4}`$ for 60 epochs, in batches of 16 sequences.
+where $`N_{\mathrm{tr}}`$ is the number of valid transitions (positions $`t`$ with a label, over the batch; padding
+excluded) and the sum over $`t`$ and $`c`$ is of the clamped squared differences, so the term is divided by the
+transitions and not by the classes; the BCE's positive weight is the ratio of non-contacts to contacts, and the previous
+position's log-probability is held fixed. Training uses Adam at $`5 \times 10^{-4}`$ for 60 epochs, in batches of 16 sequences.
 Inference keeps the local maxima of $`\sigma(b_t)`$ above a threshold chosen on the validation sequences from
 $`\{0.3, \dots, 0.7\}`$ by the contact distance, taken greedily and at least 3 positions apart. Each resulting interval takes the class with
 the largest summed probability over it (the refinement of the boundary branch).
@@ -204,6 +208,32 @@ at an interval F1 not below either (neither F1 difference's interval lies below 
 are reported with the same bootstrap. The test is run on R-SEQ for each DCID variant and on S-SEQ, where each test hole
 is also listed, and once more over the test sequences of the three lanes pooled. This rule replaced, before any result,
 one judged on $`E`$ against the hidden Markov model alone (SDD, "Decisions recorded during the build").
+
+### 2.5 Ablation
+
+Seven contrasts, each scored on the same test sequences in the same order as the full network, so each is a paired
+bootstrap (2,000 resamples, seed 0) of the full model's contact distance, contact error and interval F1 against the
+ablation's (`bs2.ABLATIONS`, `bs2.ablation_record`). A variant that is retrained uses the same seed as the full model
+(the fold number); an ablation read without cuts has no threshold, and one read with cuts chooses its threshold on the
+validation sequences by the same criterion as the full model.
+
+| Ablation | What changes | Question it answers |
+|---|---|---|
+| `argmax_head` | the full network read per position by the argmax of its last stage: no contact cut, no interval vote | what the boundary cuts and the interval vote add at inference |
+| `fixed_threshold` | the full network with the contact threshold fixed at 0.5 instead of chosen on validation | what choosing the threshold on validation adds |
+| `no_boundary_loss` | trained with the boundary weight 0 and read as `argmax_head` | whether the boundary loss improves the classes as a training signal (against `argmax_head`) |
+| `no_smoothing` | trained with the smoothing weight 0, read with cuts and a chosen threshold | what the truncated smoothing loss adds |
+| `one_stage` | one stage: no refinement stage | what the refinement stage adds |
+| `shallow` | 4 dilated layers per stage: a receptive field of 31 windows instead of 511 | what the long temporal context adds |
+| `probabilities_input` | the input along the sequence is the crop classifier's class probabilities (one channel per class) instead of the embedding | whether the gain comes from the embedding's representation or from the temporal model |
+
+The receptive field of kernel 3 with dilations $`1, 2, \dots, 2^{L-1}`$ is $`2^{L+1} - 1`$ windows. On R-SEQ the
+probabilities of the training crops, which the ladder does not save, are the seed-0 network's linear head applied to the
+stored features of those crops (recomputed in float32, so close to the logits the network gave under mixed
+precision, not identical: a largest difference of 0.56 on fold 0's validation logits). Each contrast is recorded under `ablation` in a lane of the sequence record, where a
+positive `ablation_minus_full_contact_distance` (or contact error) and a positive `full_minus_ablation_interval_f1`
+mean that the removed part helps; the same record holds the per-sequence scores, the validation curves and the loss
+curve that the manuscript's figures read.
 
 ## 3. Gates
 
