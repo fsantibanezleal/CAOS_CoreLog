@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "corelog.bs1-run/v1",
+  "$id": "https://github.com/fsantibanezleal/CAOS_CoreLog/docs/contracts/schemas/bs1-run.schema.json",
   "title": "One run of BS-1: the arm, the labelled crops, the pretraining it started from, the software and where its outputs are",
   "type": "object",
   "required": [

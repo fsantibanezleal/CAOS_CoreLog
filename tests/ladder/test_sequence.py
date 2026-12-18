@@ -21,7 +21,7 @@ def _verdict(h2):
 def test_bs2_against_the_baselines():
     assert REC["schema"] == "corelog.sequence/v1"
     jsonschema = pytest.importorskip("jsonschema")
-    from ._records import schema
+    from ._records import interval_ok, schema
     jsonschema.validate(REC, schema("sequence.schema.json"))
     assert {"DCID-512-7", "DCID-512-35", "S-SEQ"} <= set(REC["variants"])
     for name, lane in REC["variants"].items():
@@ -32,7 +32,8 @@ def test_bs2_against_the_baselines():
                 assert METRICS <= set(f[method]), (name, method, f["fold"])
         for key, t in lane["h2"].items():
             if isinstance(t, dict):
-                assert t["lo"] <= t["diff"] <= t["hi"], (name, key)
+                # not containment of the point estimate: a percentile interval of a skewed statistic need not hold it
+                assert interval_ok(t), (name, key)
         assert lane["h2"]["verdict"] == _verdict(lane["h2"]), name
     pooled = REC["h2"]
     assert pooled["n_sequences"] == sum(f["n_test_sequences"] for lane in REC["variants"].values()
@@ -61,7 +62,7 @@ def _planted_record(monkeypatch):
     monkeypatch.setattr(bs2, "infer", _fake_infer)
     lane = bs2.lane(_fake_folds())
     lane.pop("_rows")
-    return {"schema": "corelog.sequence/v1", "record_version": "1.1.0", "family": "resnet50", "arch": bs2.ARCH,
+    return {"schema": "corelog.sequence/v1", "record_version": "1.2.0", "family": "resnet50", "arch": bs2.ARCH,
             "n_sequences_requested": bs2.N_SEQ, "selection_criterion": "contact_distance",
             "metrics": {k: "" for k in ("contact_error", "false_contacts_per_100", "contact_distance", "interval_f1")},
             "variants": {"DCID-512-7": lane}}

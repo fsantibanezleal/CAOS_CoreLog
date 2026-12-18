@@ -37,3 +37,17 @@ def record():
 
 def schema(name):
     return json.loads((SCHEMAS / name).read_text(encoding="utf-8"))
+
+
+def registry():
+    """Every schema of the folder as a resource under its own `$id`, so a relative `$ref` between them resolves."""
+    from referencing import Registry, Resource
+    return Registry().with_resources([(s["$id"], Resource.from_contents(s))
+                                      for s in (schema(n.name) for n in sorted(SCHEMAS.glob("*.json")))])
+
+
+def interval_ok(t, min_resamples=1000):
+    """A bootstrap interval is well formed: ordered, with its resample count recorded. It need not contain the point
+    estimate: a percentile interval of a skewed statistic (a contact distance with its length penalty) may lie to one side
+    of it (re-review 2026-12-18, N9)."""
+    return t["lo"] <= t["hi"] and t.get("resamples", 0) >= min_resamples

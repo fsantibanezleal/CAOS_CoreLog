@@ -12,7 +12,7 @@ Per fold: training sequences from the training side, validation sequences from t
 window and stickiness and BS-2's threshold are chosen there), test sequences from the test blocks; all R-SEQ
 (`sequences.build`). The synthetic lane, S-SEQ (`sseq.py`), runs the same comparison on the generator's holes, with
 held-out holes for testing, and is recorded with the same shape plus its test holes one by one. Hypothesis H2
-follows `H2_RULE`: supported when BS-2's two-sided contact distance is lower than both baselines' (the hidden Markov
+follows `H2_RULE`: supported when BS-2's two-sided contact distance (per true contact) is lower than both baselines' (the hidden Markov
 model's and majority smoothing's), each with a paired-bootstrap interval over test sequences that excludes zero, and its
 interval F1 is not below either baseline's; refuted otherwise. Contact error, false contacts and interval F1 are
 reported beside it.
@@ -46,7 +46,7 @@ N_SEQ = {"train": 600, "val": 60, "test": 200}
 WIDTHS = (1, 3, 5, 7, 9, 13)
 STAY = (0.8, 0.9, 0.95, 0.98, 0.99)
 THRESH = (0.3, 0.4, 0.5, 0.6, 0.7)
-RECORD_VERSION = "1.1.0"
+RECORD_VERSION = "1.2.0"      # 1.2.0: the contact distance is divided by the true contacts (re-review 2026-12-18, N2)
 FIXED_THRESHOLD = 0.5
 ARCH = {"hidden": 64, "layers": 8, "stages": 2, "dropout": 0.3, "smooth_weight": 0.15, "boundary_weight": 1.0,
         "epochs": 60, "lr": 5e-4, "batch": 16, "min_gap": 3}
@@ -479,8 +479,11 @@ def run(family: str, lanes: tuple[str, ...] = ("R-SEQ", "S-SEQ"), ablations: tup
                                              "contact, in windows",
                             "false_contacts_per_100": "predicted contacts more than 2 windows from every true "
                                                       "contact, per 100 windows",
-                            "contact_distance": "average symmetric distance between true and predicted contacts, "
-                                                "in windows; chooses every setting and decides H2",
+                            "contact_distance": "sum of every true contact's distance to the nearest predicted "
+                                                "contact and every predicted contact's distance to the nearest true "
+                                                "one, over the number of true contacts, in windows (the sequence "
+                                                "length when exactly one set is empty); chooses every setting and "
+                                                "decides H2",
                             "interval_f1": "segmental F1 at IoU 0.5"}})
     rec.setdefault("variants", {})
     if "R-SEQ" in lanes:
@@ -500,8 +503,10 @@ def run(family: str, lanes: tuple[str, ...] = ("R-SEQ", "S-SEQ"), ablations: tup
               for k in ("argmax", "majority", "hmm", "bs2")}
     if all(n in rec["variants"] for n in (*T.VARIANTS, "S-SEQ")) and all("_rows" in v for v in rec["variants"].values()):
         rec["h2"] = {**h2_test(pooled), "lanes": [*T.VARIANTS, "S-SEQ"],
-                     "scope": "every test sequence of the three lanes, one paired bootstrap; each lane's own test is "
-                              "in variants.<lane>.h2"}
+                     "scope": "every test sequence of the three lanes, one paired bootstrap; the per-lane verdicts "
+                              "are the primary ones (variants.<lane>.h2), because DCID-512-7 and DCID-512-35 share "
+                              "photographs, so their sequences can hold the same images and the pooled interval is "
+                              "not over independent sequences"}
     else:
         rec.pop("h2", None)        # a pooled verdict is only written from one run over all three lanes
     for v in rec["variants"].values():

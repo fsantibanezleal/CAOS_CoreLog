@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from ._records import EXPECTED, SCHEMAS, SPLITS, VARIANTS, record, schema
+from ._records import EXPECTED, SPLITS, VARIANTS, interval_ok, record, registry, schema
 
 REC = record()
 needs_results = pytest.mark.skipif(REC is None,
@@ -45,9 +45,7 @@ def test_every_method_has_every_fold():
 @needs_results
 def test_every_run_has_every_metric():
     jsonschema = pytest.importorskip("jsonschema")
-    from referencing import Registry, Resource
-    reg = Registry().with_resources([(n.name, Resource.from_contents(schema(n.name))) for n in SCHEMAS.glob("*.json")])
-    jsonschema.Draft202012Validator(schema("ladder.schema.json"), registry=reg).validate(REC)
+    jsonschema.Draft202012Validator(schema("ladder.schema.json"), registry=registry()).validate(REC)
     for m in REC["methods"]:
         for r in m["runs"]:
             for c in ("clean", "light", "defect"):
@@ -97,14 +95,15 @@ def test_bs1_hypotheses_have_their_test():
             if k == 0:
                 continue
             t = BS1["macro_f1_gain_over_imagenet"][arm][str(k)]
-            assert t["lo"] <= t["diff"] <= t["hi"] and t["resamples"] >= 1000, (arm, k)
+            # a percentile interval of a skewed statistic need not contain its point estimate (re-review N9)
+            assert interval_ok(t), (arm, k)
     gains = [k for k in (10, 100) if BS1["macro_f1_gain_over_imagenet"]["cal_coral"][str(k)]["lo"] > 0]
     assert BS1["h1a"]["verdict"] == ("supported" if gains else "refuted")
     assert BS1["h1a"]["label_counts_with_a_gain"] == gains
     # the ablation: each part of BS-1 credited by its own contrast, at every label count
     assert set(BS1["ablation"]) == {f"{a}_minus_{b}" for a, b in bs1.ABLATION}
     for name, rows in BS1["ablation"].items():
-        assert set(rows) == {str(k) for k in bs1.LABELS if k != 0}, name
+        assert set(rows) == {str(k) for k in bs1.LABELS}, name              # k = 0 included (re-review N6)
     # H1b: against the ladder record's best method, both conditions, an overall verdict that needs both
     best = REC["comparisons"]["DCID-512-7"]["clean"]["best"] if REC else None
     h1b = BS1["h1b"]
@@ -112,7 +111,7 @@ def test_bs1_hypotheses_have_their_test():
         assert h1b["ladder_method"] == best
     for cond in ("light", "defect"):
         h = h1b[cond]
-        assert h["lo"] <= h["ladder_drop_minus_bs1_drop"] <= h["hi"]
+        assert interval_ok(h)
         assert h["verdict"] == ("supported" if h["lo"] > 0 else "refuted")
     both = all(h1b[c]["verdict"] == "supported" for c in ("light", "defect"))
     assert h1b["verdict"] == ("supported" if both else "refuted")

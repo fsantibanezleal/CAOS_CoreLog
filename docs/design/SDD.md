@@ -273,15 +273,22 @@ code review of that day (CAOS_MANAGE `wip/corelog/review-ladder-code-2026-12-18.
   `data/derived/ladder/selection/<method>.json`. A single choice on one fold's validation block and reused elsewhere
   would leak: every image is a test image of exactly one block fold, so fold 0's validation block lies on another
   fold's test side (on DCID-512-35, all 2,450 of its images are on fold 4's).
-- **H2's statistic (amendment).** H2 is decided by the two-sided contact distance, the average over true and predicted
-  contacts of the distance to the nearest contact of the other set (zero when both sets are empty, the sequence length
-  when only one is). The one-sided contact error, from each true contact to the nearest predicted one, is still
+- **H2's statistic (amendment).** H2 is decided by the two-sided contact distance: every true contact's distance to the
+  nearest predicted contact plus every predicted contact's distance to the nearest true one, divided by the number of
+  true contacts (zero when both sets are empty, the sequence length when only one is). It is divided by the true
+  contacts and not by every contact, because the average over every contact let an added predicted contact lower the
+  score: a path that flickers across a boundary (contacts at 19, 20 and 21 for a truth at 20) scored 0.5 where a clean
+  path one window late scored 1.0 (re-review 2026-12-18, N2); now both score 2.0, and an added predicted contact adds its
+  non-negative distance, lowering the score only when it moves closer to a true contact. The one-sided contact error,
+  from each true contact to the nearest predicted one, is still
   reported, but it cannot decide H2: a path that places a contact at every window scores zero on it. The same distance
   chooses the majority window, the hidden Markov stay probability and BS-2's contact threshold on the validation
   sequences. H2 now has to beat both baselines, not the hidden Markov model alone, and its interval F1 must not fall
   below either (neither F1 difference's interval lies below zero).
 - **Where H2 is judged.** One verdict per lane (R-SEQ on each DCID variant, S-SEQ) and one pooled verdict over every
-  test sequence of the three lanes, the latter written only from one run over all three. Whether H2 is also scored on
+  test sequence of the three lanes, the latter written only from one run over all three. The per-lane verdicts are the
+  primary ones: DCID-512-7 and DCID-512-35 share photographs (8,209 images), so their sequences can hold the same images
+  and the pooled interval is not over independent sequences; the pooled record's `scope` says so (re-review N8). Whether H2 is also scored on
   R-SEQ under R-LIGHT is decided after the DCID-512-35 runs and recorded here.
 - **H1a's label counts.** H1a is judged at k = 10 and k = 100 per class, the counts its statement names ("at most 100");
   1,000 and "all" are reported on the curve.
@@ -289,7 +296,9 @@ code review of that day (CAOS_MANAGE `wip/corelog/review-ladder-code-2026-12-18.
   folds, read from the ladder record. The bootstrap is paired: one resample of each fold's test images is applied to both
   methods and to the clean and lit copies of the same images; one resample of the defect test images is applied to both
   methods. H1b holds only when both R-LIGHT and the defect condition hold.
-- **Ablation contrasts.** Beside each arm's gain over ImageNet, three paired contrasts at every label count credit each
+- **Ablation contrasts.** Beside each arm's gain over ImageNet, three paired contrasts at every label count, k = 0
+  included (the heads after pretraining alone, where calibration should matter most; there is no ImageNet run at k = 0,
+  so the gain table has none), credit each
   part of BS-1: calibrated with CORAL against uncalibrated with CORAL (the calibration, given alignment), calibrated with
   CORAL against calibrated alone (the alignment), calibrated against uncalibrated (the calibration alone).
 - **One pretraining per fold and seed.** Each of a pretrained arm's fifteen runs per label count starts from its own
@@ -303,10 +312,21 @@ code review of that day (CAOS_MANAGE `wip/corelog/review-ladder-code-2026-12-18.
   labelled descriptive, since it is picked on the same test sides. The defect set holds the same images in every fold,
   so each image's outcome is averaged over the folds before resampling. The label-permutation null is one run per
   split; its interval counts each null run once, not once per seed.
+- **Caches and reuse.** A render cache writes its key after its data: the analogue plan (and S-SEQ's plan) goes to a
+  temporary name and is put in place only after the data file is, so a render cut off at any step leaves the old key or
+  none, never a new key over old data (re-review N3). A BS-1 pretraining is reused only when its record holds the SHA-256
+  of the analogue set's plan and the PRETRAIN settings it was trained with and both equal today's, and a fine-tuned
+  output only when its `corelog.bs1-run/v1` manifest records the same learning rate and the same pretraining file and
+  weights SHA-256; a record or output without them is stale and redone (re-review N5).
+- **Pairing is asserted.** Every paired comparison checks that both sides tested the same items: H1b compares the
+  `test_idx` of BS-1 and of the ladder method and BS-1's saved `defect_idx` with the published test side of the defect
+  set, and the ladder record's pairs compare the two methods' `test_idx` in every fold (re-review N7, N10). The record
+  gates check that an interval is ordered and its resample count recorded, not that it contains its point estimate
+  (N9).
 - **Out-of-distribution details.** AUPR is computed step-wise over distinct scores, so tied scores cannot change it. A
   fitted temperature within 1 percent of its search bracket (0.05 to 20) is flagged in the record.
 - **BS-2 ablation set.** Seven contrasts, scored on the same test sequences in the same order as the full network and
-  recorded per lane under `ablation` (`corelog.sequence/v1` 1.1.0; paired bootstrap, 2,000 resamples, seed 0):
+  recorded per lane under `ablation` (`corelog.sequence/v1` 1.1.0, whose record is now 1.2.0 for the contact distance; paired bootstrap, 2,000 resamples, seed 0):
   `argmax_head` (the network read per position by the argmax, no cuts or vote), `fixed_threshold` (threshold 0.5
   instead of chosen on validation), `no_boundary_loss` (boundary weight 0, read as `argmax_head`), `no_smoothing`
   (smoothing weight 0), `one_stage` (no refinement stage), `shallow` (4 layers, a receptive field of 31 windows instead

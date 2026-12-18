@@ -87,7 +87,12 @@ split's null run once. Between methods, a paired bootstrap of accuracy (2,000 re
 test images, the 2.5 and 97.5 percent quantiles of the difference: every method against each L-1 baseline, and the method
 with the highest mean macro-F1 against every other (descriptive, since it is picked on the same test sides). The clean
 and lit test sides are the five folds pooled, each image once; the defect set holds the same images in every fold, so
-each image's outcome is averaged over the folds before resampling.
+each image's outcome is averaged over the folds before resampling. A pair is computed only when both methods were scored
+on the same images in every fold (the two `test_idx` are compared, and the defect scores must number the defect set's
+images): the bootstrap pairs them by position. The `comparisons` object has its own schema in `ladder.schema.json`
+(per variant and condition: `best`, `against`, `baselines`, `reading`); BS-1 reads `comparisons[DCID-512-7].clean.best`
+from it to fix H1b's ladder method. Every schema of the folder has an absolute `$id`, so the ladder schema's reference to
+the out-of-distribution schema resolves.
 
 Out-of-distribution scores (higher means more novel; `pipeline/ladder/ood.py`): the Mahalanobis score
 $`\min_c (f - \mu_c)^\top \Sigma^{-1} (f - \mu_c)`$ with a tied covariance (Lee et al. 2018); the energy

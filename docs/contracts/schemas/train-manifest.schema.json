@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "corelog.train-manifest/v1",
+  "$id": "https://github.com/fsantibanezleal/CAOS_CoreLog/docs/contracts/schemas/train-manifest.schema.json",
   "title": "One run of the ladder: what it trained on, how, with what software, and where its outputs are",
   "type": "object",
   "required": [

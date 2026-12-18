@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "corelog.sequence/v1",
+  "$id": "https://github.com/fsantibanezleal/CAOS_CoreLog/docs/contracts/schemas/sequence.schema.json",
   "title": "BS-2 and its baselines on the sequence lanes (R-SEQ per variant, S-SEQ), with H2 per lane and pooled",
   "type": "object",
   "required": [
@@ -53,7 +53,8 @@
         },
         "contact_distance": {
           "type": "number",
-          "minimum": 0
+          "minimum": 0,
+          "description": "(sum over true contacts of the distance to the nearest predicted one + sum over predicted contacts of the distance to the nearest true one) / number of true contacts, in windows; the sequence length when exactly one set is empty, 0 when both are"
         },
         "false_contacts_per_100": {
           "type": "number",
@@ -503,8 +504,8 @@
       ]
     },
     "record_version": {
-      "const": "1.1.0",
-      "description": "present on a record written with the figures' fields (1.1.0); absent on a 1.0.0 record"
+      "const": "1.2.0",
+      "description": "present on a record written with the figures' fields and the contact distance per true contact (1.2.0); absent on a 1.0.0 record; a 1.1.0 record divided the distance by every contact and is rewritten, never mixed in"
     }
   },
   "if": {

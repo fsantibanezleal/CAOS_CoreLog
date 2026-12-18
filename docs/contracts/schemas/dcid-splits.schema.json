@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "corelog.dcid-splits/v2",
+  "$id": "https://github.com/fsantibanezleal/CAOS_CoreLog/docs/contracts/schemas/dcid-splits.schema.json",
   "title": "The committed DCID splits: contiguous-block folds per variant, class and published side",
   "type": "object",
   "required": ["schema", "phash_near", "reading", "variants"],

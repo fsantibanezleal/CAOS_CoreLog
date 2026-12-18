@@ -142,18 +142,24 @@ def comparisons(methods: list[dict], outputs: Path, labels: dict) -> dict:
 
 
 def _pair(a: str, b: str, preds: dict, cond: str, n_c: int, method: str) -> dict:
+    """Method `a` minus method `b`, from `_predictions`' (truth, prediction, test images) per fold. The two methods must
+    have been scored on the same images in every fold: the bootstrap pairs them by position (re-review N10)."""
     pa, pb = preds[a], preds[b]
+    for f, ((_, _, ia), (_, _, ib)) in enumerate(zip(pa, pb)):
+        if not np.array_equal(ia, ib):
+            raise ValueError(f"{a} and {b} were tested on different images in fold {f}")
     shared = cond == "defect"
-    acc_a = np.mean([p == y for y, p in pa], axis=0) if shared else np.concatenate([p == y for y, p in pa])
-    acc_b = np.mean([p == y for y, p in pb], axis=0) if shared else np.concatenate([p == y for y, p in pb])
-    parts = [(y, p, q) for (y, p), (_, q) in zip(pa, pb)]
+    acc_a = np.mean([p == y for y, p, _ in pa], axis=0) if shared else np.concatenate([p == y for y, p, _ in pa])
+    acc_b = np.mean([p == y for y, p, _ in pb], axis=0) if shared else np.concatenate([p == y for y, p, _ in pb])
+    parts = [(y, p, q) for (y, p, _), (_, q, _) in zip(pa, pb)]
     return {"method": method, "first": a, "second": b,
             "accuracy": M.paired_bootstrap(acc_a, acc_b, n=2000, seed=0),
             "macro_f1": M.paired_f1_bootstrap(parts, n_c, shared, n=1000, seed=0)}
 
 
 def _predictions(method: str, variant: str, cond: str, outputs: Path, labels: dict) -> list | None:
-    """(truth, prediction) per block fold for seed 0; None when a fold is missing."""
+    """(truth, prediction, test images) per block fold for seed 0; None when a fold is missing. The test images of the
+    defect set are its kept images in cache order, the same in every fold and method."""
     y = labels[variant]
     parts = []
     for f in range(5):
@@ -162,9 +168,12 @@ def _predictions(method: str, variant: str, cond: str, outputs: Path, labels: di
             return None
         z = np.load(p)
         if cond == "defect":
-            parts.append((y["defect_y"], z["defect_logits"].argmax(1)))
+            if len(z["defect_logits"]) != len(y["defect_y"]):
+                raise ValueError(f"{p.name}: {len(z['defect_logits'])} defect scores for {len(y['defect_y'])} images")
+            parts.append((y["defect_y"], z["defect_logits"].argmax(1), np.arange(len(y["defect_y"]))))
         else:
-            parts.append((y["label"][z["test_idx"]], z[f"{'test' if cond == 'clean' else 'light'}_logits"].argmax(1)))
+            parts.append((y["label"][z["test_idx"]], z[f"{'test' if cond == 'clean' else 'light'}_logits"].argmax(1),
+                          z["test_idx"]))
     return parts
 
 

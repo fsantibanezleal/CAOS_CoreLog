@@ -115,24 +115,45 @@ def test_boot_f1_diff_finds_a_planted_gain():
     assert d["diff"] == 0 and d["lo"] == 0 and d["hi"] == 0
 
 
-def _h1b_setup(tmp_path, monkeypatch, ladder_light_ok, ladder_defect_ok):
-    n, nd = 200, 100
-    y = np.arange(n) % 2
-    dy = np.arange(nd) % 2
-    nmem = [f"x/noise/{'test' if i < nd else 'train'}/{c}/{i}.png" for i, c in enumerate(["a", "b"] * nd)]
+def _h1b_files(tmp_path, monkeypatch, bs_clean, bs_light, lad_clean, lad_light, bs_def, lad_def_test, lad_def_train=None,
+               folds=(0, 1), defect_idx=None, n_train_side=None):
+    """Planted outputs of BS-1 and of a ladder method on the same folds. Each argument is a boolean 'right' vector: the
+    clean and lit test images (length n), the defect test images (length nd) and the ladder's defect scores of the
+    published test side and of the training side (the ladder scores the whole defect set, test side first). The
+    published defect test images are indices 0..nd-1 of the defect cache unless `defect_idx` says otherwise."""
+    n, nd = len(bs_clean), len(bs_def)
+    n_tr = nd if n_train_side is None else n_train_side
+    lad_def_train = np.zeros(n_tr, dtype=bool) if lad_def_train is None else lad_def_train
+    y, dy = np.arange(n) % 2, np.arange(nd) % 2
+    nmem = [f"x/noise/{'test' if i < nd else 'train'}/{c}/{i}.png" for i, c in enumerate(["a", "b"] * ((nd + n_tr) // 2 + 1))]
+    nmem = nmem[:nd + n_tr]
     monkeypatch.setattr(bs1, "load_cache", lambda training, v: (None, nmem))
     monkeypatch.setattr(T, "defect_duplicates", lambda v, m: np.zeros(len(m), dtype=bool))
     eye = np.eye(2)
-    # BS-1: right everywhere, so its drop is zero under both conditions
-    bs = {"test_idx": np.arange(n), "clean": eye[y], "light": eye[y], "defect": eye[dy], "defect_y": dy}
-    # the ladder: right on clean, wrong on a condition where it is told to fail
-    full_defect_y = np.r_[dy, dy]
-    lad = {"test_idx": np.arange(n), "test_logits": eye[y], "light_logits": eye[y if ladder_light_ok else 1 - y],
-           "defect_logits": eye[full_defect_y if ladder_defect_ok else 1 - full_defect_y]}
-    for fold in (0, 1):
+
+    def lo(right, truth):
+        return eye[np.where(right, truth, 1 - truth)]
+    bs = {"test_idx": np.arange(n), "clean": lo(bs_clean, y), "light": lo(bs_light, y), "defect": lo(bs_def, dy),
+          "defect_y": dy, "defect_idx": np.arange(nd) if defect_idx is None else defect_idx}
+    ty = np.r_[dy, np.arange(n_tr) % 2]
+    lad = {"test_idx": np.arange(n), "test_logits": lo(lad_clean, y), "light_logits": lo(lad_light, y),
+           "defect_logits": lo(np.r_[lad_def_test, lad_def_train], ty)}
+    for fold in folds:
         np.savez(tmp_path / f"{T.run_name('lad', bs1.VARIANT, f'block-{fold}', 0)}.npz", **lad)
-    res = {("cal_coral", "all", f, 0): bs for f in (0, 1)}
+    res = {("cal_coral", "all", f, 0): bs for f in folds}
     return types.SimpleNamespace(label=y), _fake_load(res)
+
+
+def _h1b_setup(tmp_path, monkeypatch, ladder_light_ok, ladder_defect_ok, n_defect_train=100):
+    """BS-1 right everywhere (its drop is zero under both conditions); the ladder right on clean and wrong where told to
+    be. The ladder's scores of the defect set's training side are the opposite of its test side's, so choosing the wrong
+    side changes the verdict."""
+    n, nd = 200, 100
+    yes, no = np.ones(n, dtype=bool), np.zeros(n, dtype=bool)
+    d_yes, d_no = np.ones(nd, dtype=bool), np.zeros(nd, dtype=bool)
+    ok = d_yes if ladder_defect_ok else d_no
+    return _h1b_files(tmp_path, monkeypatch, yes, yes, yes, yes if ladder_light_ok else no, d_yes, ok,
+                      lad_def_train=np.where(ok[:1], False, True).repeat(n_defect_train), n_train_side=n_defect_train)
 
 
 @pytest.mark.parametrize("light_ok, defect_ok, light, defect, overall", [
@@ -192,7 +213,8 @@ def test_h2_supported_only_when_both_baselines_lose():
 
 def test_record_pair_on_the_defect_set_averages_folds():
     y = np.array([0, 1] * 30)
-    right, wrong = (y, y), (y, 1 - y)
+    idx = np.arange(len(y))
+    right, wrong = (y, y, idx), (y, 1 - y, idx)
     preds = {"a": [right] * 5, "svm_rbf": [wrong] * 5}
     r = record._pair("a", "svm_rbf", preds, "defect", 2, "a")
     assert r["accuracy"]["diff"] == pytest.approx(1.0) and r["macro_f1"]["diff"] == pytest.approx(1.0)
