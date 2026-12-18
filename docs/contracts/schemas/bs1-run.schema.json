@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "corelog.bs1-run/v1",
+  "title": "One run of BS-1: the arm, the labelled crops, the pretraining it started from, the software and where its outputs are",
+  "type": "object",
+  "required": [
+    "schema",
+    "run",
+    "arm",
+    "k",
+    "fold",
+    "seed",
+    "family",
+    "variant",
+    "lr",
+    "pretrain",
+    "labelled_sha256",
+    "steps",
+    "wall_seconds",
+    "peak_gpu_mb",
+    "software",
+    "outputs",
+    "outputs_sha256",
+    "written_at_run_time"
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "corelog.bs1-run/v1"
+    },
+    "run": {
+      "type": "string",
+      "pattern": "^(imagenet|cal_coral|cal|uncal_coral|uncal)__k(0|10|100|1000|all)__block-[0-4]__s[0-9]+$"
+    },
+    "arm": {
+      "enum": [
+        "imagenet",
+        "cal_coral",
+        "cal",
+        "uncal_coral",
+        "uncal"
+      ]
+    },
+    "k": {
+      "description": "labelled crops per class fine-tuned on; \"all\" is every training crop of the fold",
+      "oneOf": [
+        {
+          "enum": [
+            0,
+            10,
+            100,
+            1000
+          ]
+        },
+        {
+          "const": "all"
+        }
+      ]
+    },
+    "fold": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "family": {
+      "type": "string"
+    },
+    "variant": {
+      "const": "DCID-512-7"
+    },
+    "lr": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "the fine-tuning learning rate the ladder chose on the fold's validation block"
+    },
+    "pretrain": {
+      "description": "null for the ImageNet arm",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "weights",
+            "weights_sha256",
+            "pretrain_seed"
+          ],
+          "properties": {
+            "weights": {
+              "type": "string",
+              "minLength": 1
+            },
+            "weights_sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "pretrain_seed": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "labelled_sha256": {
+      "description": "sha256 of the sorted labelled crop indices as int64; null at k 0",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/sha256"
+        }
+      ]
+    },
+    "steps": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "wall_seconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "peak_gpu_mb": {
+      "description": "null when the manifest was backfilled",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "number",
+          "minimum": 0
+        }
+      ]
+    },
+    "software": {
+      "type": "object",
+      "required": [
+        "python",
+        "torch"
+      ]
+    },
+    "outputs": {
+      "type": "string",
+      "pattern": "^<data root>/corelog/bs1/.+\\.npz$"
+    },
+    "outputs_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "written_at_run_time": {
+      "type": "boolean",
+      "description": "false: written afterwards by `bs1 manifests` from the run's .npz"
+    }
+  }
+}

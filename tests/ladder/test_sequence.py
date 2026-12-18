@@ -49,3 +49,73 @@ def test_baselines_recorded():
             assert {"majority_width", "hmm_stay"} <= set(f["chosen"]), (name, f["fold"])
             for method in ("argmax", "majority", "hmm"):
                 assert {"contact_distance", "interval_f1"} <= set(f[method]), (name, method)
+
+
+# ---------------------------------------------------------------------------------- the 1.1.0 fields (2026-12-18)
+
+def _planted_record(monkeypatch):
+    from pipeline.ladder import bs2
+
+    from .test_planted import _fake_folds, _fake_infer, _fake_train
+    monkeypatch.setattr(bs2, "train_model", _fake_train)
+    monkeypatch.setattr(bs2, "infer", _fake_infer)
+    lane = bs2.lane(_fake_folds())
+    lane.pop("_rows")
+    return {"schema": "corelog.sequence/v1", "record_version": "1.1.0", "family": "resnet50", "arch": bs2.ARCH,
+            "n_sequences_requested": bs2.N_SEQ, "selection_criterion": "contact_distance",
+            "metrics": {k: "" for k in ("contact_error", "false_contacts_per_100", "contact_distance", "interval_f1")},
+            "variants": {"DCID-512-7": lane}}
+
+
+def test_a_planted_record_with_the_new_fields_validates_and_survives_json(monkeypatch):
+    jsonschema = pytest.importorskip("jsonschema")
+    from ._records import schema
+    rec = _planted_record(monkeypatch)
+    jsonschema.validate(json.loads(json.dumps(rec, allow_nan=False)), schema("sequence.schema.json"))
+
+
+@pytest.mark.parametrize("missing", ["per_sequence", "examples"])
+def test_a_lane_without_the_figure_fields_fails(monkeypatch, missing):
+    jsonschema = pytest.importorskip("jsonschema")
+    from ._records import schema
+    rec = _planted_record(monkeypatch)
+    del rec["variants"]["DCID-512-7"][missing]
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(rec, schema("sequence.schema.json"))
+
+
+@pytest.mark.parametrize("missing", ["curves", "bs2_loss_curve"])
+def test_a_fold_without_its_curves_fails(monkeypatch, missing):
+    jsonschema = pytest.importorskip("jsonschema")
+    from ._records import schema
+    rec = _planted_record(monkeypatch)
+    del rec["variants"]["DCID-512-7"]["folds"][0][missing]
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(rec, schema("sequence.schema.json"))
+
+
+def test_the_ablation_key_is_optional_and_a_record_of_1_0_0_still_validates(monkeypatch):
+    jsonschema = pytest.importorskip("jsonschema")
+    from ._records import schema
+    rec = _planted_record(monkeypatch)
+    lane = rec["variants"]["DCID-512-7"]
+    del lane["ablation"]
+    jsonschema.validate(rec, schema("sequence.schema.json"))
+    # a record written before 1.1.0 carries no record_version and none of the new fields
+    old = json.loads(json.dumps(rec))
+    for k in ("record_version",):
+        del old[k]
+    for k in ("per_sequence", "examples"):
+        del old["variants"]["DCID-512-7"][k]
+    for f in old["variants"]["DCID-512-7"]["folds"]:
+        del f["curves"], f["bs2_loss_curve"]
+    jsonschema.validate(old, schema("sequence.schema.json"))
+
+
+def test_a_malformed_ablation_fails(monkeypatch):
+    jsonschema = pytest.importorskip("jsonschema")
+    from ._records import schema
+    rec = _planted_record(monkeypatch)
+    del rec["variants"]["DCID-512-7"]["ablation"]["shallow"]["ablation_minus_full_contact_distance"]
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(rec, schema("sequence.schema.json"))

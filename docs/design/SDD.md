@@ -52,7 +52,7 @@ four load-bearing claims were re-read at source on 2026-12-17.
 | Grouping follows the source, not the item | Tile-level splits of one subject inflate performance by up to 41 percent | Bussola et al. 2019, https://arxiv.org/abs/1909.06539 |
 | Contiguous blocks with a guard, not random folds | Block cross-validation wherever dependence exists, even when none is visible | Roberts et al. 2017, Ecography 40(8), https://doi.org/10.1111/ecog.02881 |
 | The fine-tuned CNN family is the reference to beat | ResNeSt-50 fine-tuned reaches 99.60 percent accuracy on 10 core lithologies, on a random image-level split | Fu et al. 2022, https://doi.org/10.1371/journal.pone.0270826 |
-| The published DCID numbers are near the ceiling on the 7-class variant and not on the 35-class one, the defect-injected sets or a lighting change | 0.996 to 0.997 (7 classes, 32 px), 0.979 to 0.986 (35 classes), 0.946 to 0.960 with 40 percent defects, 0.810 and 0.647 under combined lighting change | Li et al. 2025, Table 3 and section 5.2 |
+| The published DCID numbers are near the ceiling on the 7-class variant and not on the 35-class one, the defect-injected sets or a lighting change | 7 classes, 32 px: 0.996 to 0.997 for the four convolutional networks, 0.987 (ViT-Patch16) and 0.989 (Mixer-B16); 35 classes: 0.979 to 0.986 for the four convolutional networks, 0.963 (ViT-Patch16) and 0.962 (Mixer-B16); with 40 percent defects: 0.970 to 0.992 (7 classes) and 0.912 to 0.960 (35 classes) over the six networks; 0.810 and 0.647 under combined lighting change | Li et al. 2025, Table 3 and section 5.2 |
 | Out-of-distribution scores to compare | Class-conditional Mahalanobis on features; energy; nearest-neighbour distance | Lee et al. 2018, https://arxiv.org/abs/1807.03888 ; Liu et al. 2020, https://arxiv.org/abs/2010.03759 ; Sun et al. 2022, https://arxiv.org/abs/2204.06507 |
 | Feature alignment for synthetic-to-real transfer | CORAL aligns second-order statistics without target labels; DANN aligns adversarially | Sun and Saenko 2016, https://arxiv.org/abs/1607.01719 ; Ganin et al. 2016, https://arxiv.org/abs/1505.07818 |
 | Texture is a large part of the synthetic-to-real gap; randomising it widens the source domain | Global and local texture randomisation for segmentation | Peng et al. 2021, https://arxiv.org/abs/2108.02376 (as summarised in the dossier, D5) |
@@ -305,6 +305,21 @@ code review of that day (CAOS_MANAGE `wip/corelog/review-ladder-code-2026-12-18.
   split; its interval counts each null run once, not once per seed.
 - **Out-of-distribution details.** AUPR is computed step-wise over distinct scores, so tied scores cannot change it. A
   fitted temperature within 1 percent of its search bracket (0.05 to 20) is flagged in the record.
+- **BS-2 ablation set.** Seven contrasts, scored on the same test sequences in the same order as the full network and
+  recorded per lane under `ablation` (`corelog.sequence/v1` 1.1.0; paired bootstrap, 2,000 resamples, seed 0):
+  `argmax_head` (the network read per position by the argmax, no cuts or vote), `fixed_threshold` (threshold 0.5
+  instead of chosen on validation), `no_boundary_loss` (boundary weight 0, read as `argmax_head`), `no_smoothing`
+  (smoothing weight 0), `one_stage` (no refinement stage), `shallow` (4 layers, a receptive field of 31 windows instead
+  of 511) and `probabilities_input` (the crop classifier's class probabilities as the input instead of the embedding).
+  Retrained variants use the full model's seed (the fold). The same record version adds what the figures read: per fold
+  the validation criterion of every candidate setting and the full model's loss per epoch, per lane the scores of every
+  test sequence and three example sequences. On R-SEQ the training crops' probabilities, which the ladder does not
+  save, come from the seed-0 network's linear head applied to the stored features.
+- **BS-1 run manifests.** Every BS-1 run has a manifest (`corelog.bs1-run/v1`) in `data/derived/ladder/bs1-runs/`,
+  written by `run_fold` right after the run's `.npz`: the arm, label count, fold, seed, learning rate, the pretraining
+  it started from (weights file, its sha256 and seed), the sha256 of the labelled crop indices, steps, wall time, peak
+  GPU memory, software and the sha256 of the outputs. `bs1 manifests` writes one for every `.npz` that has none (peak
+  memory null, `written_at_run_time` false), recomputing the labelled crops with the same function the run used.
 
 ## Deploy driver
 

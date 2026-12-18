@@ -24,12 +24,16 @@ against the best ladder method on the same folds. Each ablation is reported with
 Usage (precompute venv): python -m pipeline.ladder.bs1 prepare   (CPU: calibration and analogues, every fold)
                          python -m pipeline.ladder.bs1 all --ladder-best <method>   (GPU, after the ladder's
                          MobileNetV3-Large selection)
+                         python -m pipeline.ladder.bs1 manifests   (CPU: a manifest for every run that has an .npz and
+                         none, contract corelog.bs1-run/v1)
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -45,6 +49,7 @@ from pipeline.ladder.cache import load as load_cache
 ROOT = Path(__file__).resolve().parents[3]
 FRONTEND = ROOT / "frontend"
 RECORD = ROOT / "data" / "derived" / "ladder" / "bs1.json"
+MANIFESTS = ROOT / "data" / "derived" / "ladder" / "bs1-runs"
 FAMILY = "mobilenetv3_large"
 VARIANT = "DCID-512-7"
 PER_CLASS = 2000
@@ -137,6 +142,94 @@ def render(kind: str, fold: int, classes: list[str], procs: int) -> tuple[np.nda
     pos = {c: k for k, c in enumerate(classes)}
     y = np.array([pos[it["cls"]] for it in p["items"]], dtype=np.int64)
     return np.memmap(out, dtype=np.uint8, mode="r", shape=(len(y), SIZE, SIZE, 3)), y
+
+
+# ------------------------------------------------------------------------------------------------ run manifests
+
+RUN_NAME = re.compile(r"^(imagenet|cal_coral|cal|uncal_coral|uncal)__k(\d+|all)__block-([0-4])__s(\d+)$")
+
+
+def chosen_lr(fold: int) -> float:
+    """The learning rate the ladder chose on this fold's own validation block."""
+    return T.chosen(FAMILY, VARIANT, f"block-{fold}")["lr"]
+
+
+def fold_labels(fold: int) -> tuple[np.ndarray, np.ndarray]:
+    """The fold's role of every crop and the crops' labels (what `labelled` reads)."""
+    training, _, _ = T.roots()
+    _, members = load_cache(training, VARIANT)
+    lay = S.layout(members, VARIANT)
+    return S.roles(lay, f"block-{fold}"), lay.label
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def run_manifest(name: str, arm: str, k, fold: int, seed: int, lr: float, steps: int, wall_seconds: float,
+                 peak_gpu_mb: float | None, labelled_idx: np.ndarray | None, pretrain_file: str | None,
+                 software: dict | None = None, at_run_time: bool = True) -> dict:
+    """The manifest of one run (corelog.bs1-run/v1). It hashes the run's .npz, so the .npz is written first; a missing
+    .npz raises FileNotFoundError."""
+    _, data_dir, w_dir = dirs()
+    out_p = data_dir / f"{name}.npz"
+    if not out_p.exists():
+        raise FileNotFoundError(f"{out_p.name}: a run's manifest is written after its .npz")
+    pre = None
+    if pretrain_file:
+        w = w_dir / pretrain_file
+        if not w.exists():
+            raise SystemExit(f"{name}: its pretraining {pretrain_file} is not in the weights folder")
+        pre = {"weights": pretrain_file, "weights_sha256": sha256_file(w), "pretrain_seed": pretrain_seed(fold, seed)}
+    return {"schema": "corelog.bs1-run/v1", "run": name, "arm": arm, "k": k, "fold": fold, "seed": seed,
+            "family": FAMILY, "variant": VARIANT, "lr": lr, "pretrain": pre,
+            "labelled_sha256": None if labelled_idx is None else hashlib.sha256(
+                np.sort(labelled_idx).astype(np.int64).tobytes()).hexdigest(),
+            "steps": int(steps), "wall_seconds": round(float(wall_seconds), 1),
+            "peak_gpu_mb": None if peak_gpu_mb is None else round(float(peak_gpu_mb), 1),
+            "software": software if software is not None else T.software(),
+            "outputs": f"<data root>/corelog/bs1/{name}.npz", "outputs_sha256": sha256_file(out_p),
+            "written_at_run_time": at_run_time}
+
+
+def write_manifest(man: dict) -> Path:
+    MANIFESTS.mkdir(parents=True, exist_ok=True)
+    p = MANIFESTS / f"{man['run']}.json"
+    p.write_text(json.dumps(man, indent=1), encoding="utf-8")
+    return p
+
+
+def backfill() -> int:
+    """A manifest for every .npz of the BS-1 outputs that has none (the runs made before manifests existed): the
+    hyperparameters are read from the .npz and from the ladder's selection, the labelled crops recomputed with
+    `labelled`, the peak GPU memory is unknown (null) and `written_at_run_time` is false. Returns the count written."""
+    _, data_dir, _ = dirs()
+    software, ctx, written = None, {}, 0
+    for npz in sorted(data_dir.glob("*.npz")):
+        m = RUN_NAME.match(npz.stem)
+        if not m or (MANIFESTS / f"{npz.stem}.json").exists():
+            continue
+        arm, k, fold, seed = m.group(1), m.group(2), int(m.group(3)), int(m.group(4))
+        k = k if k == "all" else int(k)
+        z = np.load(npz)
+        pretrain = str(z["pretrain"]) if "pretrain" in z.files else ""
+        if arm != "imagenet" and not pretrain:
+            print(f"{npz.name}: skipped, it does not name its pretraining", flush=True)
+            continue
+        if fold not in ctx:
+            ctx[fold] = (fold_labels(fold), chosen_lr(fold))
+        (role, label), lr = ctx[fold]
+        software = software or T.software()
+        man = run_manifest(npz.stem, arm, k, fold, seed, lr, int(z["steps"]), float(z["seconds"]), None,
+                           None if k == 0 else labelled(role, label, k, seed), pretrain or None, software,
+                           at_run_time=False)
+        write_manifest(man)
+        written += 1
+    return written
 
 
 # ---------------------------------------------------------------------------------------------------- training
@@ -284,6 +377,7 @@ def run_fold(fold: int, seeds: list[int], procs: int, lr: float) -> list[dict]:
         from pipeline.ladder import bs1_calibrate
         bs1_calibrate.calibrate(training, data_dir, fold, workers=8)
     sets = {"cal": render("cal", fold, lay.classes, procs), "uncal": render("uncal", fold, lay.classes, procs)}
+    software = T.software()
     rows = []
     for arm in ARMS:
         for seed in seeds:
@@ -317,19 +411,25 @@ def run_fold(fold: int, seeds: list[int], procs: int, lr: float) -> list[dict]:
                 if arm == "imagenet" and k == 0:
                     continue                       # an untrained head: chance by construction, not run
                 t0 = time.time()
+                torch.cuda.reset_peak_memory_stats()
                 net = models.build(FAMILY, n_c).cuda().to(memory_format=torch.channels_last)
                 if base_state is not None:
                     net.load_state_dict(base_state)
-                steps = 0
+                steps, idx = 0, None
                 if k != 0:
                     idx = labelled(role, lay.label, k, seed)
                     net, steps = finetune(net, data.x, idx, lay.label[idx], lr, seed,
                                           epochs=T.RECIPE["epochs"] if k == "all" else None)
                 lo = score(net, data, test, defect_test)
+                peak = torch.cuda.max_memory_allocated() / 2**20
                 data_dir.mkdir(parents=True, exist_ok=True)
+                wall = time.time() - t0
                 np.savez(out_p, test_idx=test, clean=lo["clean"], light=lo["light"], defect_idx=defect_test,
-                         defect_y=y_defect, defect=lo["defect"], steps=steps, seconds=time.time() - t0,
+                         defect_y=y_defect, defect=lo["defect"], steps=steps, seconds=wall,
                          pretrain="" if arm == "imagenet" else w.name)
+                # the manifest goes after the .npz: a run with an .npz and no manifest is one `manifests` completes
+                write_manifest(run_manifest(name, arm, k, fold, seed, lr, steps, wall, peak, idx,
+                                            None if arm == "imagenet" else w.name, software))
                 rows.append({"arm": arm, "k": k, "fold": fold, "seed": seed, "outputs": out_p.name})
                 print(name, f"{time.time() - t0:.0f} s", flush=True)
                 del net
@@ -496,7 +596,7 @@ def h1b(ladder_best: str, folds, lay, load, outputs: Path, training: Path, n: in
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["prepare", "all", "analyse"])
+    ap.add_argument("cmd", choices=["prepare", "all", "analyse", "manifests"])
     ap.add_argument("--folds", nargs="*", type=int, default=[0, 1, 2, 3, 4])
     ap.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2])
     ap.add_argument("--procs", type=int, default=8, help="Node processes that render the analogues")
@@ -507,10 +607,12 @@ def main(argv: list[str] | None = None) -> None:
         for f in a.folds:
             prepare(f, a.procs)
         return
+    if a.cmd == "manifests":
+        print(f"{backfill()} manifests written to {MANIFESTS}", flush=True)
+        return
     if a.cmd == "all":
         for f in a.folds:
-            # the learning rate the ladder chose on this fold's own validation block
-            run_fold(f, a.seeds, a.procs, T.chosen(FAMILY, VARIANT, f"block-{f}")["lr"])
+            run_fold(f, a.seeds, a.procs, chosen_lr(f))
     print(json.dumps(analyse(a.folds, a.seeds, a.ladder_best)["h1a"]), flush=True)
 
 

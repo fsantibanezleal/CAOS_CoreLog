@@ -11,8 +11,17 @@ Inputs are frozen: the penultimate features and the logits of the best ladder fa
 Per fold: training sequences from the training side, validation sequences from the validation block (the baselines'
 window and stickiness and BS-2's threshold are chosen there), test sequences from the test blocks; all R-SEQ
 (`sequences.build`). The synthetic lane, S-SEQ (`sseq.py`), runs the same comparison on the generator's holes, with
-held-out holes for testing, and is recorded with the same shape plus its test holes one by one. Hypothesis H2 is refuted unless BS-2's contact error is lower than the hidden Markov model's
-with a paired-bootstrap interval over sequences that excludes zero, at equal or better interval F1.
+held-out holes for testing, and is recorded with the same shape plus its test holes one by one. Hypothesis H2
+follows `H2_RULE`: supported when BS-2's two-sided contact distance is lower than both baselines' (the hidden Markov
+model's and majority smoothing's), each with a paired-bootstrap interval over test sequences that excludes zero, and its
+interval F1 is not below either baseline's; refuted otherwise. Contact error, false contacts and interval F1 are
+reported beside it.
+
+Ablation (`ABLATIONS`, seven contrasts): the full network and every ablation are scored on the same test sequences in
+the same order, so each contrast is a paired bootstrap; a lane's record carries them under `ablation`. The lane also
+records what the manuscript's figures read: the validation criterion of every candidate setting (`curves`), the full
+model's training loss per epoch (`bs2_loss_curve`), the four methods' scores per test sequence (`per_sequence`) and
+three example sequences (`examples`).
 
 Usage (precompute venv, GPU): python -m pipeline.ladder.bs2 --family <best family>
 """
@@ -37,20 +46,63 @@ N_SEQ = {"train": 600, "val": 60, "test": 200}
 WIDTHS = (1, 3, 5, 7, 9, 13)
 STAY = (0.8, 0.9, 0.95, 0.98, 0.99)
 THRESH = (0.3, 0.4, 0.5, 0.6, 0.7)
+RECORD_VERSION = "1.1.0"
+FIXED_THRESHOLD = 0.5
 ARCH = {"hidden": 64, "layers": 8, "stages": 2, "dropout": 0.3, "smooth_weight": 0.15, "boundary_weight": 1.0,
         "epochs": 60, "lr": 5e-4, "batch": 16, "min_gap": 3}
 
 
-def network(d_in: int, n_classes: int):
+ABLATIONS = {
+    "argmax_head": {
+        "change": "the full network is read per position by the argmax of its last stage, with no contact cut and no "
+                  "interval vote",
+        "question": "what the boundary cuts and the interval vote add at inference",
+        "arch": {}, "read": "argmax", "input": "embedding", "retrain": False},
+    "fixed_threshold": {
+        "change": "the full network with the contact threshold fixed at 0.5 instead of chosen on the validation "
+                  "sequences",
+        "question": "what choosing the threshold on validation adds",
+        "arch": {}, "read": "fixed", "input": "embedding", "retrain": False},
+    "no_boundary_loss": {
+        "change": "trained with boundary_weight 0 and read as argmax_head",
+        "question": "whether the boundary loss improves the classes as a training signal (against argmax_head)",
+        "arch": {"boundary_weight": 0.0}, "read": "argmax", "input": "embedding", "retrain": True},
+    "no_smoothing": {
+        "change": "trained with smooth_weight 0, read with cuts and a threshold chosen on validation",
+        "question": "what the truncated smoothing loss adds",
+        "arch": {"smooth_weight": 0.0}, "read": "chosen", "input": "embedding", "retrain": True},
+    "one_stage": {
+        "change": "a single stage (stages 1): no refinement stage after the first",
+        "question": "what the refinement stage adds",
+        "arch": {"stages": 1}, "read": "chosen", "input": "embedding", "retrain": True},
+    "shallow": {
+        "change": "4 dilated layers per stage instead of 8, a receptive field of 31 windows instead of 511",
+        "question": "what the long temporal context adds",
+        "arch": {"layers": 4}, "read": "chosen", "input": "embedding", "retrain": True},
+    "probabilities_input": {
+        "change": "the input along the sequence is the crop classifier's class probabilities (one channel per class) "
+                  "instead of the embedding",
+        "question": "whether the gain comes from the embedding's representation or from the temporal model",
+        "arch": {}, "read": "chosen", "input": "probabilities", "retrain": True},
+}
+
+
+def ablation_arch(name: str) -> dict:
+    """The architecture and loss settings of one ablation: `ARCH` with only what the ablation names changed."""
+    return {**ARCH, **ABLATIONS[name]["arch"]}
+
+
+def network(d_in: int, n_classes: int, arch: dict | None = None):
     import torch
     from torch import nn
+    arch = ARCH if arch is None else arch
 
     class Dilated(nn.Module):
         def __init__(self, ch: int, dil: int):
             super().__init__()
             self.conv = nn.Conv1d(ch, ch, 3, padding=dil, dilation=dil)
             self.out = nn.Conv1d(ch, ch, 1)
-            self.drop = nn.Dropout(ARCH["dropout"])
+            self.drop = nn.Dropout(arch["dropout"])
 
         def forward(self, x, m):
             return (x + self.drop(self.out(torch.relu(self.conv(x))))) * m
@@ -58,9 +110,9 @@ def network(d_in: int, n_classes: int):
     class Stage(nn.Module):
         def __init__(self, c_in: int, c_out: int):
             super().__init__()
-            self.inp = nn.Conv1d(c_in, ARCH["hidden"], 1)
-            self.layers = nn.ModuleList(Dilated(ARCH["hidden"], 2 ** i) for i in range(ARCH["layers"]))
-            self.cls = nn.Conv1d(ARCH["hidden"], c_out, 1)
+            self.inp = nn.Conv1d(c_in, arch["hidden"], 1)
+            self.layers = nn.ModuleList(Dilated(arch["hidden"], 2 ** i) for i in range(arch["layers"]))
+            self.cls = nn.Conv1d(arch["hidden"], c_out, 1)
 
         def forward(self, x, m):
             h = self.inp(x) * m
@@ -72,8 +124,8 @@ def network(d_in: int, n_classes: int):
         def __init__(self):
             super().__init__()
             self.first = Stage(d_in, n_classes)
-            self.refine = nn.ModuleList(Stage(n_classes, n_classes) for _ in range(ARCH["stages"] - 1))
-            self.boundary = nn.Conv1d(ARCH["hidden"], 1, 2)   # between positions k-1 and k: length L-1
+            self.refine = nn.ModuleList(Stage(n_classes, n_classes) for _ in range(arch["stages"] - 1))
+            self.boundary = nn.Conv1d(arch["hidden"], 1, 2)   # between positions k-1 and k: length L-1
 
         def forward(self, x, m=None):
             # m [B, 1, L]: 1 on a sequence's positions, 0 on the padding of a batch, so a padded sequence sees what
@@ -113,16 +165,21 @@ def pad(group, feats, n_classes):
             torch.from_numpy(m).cuda())
 
 
-def train_model(seqs, feats, n_classes, seed):
+def train_model(seqs, feats, n_classes, seed, arch: dict | None = None):
+    """Train one network (the full model by default). The mean training loss of every epoch is kept on the returned
+    network as `loss_curve`."""
     import torch
     import torch.nn.functional as F
+    arch = ARCH if arch is None else arch
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
-    net = network(feats.shape[1], n_classes).cuda()
-    opt = torch.optim.Adam(net.parameters(), lr=ARCH["lr"])
-    for _ in range(ARCH["epochs"]):
+    net = network(feats.shape[1], n_classes, arch).cuda()
+    opt = torch.optim.Adam(net.parameters(), lr=arch["lr"])
+    curve = []
+    for _ in range(arch["epochs"]):
         net.train()
-        for group in batches(seqs, feats, rng, ARCH["batch"]):
+        tot, n_batches = 0.0, 0
+        for group in batches(seqs, feats, rng, arch["batch"]):
             x, y, b, m = pad(group, feats, n_classes)
             outs, bl = net(x, m)
             loss = 0.0
@@ -131,18 +188,23 @@ def train_model(seqs, feats, n_classes, seed):
                 lp = F.log_softmax(o, dim=1)
                 d = (lp[:, :, 1:] - lp[:, :, :-1].detach()) ** 2          # MS-TCN's truncated smoothing loss
                 valid = (y[:, 1:] != -100).unsqueeze(1)
-                loss = loss + ARCH["smooth_weight"] * (torch.clamp(d, max=16) * valid).sum() / valid.sum().clamp(min=1)
+                loss = loss + arch["smooth_weight"] * (torch.clamp(d, max=16) * valid).sum() / valid.sum().clamp(min=1)
             mb = b >= 0
             pos = b[mb].sum().clamp(min=1)
-            loss = loss + ARCH["boundary_weight"] * F.binary_cross_entropy_with_logits(
+            loss = loss + arch["boundary_weight"] * F.binary_cross_entropy_with_logits(
                 bl[mb], b[mb], pos_weight=(mb.sum() - pos) / pos)
             opt.zero_grad(set_to_none=True)
             loss.backward()
             opt.step()
+            tot += float(loss.detach())
+            n_batches += 1
+        curve.append(round(tot / max(n_batches, 1), 4))
+    net.loss_curve = curve
     return net
 
 
-def predict(net, seqs, feats, thresh: float):
+def infer(net, seqs, feats) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Per sequence the last stage's class probabilities [L, C] and the contact probabilities between positions [L-1]."""
     import torch
     net.eval()
     out = []
@@ -150,19 +212,25 @@ def predict(net, seqs, feats, thresh: float):
         for q in seqs:
             x = torch.from_numpy(feats[q.idx].T[None].astype(np.float32)).cuda()
             outs, bl = net(x)
-            prob = torch.softmax(outs[-1][0], dim=0).cpu().numpy().T          # [L, C]
-            pb = torch.sigmoid(bl[0]).cpu().numpy()                           # [L-1]
-            out.append(refine(prob, pb, thresh))
+            out.append((torch.softmax(outs[-1][0], dim=0).cpu().numpy().T, torch.sigmoid(bl[0]).cpu().numpy()))
     return out
 
 
-def refine(prob: np.ndarray, pb: np.ndarray, thresh: float) -> np.ndarray:
+def cut_all(outs, thresh: float) -> list[np.ndarray]:
+    return [refine(prob, pb, thresh) for prob, pb in outs]
+
+
+def predict(net, seqs, feats, thresh: float):
+    return cut_all(infer(net, seqs, feats), thresh)
+
+
+def refine(prob: np.ndarray, pb: np.ndarray, thresh: float, min_gap: int | None = None) -> np.ndarray:
     """Cut at contact peaks above `thresh` (local maxima, at least min_gap apart), then one class per interval."""
     cand = [k for k in range(len(pb)) if pb[k] >= thresh and (k == 0 or pb[k] >= pb[k - 1])
             and (k == len(pb) - 1 or pb[k] > pb[k + 1])]
     cuts: list[int] = []
     for k in sorted(cand, key=lambda k: -pb[k]):
-        if all(abs(k - c) >= ARCH["min_gap"] for c in cuts):
+        if all(abs(k - c) >= (ARCH["min_gap"] if min_gap is None else min_gap) for c in cuts):
             cuts.append(k)
     edges = [0] + sorted(c + 1 for c in cuts) + [len(prob)]
     path = np.empty(len(prob), dtype=np.int64)
@@ -224,39 +292,160 @@ def h2_test(rows: dict) -> dict:
     return {**out, "n_sequences": len(rows["bs2"]), "verdict": "supported" if ok else "refuted", "rule": H2_RULE}
 
 
-def lane(folds) -> dict:
+# ------------------------------------------------------------------------------------------------------- the ablation
+
+def crit(paths, seqs) -> float:
+    """The selection criterion over a set of sequences: the mean two-sided contact distance."""
+    return float(np.mean([Q.score(q, p)[CRITERION] for q, p in zip(seqs, paths)]))
+
+
+def read_out(mode: str, test_out, val_out, val_seqs):
+    """Turn a network's outputs on the test sequences into class paths, as an ablation reads them. `argmax`: per
+    position by the last stage's argmax, no threshold; `fixed`: cuts at `FIXED_THRESHOLD`; `chosen`: cuts at the
+    threshold of `THRESH` that minimises the criterion on the validation sequences. Returns (paths, threshold or None,
+    the criterion of every candidate threshold, empty unless chosen)."""
+    if mode == "argmax":
+        return [prob.argmax(1) for prob, _ in test_out], None, {}
+    if mode == "fixed":
+        return cut_all(test_out, FIXED_THRESHOLD), FIXED_THRESHOLD, {}
+    vals = {t: crit(cut_all(val_out, t), val_seqs) for t in THRESH}
+    t = min(vals, key=vals.get)
+    return cut_all(test_out, t), t, vals
+
+
+def ablation_input(name: str, feats: np.ndarray, soft, seqs: dict, n_classes: int) -> np.ndarray:
+    """The table the network reads along a sequence: the embedding, or for `probabilities_input` the crop classifier's
+    class probabilities (n_classes channels) of every crop in the lane's sequences."""
+    if ABLATIONS[name]["input"] != "probabilities":
+        return feats
+    table = np.zeros((feats.shape[0], n_classes), dtype=np.float32)
+    for group in seqs.values():
+        for q in group:
+            table[q.idx] = soft(q)
+    return table
+
+
+def ablation_record(name: str, fold_rows: list[list[dict]], thresholds: list, full_rows: list[dict]) -> dict:
+    """One ablation's entry of a lane: the means, the per-fold means, the thresholds, and the three paired bootstrap
+    contrasts with the full model over the same test sequences in the same order (n 2000, seed 0). A positive
+    ablation-minus-full contact distance or contact error, or a positive full-minus-ablation interval F1, means the
+    removed part helps."""
+    flat = [r for f in fold_rows for r in f]
+    if len(flat) != len(full_rows):
+        raise ValueError(f"{name}: {len(flat)} test sequences against the full model's {len(full_rows)}")
+
+    def col(rows, m):
+        return np.array([r[m] for r in rows], dtype=np.float64)
+    return {"change": ABLATIONS[name]["change"], "question": ABLATIONS[name]["question"], "mean": mean(flat),
+            "per_fold": [mean(f) for f in fold_rows], "threshold": list(thresholds),
+            "ablation_minus_full_contact_distance": M.paired_bootstrap(col(flat, CRITERION), col(full_rows, CRITERION),
+                                                                       n=2000, seed=0),
+            "full_minus_ablation_interval_f1": M.paired_bootstrap(col(full_rows, "interval_f1"),
+                                                                  col(flat, "interval_f1"), n=2000, seed=0),
+            "ablation_minus_full_contact_error": M.paired_bootstrap(col(flat, "contact_error"),
+                                                                    col(full_rows, "contact_error"), n=2000, seed=0)}
+
+
+def release() -> None:
+    import torch
+    torch.cuda.empty_cache()
+
+
+def lane(folds, ablations: tuple[str, ...] = tuple(ABLATIONS)) -> dict:
     """One lane's record: per fold, the baselines' window and stickiness and BS-2's threshold chosen on the validation
     sequences by the two-sided contact distance, the four methods scored on the test sequences; H2 over all the lane's
     test sequences. `folds` yields (fold, n_classes, feats, soft, prior, seqs, extra): `soft(q)` gives the crop
-    classifier's class probabilities along sequence q, `extra` is added to the fold's row. The per-sequence rows are
-    returned under "_rows" for the pooled verdict and dropped before the record is written."""
-    per_fold, rows = [], {k: [] for k in ("argmax", "majority", "hmm", "bs2")}
+    classifier's class probabilities along sequence q (defined on the training sequences too, for the
+    probabilities-input ablation), `extra` is added to the fold's row. The record also holds the figures' inputs (per
+    fold the validation criterion of every candidate setting and the full model's loss per epoch; per lane the scores
+    of every test sequence and three examples from the first fold) and, for each of `ablations`, its paired contrast
+    with the full model. The per-sequence rows are returned under "_rows" for the pooled verdict and dropped before the
+    record is written."""
+    methods = ("argmax", "majority", "hmm", "bs2")
+    per_fold, rows = [], {k: [] for k in methods}
+    meta = {"fold": [], "n_windows": [], "n_contacts": []}
+    abl_rows, abl_fold, abl_thr = ({n: [] for n in ablations} for _ in range(3))
+    examples = None
     for fold, n_c, feats, soft, prior, seqs, extra in folds:
-        crit = lambda paths, qs: float(np.mean([Q.score(q, p)[CRITERION] for q, p in zip(qs, paths)]))  # noqa: E731
-        w = min(WIDTHS, key=lambda w: crit([Q.majority(soft(q).argmax(1), w, n_c) for q in seqs["val"]], seqs["val"]))
-        p = min(STAY, key=lambda p: crit([Q.viterbi(soft(q), prior, p) for q in seqs["val"]], seqs["val"]))
+        val, test = seqs["val"], seqs["test"]
+        widths = {w: crit([Q.majority(soft(q).argmax(1), w, n_c) for q in val], val) for w in WIDTHS}
+        stays = {p: crit([Q.viterbi(soft(q), prior, p) for q in val], val) for p in STAY}
+        w, p = min(widths, key=widths.get), min(stays, key=stays.get)
         net = train_model(seqs["train"], feats, n_c, seed=fold)
-        vals = {t: crit(predict(net, seqs["val"], feats, t), seqs["val"]) for t in THRESH}
-        t = min(vals, key=vals.get)
-        res = {"argmax": evaluate([soft(q).argmax(1) for q in seqs["test"]], seqs["test"]),
-               "majority": evaluate([Q.majority(soft(q).argmax(1), w, n_c) for q in seqs["test"]], seqs["test"]),
-               "hmm": evaluate([Q.viterbi(soft(q), prior, p) for q in seqs["test"]], seqs["test"]),
-               "bs2": evaluate(predict(net, seqs["test"], feats, t), seqs["test"])}
+        val_out, test_out = infer(net, val, feats), infer(net, test, feats)
+        bs2_paths, t, thr_curve = read_out("chosen", test_out, val_out, val)
+        res = {"argmax": evaluate([soft(q).argmax(1) for q in test], test),
+               "majority": evaluate([Q.majority(soft(q).argmax(1), w, n_c) for q in test], test),
+               "hmm": evaluate([Q.viterbi(soft(q), prior, p) for q in test], test),
+               "bs2": evaluate(bs2_paths, test)}
         for k in rows:
             rows[k] += res[k]
+        meta["fold"] += [fold] * len(test)
+        meta["n_windows"] += [int(len(q.idx)) for q in test]
+        meta["n_contacts"] += [int(len(q.contacts)) for q in test]
+        if examples is None:
+            paths = {"argmax": [soft(q).argmax(1) for q in test[:3]],
+                     "majority": [Q.majority(soft(q).argmax(1), w, n_c) for q in test[:3]],
+                     "hmm": [Q.viterbi(soft(q), prior, p) for q in test[:3]], "bs2": bs2_paths[:3]}
+            examples = [{"label": [int(c) for c in q.label],
+                         **{k: [int(c) for c in paths[k][i]] for k in methods},
+                         "contact_probability": [round(float(x), 4) for x in test_out[i][1]]}
+                        for i, q in enumerate(test[:3])]
+        for name in ablations:
+            spec = ABLATIONS[name]
+            if spec["retrain"]:
+                table = ablation_input(name, feats, soft, seqs, n_c)
+                anet = train_model(seqs["train"], table, n_c, seed=fold, arch=ablation_arch(name))
+                a_test = infer(anet, test, table)
+                a_val = infer(anet, val, table) if spec["read"] == "chosen" else []
+                del anet
+                release()
+            else:
+                a_val, a_test = val_out, test_out
+            a_paths, a_thr, _ = read_out(spec["read"], a_test, a_val, val)
+            a_res = evaluate(a_paths, test)
+            abl_rows[name] += a_res
+            abl_fold[name].append(a_res)
+            abl_thr[name].append(a_thr)
         per_fold.append({"fold": fold, "chosen": {"majority_width": w, "hmm_stay": p, "bs2_threshold": t},
+                         "curves": {"majority_width": {str(k): round(v, 4) for k, v in widths.items()},
+                                    "hmm_stay": {str(k): round(v, 4) for k, v in stays.items()},
+                                    "bs2_threshold": {str(k): round(v, 4) for k, v in thr_curve.items()}},
+                         "bs2_loss_curve": net.loss_curve,
                          "n_sequences_built": {r: len(seqs[r]) for r in ("train", "val", "test")},
-                         "n_test_sequences": len(seqs["test"]),
-                         "n_test_contacts": int(sum(len(q.contacts) for q in seqs["test"])),
+                         "n_test_sequences": len(test),
+                         "n_test_contacts": int(sum(len(q.contacts) for q in test)),
                          **{k: mean(v) for k, v in res.items()}, **extra(res)})
         print(fold, {k: per_fold[-1][k] for k in ("majority", "hmm", "bs2")}, flush=True)
-    return {"folds": per_fold, "mean": {k: mean([f[k] for f in per_fold]) for k in rows}, "h2": h2_test(rows),
-            "_rows": rows}
+        del net
+        release()
+    out = {"folds": per_fold, "mean": {k: mean([f[k] for f in per_fold]) for k in rows}, "h2": h2_test(rows),
+           "per_sequence": {**meta, **{k: {m: [r[m] for r in rows[k]] for m in rows[k][0]} for k in methods}},
+           "examples": examples, "_rows": rows}
+    if ablations:
+        out["ablation"] = {n: ablation_record(n, abl_fold[n], abl_thr[n], rows["bs2"]) for n in ablations}
+    return out
 
 
-def real_folds(family: str, variant: str, training: Path, outputs: Path):
+def train_logits(family: str, variant: str, fold: int, outputs: Path, feats: np.ndarray, logits: np.ndarray) -> None:
+    """Fill the logits of the fold's training crops (`fold_data` leaves them zero: the ladder saves logits for the
+    validation and test crops only) by applying the saved seed-0 network's linear head to their stored features, so
+    the crop classifier's probabilities exist along training sequences too (the probabilities-input ablation)."""
+    import torch
+    run = T.run_name(family, variant, f"block-{fold}", 0)
+    w = T.roots()[2] / f"{run}.pt"
+    if not w.exists():
+        raise SystemExit(f"{w.name}: the seed-0 network's weights are needed for the probabilities-input ablation")
+    sd = torch.load(w, map_location="cpu", weights_only=True)
+    idx = np.load(outputs / f"{run}.npz")["train_idx"]
+    logits[idx] = feats[idx] @ sd["head.weight"].numpy().T + sd["head.bias"].numpy()
+
+
+def real_folds(family: str, variant: str, training: Path, outputs: Path, ablations: tuple[str, ...] = ()):
     for fold in range(5):
         lay, feats, logits, seqs, prior = fold_data(family, variant, fold, training, outputs)
+        if any(ABLATIONS[n]["input"] == "probabilities" for n in ablations):
+            train_logits(family, variant, fold, outputs, feats, logits)
         yield (fold, len(lay.classes), feats, lambda q, lo=logits: M.softmax(lo[q.idx]), prior, seqs,
                lambda res: {})
 
@@ -274,13 +463,13 @@ def synthetic_folds(family: str):
         yield fold, len(sseq.LITHOLOGIES), d["feats"], lambda q, pr=d["proba"]: pr(q.idx), d["prior"], d["seqs"], extra
 
 
-def run(family: str, lanes: tuple[str, ...] = ("R-SEQ", "S-SEQ")) -> dict:
+def run(family: str, lanes: tuple[str, ...] = ("R-SEQ", "S-SEQ"), ablations: tuple[str, ...] = tuple(ABLATIONS)) -> dict:
     from pipeline.ladder import sseq
     training, outputs, _ = T.roots()
     rec = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
-    if rec.get("family") != family:
-        rec = {}
-    rec.update({"schema": "corelog.sequence/v1", "family": family, "arch": ARCH, "n_sequences_requested": N_SEQ,
+    if rec.get("family") != family or rec.get("record_version") != RECORD_VERSION:
+        rec = {}                # a lane of an earlier record version lacks the figures' fields: never mixed in
+    rec.update({"schema": "corelog.sequence/v1", "record_version": RECORD_VERSION, "family": family, "arch": ARCH, "n_sequences_requested": N_SEQ,
                 "selection_criterion": CRITERION,
                 "notes": ["R-SEQ: BS-2 trains on the training-side features of the fold's network, which saw those "
                           "crops; validation and test features are of unseen crops, a shift the baselines (validation "
@@ -297,10 +486,10 @@ def run(family: str, lanes: tuple[str, ...] = ("R-SEQ", "S-SEQ")) -> dict:
     if "R-SEQ" in lanes:
         for variant in T.VARIANTS:
             print("R-SEQ", variant, flush=True)
-            rec["variants"][variant] = lane(real_folds(family, variant, training, outputs))
+            rec["variants"][variant] = lane(real_folds(family, variant, training, outputs, ablations), ablations)
     if "S-SEQ" in lanes:
         print("S-SEQ", flush=True)
-        rec["variants"]["S-SEQ"] = lane(synthetic_folds(family))
+        rec["variants"]["S-SEQ"] = lane(synthetic_folds(family), ablations)
         rec["synthetic"] = {"suites": sseq.SUITES, "qualities": sseq.QUALITIES, "holes_per_suite": sseq.HOLES_PER_SUITE,
                             "trays": sseq.TRAYS, "channels": sseq.CHANNELS, "window": sseq.HEIGHT,
                             "stride": sseq.STRIDE, "channel_length": sseq.WIDTH, "classes": sseq.LITHOLOGIES,
@@ -325,10 +514,12 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--family", required=True)
     ap.add_argument("--lanes", nargs="*", default=["R-SEQ", "S-SEQ"], choices=["R-SEQ", "S-SEQ"])
+    ap.add_argument("--ablations", nargs="*", default=list(ABLATIONS), choices=[*ABLATIONS, "none"],
+                    help="the ablations to run (default all seven); none skips them")
     a = ap.parse_args(argv)
     if not os.environ.get("CORELOG_TRAINING"):
         raise SystemExit("set CORELOG_TRAINING, CORELOG_DATA and CORELOG_MODELS")
-    run(a.family, tuple(a.lanes))
+    run(a.family, tuple(a.lanes), () if "none" in a.ablations else tuple(a.ablations))
 
 
 if __name__ == "__main__":
