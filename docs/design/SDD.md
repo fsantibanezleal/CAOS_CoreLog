@@ -223,8 +223,10 @@ sequence of window embeddings along the hole (a dilated temporal convolution wit
 Markov model, at equal or better interval F1. Method: frozen embeddings from the best ladder backbone; a dilated temporal
 convolution predicting the class per position and a contact probability between positions; trained on S-SEQ and on
 R-SEQ built from training blocks only. Evaluation: on R-SEQ from test blocks and on held-out-hole S-SEQ, the mean absolute
-contact placement error, the false contacts per 100 windows and interval F1, with paired bootstrap over sequences;
-refuted if the contact error is not lower than the hidden Markov model's with its interval excluding zero.
+contact placement error, the two-sided contact distance, the false contacts per 100 windows and interval F1, with paired
+bootstrap over sequences; refuted unless the contact distance is lower than both the hidden Markov model's and majority
+smoothing's, each interval excluding zero, at an interval F1 not below either (amended on 2026-12-18 before any result,
+see "Decisions recorded during the build").
 
 Each proposal gets a manuscript of its own and a level 4 notebook in each language; the technical report covers the
 ladder, the study and both proposals. T-BS0, the prior-art search (`wip/corelog/prior-art-bs-2026-12-17.md`), found both INCREMENTAL: neither is called a
@@ -232,11 +234,13 @@ new model; each is stated by its difference from the closest work above, and the
 
 ## Decisions recorded during the build
 
-Settled on 2026-12-18 while BL-006 and BL-007 were implemented; each one fills a detail the sections above leave open
-and changes none of their hypotheses or rules.
+Settled on 2026-12-18 while BL-006 and BL-007 were implemented, before any ladder, BS-1 or BS-2 result existed. Each
+one fills a detail the sections above leave open; the one amendment of a rule (H2's statistic) is marked as such. The
+code review of that day (CAOS_MANAGE `wip/corelog/review-ladder-code-2026-12-18.md`) prompted the entries from
+"Selection per split" on.
 
 - **BS-1's network.** Every arm uses MobileNetV3-Large from ImageNet weights (L-6, the browser candidate), on the block
-  folds of DCID-512-7, with the learning rate the ladder selected for that family. Arms: the ImageNet baseline, BS-1
+  folds of DCID-512-7, with the learning rate the ladder selected for that family on the same fold. Arms: the ImageNet baseline, BS-1
   (calibrated generator with CORAL) and the three ablations (calibration without CORAL, CORAL without calibration,
   neither). Each pretraining set holds 2,000 analogue crops per class, rendered once by the page's own generator
   (`frontend/src/cv/analogues.ts`); pretraining runs 4 epochs at learning rate 1e-3 with CORAL weight 1.
@@ -263,6 +267,40 @@ and changes none of their hypotheses or rules.
     on those embeddings. It is fitted on the training holes, with its regularisation chosen on the validation holes.
   - BS-2 trains on 600 spans of 40 to 120 windows cut from the training holes. Validation and test sequences are whole
     holes, and the record lists every test hole.
+
+- **Selection per split.** Every hyperparameter is chosen on the validation block of the split it is used on: per
+  family or method, per variant and per split, seed 0, by validation macro-F1, and the choice is recorded per split in
+  `data/derived/ladder/selection/<method>.json`. A single choice on one fold's validation block and reused elsewhere
+  would leak: every image is a test image of exactly one block fold, so fold 0's validation block lies on another
+  fold's test side (on DCID-512-35, all 2,450 of its images are on fold 4's).
+- **H2's statistic (amendment).** H2 is decided by the two-sided contact distance, the average over true and predicted
+  contacts of the distance to the nearest contact of the other set (zero when both sets are empty, the sequence length
+  when only one is). The one-sided contact error, from each true contact to the nearest predicted one, is still
+  reported, but it cannot decide H2: a path that places a contact at every window scores zero on it. The same distance
+  chooses the majority window, the hidden Markov stay probability and BS-2's contact threshold on the validation
+  sequences. H2 now has to beat both baselines, not the hidden Markov model alone, and its interval F1 must not fall
+  below either (neither F1 difference's interval lies below zero).
+- **Where H2 is judged.** One verdict per lane (R-SEQ on each DCID variant, S-SEQ) and one pooled verdict over every
+  test sequence of the three lanes, the latter written only from one run over all three. Whether H2 is also scored on
+  R-SEQ under R-LIGHT is decided after the DCID-512-35 runs and recorded here.
+- **H1a's label counts.** H1a is judged at k = 10 and k = 100 per class, the counts its statement names ("at most 100");
+  1,000 and "all" are reported on the curve.
+- **H1b.** BS-1 with all labels against the ladder method with the highest mean clean macro-F1 on the DCID-512-7 block
+  folds, read from the ladder record. The bootstrap is paired: one resample of each fold's test images is applied to both
+  methods and to the clean and lit copies of the same images; one resample of the defect test images is applied to both
+  methods. H1b holds only when both R-LIGHT and the defect condition hold.
+- **Ablation contrasts.** Beside each arm's gain over ImageNet, three paired contrasts at every label count credit each
+  part of BS-1: calibrated with CORAL against uncalibrated with CORAL (the calibration, given alignment), calibrated with
+  CORAL against calibrated alone (the alignment), calibrated against uncalibrated (the calibration alone).
+- **The calibration reads clean defects only.** The defect images whose bytes equal a base image are left out of the
+  calibration as they are out of R-DEFECT.
+- **Comparisons in the ladder record.** Every method is compared with each L-1 baseline (the RBF SVM and the random
+  forest) by a paired bootstrap of accuracy and of macro-F1; the best method's row against the others is kept and
+  labelled descriptive, since it is picked on the same test sides. The defect set holds the same images in every fold,
+  so each image's outcome is averaged over the folds before resampling. The label-permutation null is one run per
+  split; its interval counts each null run once, not once per seed.
+- **Out-of-distribution details.** AUPR is computed step-wise over distinct scores, so tied scores cannot change it. A
+  fitted temperature within 1 percent of its search bracket (0.05 to 20) is flagged in the record.
 
 ## Deploy driver
 

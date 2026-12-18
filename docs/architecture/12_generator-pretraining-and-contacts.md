@@ -85,7 +85,8 @@ of the steps, then cosine decay), with the ladder's augmentation.
 Five arms share one protocol: the ImageNet baseline; the proposed method (calibrated generator with CORAL); and three
 ablations (calibration without CORAL, CORAL without calibration, neither). Each is fine-tuned on $`k`$ labelled real
 crops per class from the training side, $`k \in \{0, 10, 100, 1000, \text{all}\}`$, with the same crops for every arm
-at a given fold and seed, at the learning rate the ladder selected for the family. A small $`k`$ trains for at least
+at a given fold and seed, at the learning rate the ladder selected for the family on that fold's own validation
+block. A small $`k`$ trains for at least
 300 steps. The ImageNet arm is not run at $`k = 0`$: its head is untrained, so it is at chance by construction. Five
 block folds and three seeds give fifteen runs per arm and label count. Each run is scored on the fold's clean test
 blocks, on the same blocks under the article's combined lighting change, and on the defect set's published test side.
@@ -98,14 +99,21 @@ resample for both arms:
 \Delta(k) = \frac{1}{|\mathcal{R}|}\sum_{(f,s)\in\mathcal{R}} \Big[\mathrm{F1}\big(y_f, \hat y^{\,\mathrm{arm}}_{f,s,k}\big) - \mathrm{F1}\big(y_f, \hat y^{\,\mathrm{ImageNet}}_{f,s,k}\big)\Big].
 ```
 
-H1a is supported when some $`k \le 100`$ gives an interval for the proposed arm whose lower end is above zero, and
-refuted otherwise. The ablations get the same test. A gain that the uncalibrated generator also reaches is credited
-to pretraining, not to calibration.
+H1a is supported when $`k = 10`$ or $`k = 100`$ gives an interval for the proposed arm whose lower end is above zero,
+and refuted otherwise. The ablations get the same test against ImageNet, and three paired contrasts at every $`k`$
+credit each part of the method: calibrated with CORAL against uncalibrated with CORAL (the calibration, given the
+alignment), calibrated with CORAL against calibrated alone (the alignment), calibrated alone against uncalibrated alone
+(the calibration without alignment). A gain that the uncalibrated generator also reaches is credited to pretraining,
+not to calibration.
 
 **H1b.** The accuracy drop from clean to the lighting change, and from clean to the defect test side, is compared
 between the proposed arm with all labels and the best ladder method on the same folds:
 $`D = (\mathrm{acc}_{\mathrm{clean}} - \mathrm{acc}_{\mathrm{cond}})_{\mathrm{ladder}} - (\mathrm{acc}_{\mathrm{clean}} - \mathrm{acc}_{\mathrm{cond}})_{\mathrm{proposed}}`$.
-H1b is supported for a condition when the bootstrap interval of $`D`$ lies above zero.
+The ladder method is the one with the highest mean clean macro-F1 on the DCID-512-7 block folds, read from the ladder
+record. The bootstrap is paired: in each of 1,000 resamples, one resample of each fold's test images is applied to both
+methods and to the clean and lit copies of the same images, and one resample of the defect test images is applied to
+both methods. H1b is supported for a condition when the interval of $`D`$ lies above zero, and H1b as a whole only when
+both conditions are supported.
 
 ## 2. Contact localisation along the hole
 
@@ -140,7 +148,7 @@ Viterbi:
 \qquad A_{ij} = \begin{cases} p & i = j \\ \frac{1-p}{C-1} & i \ne j. \end{cases}
 ```
 
-$`w`$ and $`p`$ are chosen on the validation sequences by contact error.
+$`w`$ and $`p`$ are chosen on the validation sequences by the contact distance $`D_K`$ of section 2.4.
 
 ### 2.3 The model
 
@@ -165,7 +173,7 @@ on the contacts:
 where the BCE's positive weight is the ratio of non-contacts to contacts, and the previous position's
 log-probability is held fixed. Training uses Adam at $`5 \times 10^{-4}`$ for 60 epochs, in batches of 16 sequences.
 Inference keeps the local maxima of $`\sigma(b_t)`$ above a threshold chosen on the validation sequences from
-$`\{0.3, \dots, 0.7\}`$, taken greedily and at least 3 positions apart. Each resulting interval takes the class with
+$`\{0.3, \dots, 0.7\}`$ by the contact distance, taken greedily and at least 3 positions apart. Each resulting interval takes the class with
 the largest summed probability over it (the refinement of the boundary branch).
 
 ### 2.4 Metrics and the test
@@ -177,14 +185,24 @@ E = \frac{1}{|K|}\sum_{k \in K} \min_{\hat k \in \hat K} |k - \hat k| \quad (E =
 \mathrm{FC}_{100} = \frac{100}{T}\,\big|\{\hat k : \min_{k\in K} |k - \hat k| > 2\}\big| .
 ```
 
+$`E`$ is one-sided: a path with a contact at every window has $`E = 0`$. The two-sided contact distance counts the
+predicted contacts too, and decides H2:
+
+```math
+D_K = \frac{\sum_{k \in K} \min_{\hat k \in \hat K} |k - \hat k| + \sum_{\hat k \in \hat K} \min_{k \in K} |k - \hat k|}{|K| + |\hat K|},
+\qquad D_K = 0 \text{ if } K = \hat K = \emptyset, \qquad D_K = T \text{ if exactly one of them is empty.}
+```
+
 Interval F1 is the segmental F1 at IoU 0.5 (Lea et al. 2017, doi:10.1109/CVPR.2017.113): a predicted interval is a
 hit when its class equals a true interval's class and their intersection over union is at least one half, and each
 true interval is matched once.
 
-**H2.** H2 is refuted unless the contact error is lower than the hidden Markov model's, with a paired-bootstrap
-interval over test sequences (2,000 resamples) whose lower end is above zero, at equal or better interval F1 (the F1
-difference's interval does not lie below zero). The test is run separately on R-SEQ for each DCID variant and on
-S-SEQ, where each test hole is also listed.
+**H2.** H2 is refuted unless the contact distance $`D_K`$ is lower than both the hidden Markov model's and majority
+smoothing's, each with a paired-bootstrap interval over test sequences (2,000 resamples) whose lower end is above zero,
+at an interval F1 not below either (neither F1 difference's interval lies below zero). $`E`$ and $`\mathrm{FC}_{100}`$
+are reported with the same bootstrap. The test is run on R-SEQ for each DCID variant and on S-SEQ, where each test hole
+is also listed, and once more over the test sequences of the three lanes pooled. This rule replaced, before any result,
+one judged on $`E`$ against the hidden Markov model alone (SDD, "Decisions recorded during the build").
 
 ## 3. Gates
 

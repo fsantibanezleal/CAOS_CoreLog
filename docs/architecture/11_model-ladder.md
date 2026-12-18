@@ -6,7 +6,8 @@ the App, the docs and the report show is read from the records it writes, never 
 
 - `data/derived/ladder/runs/<run>.json`: one training manifest per run (`corelog.train-manifest/v1`,
   [schema](../contracts/schemas/train-manifest.schema.json));
-- `data/derived/ladder/selection/<method>.json`: the hyperparameters chosen per method on the validation block;
+- `data/derived/ladder/selection/<method>.json`: the hyperparameters chosen per method, variant and split, each on that
+  split's own validation block;
 - `data/derived/ladder/results.json`: the ladder record (`corelog.ladder/v1`, [schema](../contracts/schemas/ladder.schema.json));
 - `data/derived/ladder/ood.json`: the out-of-distribution scores (L-8), copied into the record;
 - `data/derived/ladder/published.json`: the published DCID results (L-7), beside the ladder and outside its statistics.
@@ -51,9 +52,11 @@ The fine-tuning recipe is the same for every family (`pipeline/ladder/train.py`,
 with weight decay 0.05 on the weight matrices, a linear warm-up over the first 5 percent of the steps then a cosine decay
 to zero, bf16 autocast. The augmentation is one affine resample per image: a random quarter turn, a horizontal flip with
 probability one half, and a crop of area $`U(0.5, 1)`$ and aspect ratio log-uniform in $`[3/4, 4/3]`$ resized back to
-224 px. The learning rate is chosen per family on the validation block of DCID-512-35 fold 0, seed 0, from
-$`\{10^{-4}, 3 \cdot 10^{-4}, 10^{-3}\}`$ (LoRA: $`\{3 \cdot 10^{-4}, 10^{-3}, 3 \cdot 10^{-3}\}`$), by macro-F1, and reused
-on every other split, variant and seed.
+224 px. The learning rate is chosen per family, variant and split on that split's own validation block, seed 0, from
+$`\{10^{-4}, 3 \cdot 10^{-4}, 10^{-3}\}`$ (LoRA: $`\{3 \cdot 10^{-4}, 10^{-3}, 3 \cdot 10^{-3}\}`$), by macro-F1; seeds 1 and 2
+and the label-permutation null of that split use the same rate. One choice reused across folds would leak: every image
+is a test image of exactly one block fold, so one fold's validation block lies on another fold's test side. The
+classical methods choose their grid point the same way.
 
 ## 4. Test conditions
 
@@ -75,17 +78,21 @@ the expected calibration error over $`B = 15`$ equal-width confidence bins,
 ```
 
 before and after a temperature $`T`$ that minimises the negative log-likelihood of the validation block,
-$`T^\star = \arg\min_T -\sum_{i \in V} \log \mathrm{softmax}(z_i / T)_{y_i}`$ (golden-section search on $`\log T`$). The
-label-permutation null of each split is the same method trained on permuted training labels (seed 0); a method that beats
-its null by less than its interval has learned nothing. Across runs, the record gives the mean over folds and seeds with
-a 95 percent Student-$`t`$ interval, $`\bar{x} \pm t_{0.975, n-1}\, s / \sqrt{n}`$. Between methods, a paired bootstrap of
-accuracy over the test images of the five folds pooled (each image once): 2,000 resamples, the 2.5 and 97.5 percent
-quantiles of the difference.
+$`T^\star = \arg\min_T -\sum_{i \in V} \log \mathrm{softmax}(z_i / T)_{y_i}`$ (golden-section search on $`\log T`$ over
+$`[0.05, 20]`$; a $`T^\star`$ within 1 percent of either end is flagged in the record, since the minimum may lie outside).
+The label-permutation null of each split is the same method trained on permuted training labels (seed 0); a method that
+beats its null by less than its interval has learned nothing. Across runs, the record gives the mean over folds and seeds
+with a 95 percent Student-$`t`$ interval, $`\bar{x} \pm t_{0.975, n-1}\, s / \sqrt{n}`$; the null's interval counts each
+split's null run once. Between methods, a paired bootstrap of accuracy (2,000 resamples) and of macro-F1 (1,000) over the
+test images, the 2.5 and 97.5 percent quantiles of the difference: every method against each L-1 baseline, and the method
+with the highest mean macro-F1 against every other (descriptive, since it is picked on the same test sides). The clean
+and lit test sides are the five folds pooled, each image once; the defect set holds the same images in every fold, so
+each image's outcome is averaged over the folds before resampling.
 
 Out-of-distribution scores (higher means more novel; `pipeline/ladder/ood.py`): the Mahalanobis score
 $`\min_c (f - \mu_c)^\top \Sigma^{-1} (f - \mu_c)`$ with a tied covariance (Lee et al. 2018); the energy
 $`-\log \sum_c e^{z_c}`$ (Liu et al. 2020); the distance to the 50th nearest training feature after L2 normalisation
-(Sun et al. 2022). For each, AUROC, AUPR with the novel images positive, and the false-positive rate at 95 percent
+(Sun et al. 2022). For each, AUROC, AUPR with the novel images positive (step-wise over distinct scores, so ties cannot change it), and the false-positive rate at 95 percent
 true-positive rate, on three families: held-out lithologies (DCID-512-35 fold 0; the 35 classes in five groups of seven,
 group $`g`$ holding the classes numbered $`n`$ with $`(n - 1) \bmod 5 = g`$; five networks, each trained without one group),
 the defect sets, and the DTD textures as non-core images.
