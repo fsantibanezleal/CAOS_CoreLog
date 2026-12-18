@@ -245,6 +245,44 @@ def write_manifest(man: dict) -> Path:
     return p
 
 
+PRETRAIN_NAME = re.compile(r"pretrain-(imagenet|cal_coral|cal|uncal_coral|uncal)-(\d+)-s(\d+)$")
+
+
+def backfill_pretrain() -> int:
+    """The reuse keys (`plan_sha256`, `settings`) for every pretraining record written before they existed, so a new
+    `bs1 all` keeps those pretrainings and the runs fine-tuned from them. A record is completed only when it shows the
+    run it describes is the one asked for now: its own settings equal PRETRAIN, its pretrain seed is this fold's and
+    seed's, and the analogue set's plan and data both exist and are no newer than the weights (the set was not rendered
+    again after the pretraining read it). Anything else is left stale, to be redone. The completed record carries
+    `keys_backfilled: true`. Returns the count completed."""
+    train_dir, _, w_dir = dirs()
+    done = 0
+    for meta_p in sorted(w_dir.glob("pretrain-*.json")):
+        m = PRETRAIN_NAME.match(meta_p.stem)
+        w = meta_p.with_suffix(".pt")
+        if not m or not w.exists():
+            continue
+        meta = json.loads(meta_p.read_text(encoding="utf-8"))
+        if "plan_sha256" in meta and "settings" in meta:
+            continue
+        arm, fold, seed = m.group(1), int(m.group(2)), int(m.group(3))
+        kind = arm.split("_")[0]
+        tag = f"{kind}-{fold}" if kind == "cal" else "uncal"
+        plan_p, data_p = train_dir / f"analogues-{tag}.json", train_dir / f"analogues-{tag}.u8"
+        own = {key: meta.get(key) for key in PRETRAIN}
+        ok = (own == PRETRAIN and meta.get("pretrain_seed") == pretrain_seed(fold, seed)
+              and plan_p.exists() and data_p.exists()
+              and max(plan_p.stat().st_mtime, data_p.stat().st_mtime) <= w.stat().st_mtime)
+        if not ok:
+            print(f"{meta_p.name}: left stale, it does not show the analogue set or the settings asked for now",
+                  flush=True)
+            continue
+        meta.update({"plan_sha256": sha256_file(plan_p), "settings": dict(PRETRAIN), "keys_backfilled": True})
+        meta_p.write_text(json.dumps(meta), encoding="utf-8")
+        done += 1
+    return done
+
+
 def backfill() -> int:
     """A manifest for every .npz of the BS-1 outputs that has none (the runs made before manifests existed): the
     hyperparameters are read from the .npz and from the ladder's selection, the labelled crops recomputed with
@@ -657,6 +695,7 @@ def main(argv: list[str] | None = None) -> None:
             prepare(f, a.procs)
         return
     if a.cmd == "manifests":
+        print(f"{backfill_pretrain()} pretraining records completed", flush=True)
         print(f"{backfill()} manifests written to {MANIFESTS}", flush=True)
         return
     if a.cmd == "all":

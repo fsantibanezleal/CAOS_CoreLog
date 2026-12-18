@@ -317,7 +317,10 @@ code review of that day (CAOS_MANAGE `wip/corelog/review-ladder-code-2026-12-18.
   none, never a new key over old data (re-review N3). A BS-1 pretraining is reused only when its record holds the SHA-256
   of the analogue set's plan and the PRETRAIN settings it was trained with and both equal today's, and a fine-tuned
   output only when its `corelog.bs1-run/v1` manifest records the same learning rate and the same pretraining file and
-  weights SHA-256; a record or output without them is stale and redone (re-review N5).
+  weights SHA-256; a record or output without them is stale and redone (re-review N5). `bs1 manifests` completes a
+  pretraining record written before those keys existed only when the record's own settings and pretrain seed are
+  today's and the analogue set's plan and data are no newer than the weights, marking it `keys_backfilled`; any other
+  old record stays stale.
 - **Pairing is asserted.** Every paired comparison checks that both sides tested the same items: H1b compares the
   `test_idx` of BS-1 and of the ladder method and BS-1's saved `defect_idx` with the published test side of the defect
   set, and the ladder record's pairs compare the two methods' `test_idx` in every fold (re-review N7, N10). The record
