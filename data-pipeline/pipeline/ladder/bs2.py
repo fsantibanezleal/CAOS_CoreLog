@@ -52,8 +52,8 @@ def network(d_in: int, n_classes: int):
             self.out = nn.Conv1d(ch, ch, 1)
             self.drop = nn.Dropout(ARCH["dropout"])
 
-        def forward(self, x):
-            return x + self.drop(self.out(torch.relu(self.conv(x))))
+        def forward(self, x, m):
+            return (x + self.drop(self.out(torch.relu(self.conv(x))))) * m
 
     class Stage(nn.Module):
         def __init__(self, c_in: int, c_out: int):
@@ -62,11 +62,11 @@ def network(d_in: int, n_classes: int):
             self.layers = nn.ModuleList(Dilated(ARCH["hidden"], 2 ** i) for i in range(ARCH["layers"]))
             self.cls = nn.Conv1d(ARCH["hidden"], c_out, 1)
 
-        def forward(self, x):
-            h = self.inp(x)
+        def forward(self, x, m):
+            h = self.inp(x) * m
             for layer in self.layers:
-                h = layer(h)
-            return self.cls(h), h
+                h = layer(h, m)
+            return self.cls(h) * m, h
 
     class Net(nn.Module):
         def __init__(self):
@@ -75,11 +75,14 @@ def network(d_in: int, n_classes: int):
             self.refine = nn.ModuleList(Stage(n_classes, n_classes) for _ in range(ARCH["stages"] - 1))
             self.boundary = nn.Conv1d(ARCH["hidden"], 1, 2)   # between positions k-1 and k: length L-1
 
-        def forward(self, x):
-            out, h = self.first(x)
+        def forward(self, x, m=None):
+            # m [B, 1, L]: 1 on a sequence's positions, 0 on the padding of a batch, so a padded sequence sees what
+            # it would alone (zeros past its end at every layer)
+            m = torch.ones_like(x[:, :1]) if m is None else m
+            out, h = self.first(x * m, m)
             outs = [out]
             for st in self.refine:
-                out, _ = st(torch.softmax(out, dim=1))
+                out, _ = st(torch.softmax(out, dim=1) * m, m)
                 outs.append(out)
             return outs, self.boundary(h)[:, 0]
 
@@ -98,13 +101,16 @@ def pad(group, feats, n_classes):
     x = np.zeros((len(group), feats.shape[1], L), dtype=np.float32)
     y = np.full((len(group), L), -100, dtype=np.int64)
     b = np.full((len(group), L - 1), -1.0, dtype=np.float32)
+    m = np.zeros((len(group), 1, L), dtype=np.float32)
     for k, q in enumerate(group):
         n = len(q.idx)
         x[k, :, :n] = feats[q.idx].T
+        m[k, :, :n] = 1.0
         y[k, :n] = q.label
         b[k, :n - 1] = 0.0
         b[k, q.contacts - 1] = 1.0
-    return torch.from_numpy(x).cuda(), torch.from_numpy(y).cuda(), torch.from_numpy(b).cuda()
+    return (torch.from_numpy(x).cuda(), torch.from_numpy(y).cuda(), torch.from_numpy(b).cuda(),
+            torch.from_numpy(m).cuda())
 
 
 def train_model(seqs, feats, n_classes, seed):
@@ -117,8 +123,8 @@ def train_model(seqs, feats, n_classes, seed):
     for _ in range(ARCH["epochs"]):
         net.train()
         for group in batches(seqs, feats, rng, ARCH["batch"]):
-            x, y, b = pad(group, feats, n_classes)
-            outs, bl = net(x)
+            x, y, b, m = pad(group, feats, n_classes)
+            outs, bl = net(x, m)
             loss = 0.0
             for o in outs:
                 loss = loss + F.cross_entropy(o, y, ignore_index=-100)
@@ -191,20 +197,46 @@ def mean(rows: list[dict]) -> dict:
     return {k: round(float(np.mean([r[k] for r in rows])), 4) for k in rows[0]}
 
 
+CRITERION = "contact_distance"
+H2_RULE = ("supported when BS-2's two-sided contact distance is lower than both baselines' (the hidden Markov model's "
+           "and majority smoothing's), each with a paired-bootstrap interval over test sequences that excludes zero, "
+           "and its interval F1 is not below either baseline's (neither F1 difference's interval lies below zero); "
+           "refuted otherwise")
+
+
+def h2_test(rows: dict) -> dict:
+    """H2 on per-sequence rows of the four methods (same sequences, same order)."""
+    def col(k, m):
+        return np.array([r[m] for r in rows[k]], dtype=np.float64)
+    out = {}
+    for base in ("hmm", "majority"):
+        # lower is better: the baseline's distance minus BS-2's, so a positive interval favours BS-2
+        out[f"{base}_minus_bs2_contact_distance"] = M.paired_bootstrap(col(base, CRITERION), col("bs2", CRITERION),
+                                                                         n=2000, seed=0)
+        out[f"{base}_minus_bs2_contact_error"] = M.paired_bootstrap(col(base, "contact_error"),
+                                                                    col("bs2", "contact_error"), n=2000, seed=0)
+        out[f"{base}_minus_bs2_false_contacts_per_100"] = M.paired_bootstrap(
+            col(base, "false_contacts_per_100"), col("bs2", "false_contacts_per_100"), n=2000, seed=0)
+        out[f"bs2_minus_{base}_interval_f1"] = M.paired_bootstrap(col("bs2", "interval_f1"), col(base, "interval_f1"),
+                                                                  n=2000, seed=0)
+    ok = all(out[f"{b}_minus_bs2_contact_distance"]["lo"] > 0 and out[f"bs2_minus_{b}_interval_f1"]["hi"] >= 0
+             for b in ("hmm", "majority"))
+    return {**out, "n_sequences": len(rows["bs2"]), "verdict": "supported" if ok else "refuted", "rule": H2_RULE}
+
+
 def lane(folds) -> dict:
     """One lane's record: per fold, the baselines' window and stickiness and BS-2's threshold chosen on the validation
-    sequences, the four methods scored on the test sequences; H2 by paired bootstrap over all test sequences.
-    `folds` yields (fold, n_classes, feats, soft, prior, seqs, extra): `soft(q)` gives the crop classifier's class
-    probabilities along sequence q, `extra` is added to the fold's row."""
+    sequences by the two-sided contact distance, the four methods scored on the test sequences; H2 over all the lane's
+    test sequences. `folds` yields (fold, n_classes, feats, soft, prior, seqs, extra): `soft(q)` gives the crop
+    classifier's class probabilities along sequence q, `extra` is added to the fold's row. The per-sequence rows are
+    returned under "_rows" for the pooled verdict and dropped before the record is written."""
     per_fold, rows = [], {k: [] for k in ("argmax", "majority", "hmm", "bs2")}
     for fold, n_c, feats, soft, prior, seqs, extra in folds:
-        w = max(WIDTHS, key=lambda w: -np.mean([Q.score(q, Q.majority(soft(q).argmax(1), w, n_c))
-                                               ["contact_error"] for q in seqs["val"]]))
-        p = max(STAY, key=lambda p: -np.mean([Q.score(q, Q.viterbi(soft(q), prior, p))["contact_error"]
-                                             for q in seqs["val"]]))
+        crit = lambda paths, qs: float(np.mean([Q.score(q, p)[CRITERION] for q, p in zip(qs, paths)]))  # noqa: E731
+        w = min(WIDTHS, key=lambda w: crit([Q.majority(soft(q).argmax(1), w, n_c) for q in seqs["val"]], seqs["val"]))
+        p = min(STAY, key=lambda p: crit([Q.viterbi(soft(q), prior, p) for q in seqs["val"]], seqs["val"]))
         net = train_model(seqs["train"], feats, n_c, seed=fold)
-        vals = {t: np.mean([r["contact_error"] for r in evaluate(predict(net, seqs["val"], feats, t),
-                                                                   seqs["val"])]) for t in THRESH}
+        vals = {t: crit(predict(net, seqs["val"], feats, t), seqs["val"]) for t in THRESH}
         t = min(vals, key=vals.get)
         res = {"argmax": evaluate([soft(q).argmax(1) for q in seqs["test"]], seqs["test"]),
                "majority": evaluate([Q.majority(soft(q).argmax(1), w, n_c) for q in seqs["test"]], seqs["test"]),
@@ -213,24 +245,13 @@ def lane(folds) -> dict:
         for k in rows:
             rows[k] += res[k]
         per_fold.append({"fold": fold, "chosen": {"majority_width": w, "hmm_stay": p, "bs2_threshold": t},
+                         "n_sequences_built": {r: len(seqs[r]) for r in ("train", "val", "test")},
                          "n_test_sequences": len(seqs["test"]),
                          "n_test_contacts": int(sum(len(q.contacts) for q in seqs["test"])),
                          **{k: mean(v) for k, v in res.items()}, **extra(res)})
         print(fold, {k: per_fold[-1][k] for k in ("majority", "hmm", "bs2")}, flush=True)
-    ce = {k: np.array([r["contact_error"] for r in v]) for k, v in rows.items()}
-    f1 = {k: np.array([r["interval_f1"] for r in v]) for k, v in rows.items()}
-    # lower is better: the HMM's error minus BS-2's, so a positive interval supports H2
-    h2 = M.paired_bootstrap(ce["hmm"], ce["bs2"], n=2000, seed=0)
-    h2_maj = M.paired_bootstrap(ce["majority"], ce["bs2"], n=2000, seed=0)
-    f1_d = M.paired_bootstrap(f1["bs2"], f1["hmm"], n=2000, seed=0)
-    return {"folds": per_fold,
-            "mean": {k: mean([f[k] for f in per_fold]) for k in rows},
-            "h2": {"hmm_minus_bs2_contact_error": h2, "majority_minus_bs2_contact_error": h2_maj,
-                   "bs2_minus_hmm_interval_f1": f1_d,
-                   "verdict": "supported" if h2["lo"] > 0 and f1_d["hi"] >= 0 else "refuted",
-                   "rule": "refuted unless BS-2's contact error is lower than the hidden Markov model's with a "
-                           "paired-bootstrap interval over test sequences that excludes zero, at equal or better "
-                           "interval F1 (the F1 difference's interval does not lie below zero)"}}
+    return {"folds": per_fold, "mean": {k: mean([f[k] for f in per_fold]) for k in rows}, "h2": h2_test(rows),
+            "_rows": rows}
 
 
 def real_folds(family: str, variant: str, training: Path, outputs: Path):
@@ -259,11 +280,18 @@ def run(family: str, lanes: tuple[str, ...] = ("R-SEQ", "S-SEQ")) -> dict:
     rec = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
     if rec.get("family") != family:
         rec = {}
-    rec.update({"schema": "corelog.sequence/v1", "family": family, "arch": ARCH, "n_sequences": N_SEQ,
+    rec.update({"schema": "corelog.sequence/v1", "family": family, "arch": ARCH, "n_sequences_requested": N_SEQ,
+                "selection_criterion": CRITERION,
+                "notes": ["R-SEQ: BS-2 trains on the training-side features of the fold's network, which saw those "
+                          "crops; validation and test features are of unseen crops, a shift the baselines (validation "
+                          "and test logits only) do not have, so it can only work against BS-2 (review 2026-12-18, "
+                          "F14)", "the built sequence counts are per fold in n_sequences_built"],
                 "metrics": {"contact_error": "mean over true contacts of the distance to the nearest predicted "
                                              "contact, in windows",
                             "false_contacts_per_100": "predicted contacts more than 2 windows from every true "
                                                       "contact, per 100 windows",
+                            "contact_distance": "average symmetric distance between true and predicted contacts, "
+                                                "in windows; chooses every setting and decides H2",
                             "interval_f1": "segmental F1 at IoU 0.5"}})
     rec.setdefault("variants", {})
     if "R-SEQ" in lanes:
@@ -279,6 +307,16 @@ def run(family: str, lanes: tuple[str, ...] = ("R-SEQ", "S-SEQ")) -> dict:
                             "embedding": {"family": family, "variant": sseq.LADDER_SPLIT[0],
                                           "split": sseq.LADDER_SPLIT[1], "seed": 0},
                             "train_spans": sseq.TRAIN_SPANS, "crop_classifier_C_grid": sseq.C_GRID}
+    pooled = {k: [r for lane_ in rec["variants"].values() if "_rows" in lane_ for r in lane_["_rows"][k]]
+              for k in ("argmax", "majority", "hmm", "bs2")}
+    if all(n in rec["variants"] for n in (*T.VARIANTS, "S-SEQ")) and all("_rows" in v for v in rec["variants"].values()):
+        rec["h2"] = {**h2_test(pooled), "lanes": [*T.VARIANTS, "S-SEQ"],
+                     "scope": "every test sequence of the three lanes, one paired bootstrap; each lane's own test is "
+                              "in variants.<lane>.h2"}
+    else:
+        rec.pop("h2", None)        # a pooled verdict is only written from one run over all three lanes
+    for v in rec["variants"].values():
+        v.pop("_rows", None)
     OUT.write_text(json.dumps(rec, indent=1), encoding="utf-8")
     return rec
 

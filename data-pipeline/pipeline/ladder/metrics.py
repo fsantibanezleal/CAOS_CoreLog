@@ -64,7 +64,17 @@ def nll(logits: np.ndarray, y: np.ndarray, t: float) -> float:
     return float(-np.log(np.maximum(p[np.arange(len(y)), y], 1e-12)).mean())
 
 
-def fit_temperature(logits: np.ndarray, y: np.ndarray, lo: float = 0.05, hi: float = 20.0, iters: int = 80) -> float:
+T_BRACKET = (0.05, 20.0)
+
+
+def at_bound(t: float, lo: float = T_BRACKET[0], hi: float = T_BRACKET[1], tol: float = 0.01) -> bool:
+    """Whether a fitted temperature sits within `tol` (relative) of the search bracket: the minimum may lie outside it
+    (review F18)."""
+    return t <= lo * (1 + tol) or t >= hi * (1 - tol)
+
+
+def fit_temperature(logits: np.ndarray, y: np.ndarray, lo: float = T_BRACKET[0], hi: float = T_BRACKET[1],
+                    iters: int = 80) -> float:
     """The temperature that minimises the validation negative log-likelihood (golden-section search on log T; the NLL
     is convex in 1/T for fixed logits)."""
     y = np.asarray(y)
@@ -124,6 +134,37 @@ def paired_bootstrap(correct_a: np.ndarray, correct_b: np.ndarray, n: int = 2000
             "hi": round(float(np.quantile(boots, 0.975)), 6), "resamples": n}
 
 
+def paired_f1_bootstrap(parts: list[tuple[np.ndarray, np.ndarray, np.ndarray]], n_classes: int, shared: bool,
+                        n: int = 1000, seed: int = 0) -> dict:
+    """Macro-F1 of predictions a minus predictions b, on the same test images, with a 95 percent percentile interval.
+
+    `parts` holds (truth, a, b) per fold. With `shared` false the folds test different images: they are pooled and the
+    images resampled. With `shared` true every fold tests the same images (the defect set): one resample of the images
+    is applied to every fold and the macro-F1 is averaged over folds, so an image counts once, not once per fold."""
+    def f1(y, p):
+        cm = np.bincount(y * n_classes + p, minlength=n_classes * n_classes).reshape(n_classes, n_classes)
+        return macro_f1(cm)
+
+    if shared:
+        size = len(parts[0][0])
+        if any(len(y) != size for y, _, _ in parts):
+            raise ValueError("a shared test set must have the same images in every fold")
+
+        def stat(i):
+            return float(np.mean([f1(y[i], a[i]) - f1(y[i], b[i]) for y, a, b in parts]))
+    else:
+        y, a, b = (np.concatenate([p[k] for p in parts]) for k in range(3))
+        size = len(y)
+
+        def stat(i):
+            return f1(y[i], a[i]) - f1(y[i], b[i])
+    rng = np.random.default_rng(seed)
+    point = stat(np.arange(size))
+    boots = np.array([stat(rng.integers(0, size, size)) for _ in range(n)])
+    return {"diff": round(point, 6), "lo": round(float(np.quantile(boots, 0.025)), 6),
+            "hi": round(float(np.quantile(boots, 0.975)), 6), "resamples": n}
+
+
 def auroc(score_in: np.ndarray, score_out: np.ndarray) -> float:
     """Probability that a novel image scores above a known one (ties count half): the Mann-Whitney statistic."""
     s = np.concatenate([score_in, score_out])
@@ -133,14 +174,20 @@ def auroc(score_in: np.ndarray, score_out: np.ndarray) -> float:
 
 
 def aupr(score_in: np.ndarray, score_out: np.ndarray) -> float:
-    """Average precision with the novel images as positives."""
-    s = np.concatenate([score_in, score_out])
+    """Average precision with the novel images as positives, step-wise over the distinct scores: images that tie are
+    admitted together, so the order of tied images cannot change the value (review F10)."""
+    s = np.concatenate([score_in, score_out]).astype(np.float64)
     pos = np.concatenate([np.zeros(len(score_in)), np.ones(len(score_out))])
+    n_pos = pos.sum()
+    if n_pos == 0:
+        return 0.0
     order = np.argsort(-s, kind="stable")
-    pos = pos[order]
-    tp = np.cumsum(pos)
-    prec = tp / np.arange(1, len(pos) + 1)
-    return float((prec * pos).sum() / max(pos.sum(), 1))
+    s, pos = s[order], pos[order]
+    ends = np.r_[np.flatnonzero(np.diff(s) != 0), len(s) - 1]
+    tp = np.cumsum(pos)[ends]
+    prec = tp / (ends + 1)
+    gain = np.diff(np.r_[0.0, tp]) / n_pos
+    return float((gain * prec).sum())
 
 
 def fpr_at_tpr(score_in: np.ndarray, score_out: np.ndarray, tpr: float = 0.95) -> float:

@@ -51,7 +51,8 @@ def run_metrics(man: dict, outputs: Path, labels: dict) -> dict:
     n_c = len(man["classes"])
     t = M.fit_temperature(z["val_logits"], y_val)
     r = {"run": man["run"], "variant": man["variant"], "split": man["split"], "seed": man["seed"],
-         "temperature": round(t, 6), "clean": M.evaluate(z["test_logits"], y_test, n_c, t)}
+         "temperature": round(t, 6), "temperature_at_bound": M.at_bound(t),
+         "clean": M.evaluate(z["test_logits"], y_test, n_c, t)}
     if not man["null"]:
         r["light"] = M.evaluate(z["light_logits"], y_test, n_c, t)
         r["defect"] = M.evaluate(z["defect_logits"], lay["defect_y"], n_c, t)
@@ -108,35 +109,51 @@ def build(outputs: Path) -> dict:
            **({"ood": json.loads(OOD.read_text(encoding="utf-8"))} if OOD.exists() else {})}
 
 
+BASELINES = ("svm_rbf", "random_forest")
+
+
 def comparisons(methods: list[dict], outputs: Path, labels: dict) -> dict:
-    """Per variant and condition, on the block folds: the method with the highest mean macro-F1 against every other,
-    by a paired bootstrap of accuracy over the test images of the five folds pooled (each image once, seed 0)."""
+    """Per variant and condition, on the five block folds (seed 0): every method against each L-1 baseline, and the
+    method with the highest mean macro-F1 against every other, each by a paired bootstrap of accuracy and of macro-F1
+    over test images. The clean and lit test sides are the five folds pooled (each image once); the defect set is the
+    same images in every fold, so its per-image outcome is averaged over folds before resampling."""
     out: dict = {}
     for v in labels:
         out[v] = {}
+        n_c = int(labels[v]["label"].max()) + 1
         for c in ("clean", "light", "defect"):
+            preds = {m["method"]: _predictions(m["method"], v, c, outputs, labels) for m in methods}
+            preds = {k: p for k, p in preds.items() if p is not None}
             ranked = [(m["summary"].get(v, {}).get("block", {}).get(c, {}).get("macro_f1", {}).get("mean"), m)
-                      for m in methods]
+                      for m in methods if m["method"] in preds]
             ranked = sorted([r for r in ranked if r[0] is not None], key=lambda r: -r[0])
             if len(ranked) < 2:
                 continue
-            best = ranked[0][1]
-            ref = _correct(best["method"], v, c, outputs, labels)
-            rows = []
-            for _, m in ranked[1:]:
-                other = _correct(m["method"], v, c, outputs, labels)
-                if other is None or ref is None or len(other) != len(ref):
-                    continue
-                rows.append({"method": m["method"], **M.paired_bootstrap(ref, other, n=2000, seed=0)})
-            out[v][c] = {"best": best["method"], "against": rows,
-                         "reading": "diff is the best method's accuracy minus the other's; an interval that excludes "
-                                    "zero is a difference the test images support"}
+            best = ranked[0][1]["method"]
+            row = {"best": best, "against": [_pair(best, m["method"], preds, c, n_c, m["method"]) for _, m in ranked[1:]],
+                   "baselines": {b: [_pair(m["method"], b, preds, c, n_c, m["method"]) for _, m in ranked if m["method"] != b]
+                                 for b in BASELINES if b in preds},
+                   "reading": "diff is the first method minus the second, in accuracy and in macro-F1; an interval "
+                              "that excludes zero is a difference the test images support. The best method is "
+                              "picked by its mean macro-F1 on these same test sides, so its row against the others is "
+                              "descriptive; the rows against the L-1 baselines are fixed before any result"}
+            out[v][c] = row
     return out
 
 
-def _correct(method: str, variant: str, cond: str, outputs: Path, labels: dict) -> np.ndarray | None:
-    """Whether each test image (five block folds pooled, seed 0) was classified right; for the defect set, the defect
-    images once per fold."""
+def _pair(a: str, b: str, preds: dict, cond: str, n_c: int, method: str) -> dict:
+    pa, pb = preds[a], preds[b]
+    shared = cond == "defect"
+    acc_a = np.mean([p == y for y, p in pa], axis=0) if shared else np.concatenate([p == y for y, p in pa])
+    acc_b = np.mean([p == y for y, p in pb], axis=0) if shared else np.concatenate([p == y for y, p in pb])
+    parts = [(y, p, q) for (y, p), (_, q) in zip(pa, pb)]
+    return {"method": method, "first": a, "second": b,
+            "accuracy": M.paired_bootstrap(acc_a, acc_b, n=2000, seed=0),
+            "macro_f1": M.paired_f1_bootstrap(parts, n_c, shared, n=1000, seed=0)}
+
+
+def _predictions(method: str, variant: str, cond: str, outputs: Path, labels: dict) -> list | None:
+    """(truth, prediction) per block fold for seed 0; None when a fold is missing."""
     y = labels[variant]
     parts = []
     for f in range(5):
@@ -145,10 +162,10 @@ def _correct(method: str, variant: str, cond: str, outputs: Path, labels: dict) 
             return None
         z = np.load(p)
         if cond == "defect":
-            parts.append(z["defect_logits"].argmax(1) == y["defect_y"])
+            parts.append((y["defect_y"], z["defect_logits"].argmax(1)))
         else:
-            parts.append(z[f"{'test' if cond == 'clean' else 'light'}_logits"].argmax(1) == y["label"][z["test_idx"]])
-    return np.concatenate(parts)
+            parts.append((y["label"][z["test_idx"]], z[f"{'test' if cond == 'clean' else 'light'}_logits"].argmax(1)))
+    return parts
 
 
 def summary(runs: list[dict]) -> dict:
@@ -161,7 +178,10 @@ def summary(runs: list[dict]) -> dict:
                 continue
             out[v][fam] = {c: {k: M.mean_ci([r[c][k] for r in rs if c in r]) for k in METRICS}
                            for c in ("clean", "light", "defect")}
-            out[v][fam]["null_accuracy"] = M.mean_ci([r.get("null_accuracy") for r in rs])
+            # one null per split, shared by its seeds: each null run counts once (review F4)
+            nulls = {r["null_run"]: r["null_accuracy"] for r in rs if r.get("null_run")}
+            out[v][fam]["null_accuracy"] = M.mean_ci(list(nulls.values()))
+            out[v][fam]["null_runs"] = len(nulls)
     return out
 
 

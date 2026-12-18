@@ -53,6 +53,7 @@
                 "split": {"type": "string"},
                 "seed": {"type": "integer"},
                 "temperature": {"type": "number", "exclusiveMinimum": 0},
+                "temperature_at_bound": {"type": "boolean"},
                 "clean": {"$ref": "#/$defs/condition"},
                 "light": {"$ref": "#/$defs/condition"},
                 "defect": {"$ref": "#/$defs/condition"},
@@ -76,6 +77,7 @@
         "rows": {"type": "array", "minItems": 1}
       }
     },
-    "ood": {"type": "object"}
+    "comparisons": {"type": "object"},
+    "ood": {"$ref": "ood.schema.json"}
   }
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run the fine-tuned families of the ladder (BL-006) in sequence on the workstation GPU: per family, the learning-rate
-# selection, then every run. Resumable: a run whose manifest exists is skipped. Never in CI (ADR-0074).
+# Run the fine-tuned families of the ladder (BL-006) in sequence on the workstation GPU: per family and per split, the
+# learning-rate selection on that split's validation block, then every run. Resumable: a run whose manifest exists is skipped. Never in CI (ADR-0074).
 # Usage: scripts/run_ladder.sh <training root> <data root> <models root> [family ...]
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -12,9 +12,7 @@ families=("$@")
 py="$here/.venv-precompute/Scripts/python.exe"; [ -x "$py" ] || py="$here/.venv-precompute/bin/python"
 cd "$here/data-pipeline"
 for f in "${families[@]}"; do
-  echo "== $f select $(date -Is)"
-  timeout 21600 "$py" -m pipeline.ladder.train select --family "$f"
   echo "== $f runs $(date -Is)"
-  timeout 86400 "$py" -m pipeline.ladder.train runs --family "$f"
+  timeout 172800 "$py" -m pipeline.ladder.train runs --family "$f"
 done
 echo "== done $(date -Is)"

@@ -12,10 +12,12 @@ writes, per run:
   a manifest is not recorded and is run again.
 
 The label-permutation null is the same recipe with the training labels permuted (seed 0 of every split). The learning
-rate is chosen per family on the validation block of DCID-512-35 fold 0, seed 0 (``select``), and reused everywhere.
+rate is chosen per family and per split (``select_cell``): seed 0 is trained at every rate of the grid, each scored by
+macro-F1 on that split's own validation block, and the best becomes the split's seed-0 run; seeds 1 and 2 and the null
+use the same rate. A split's choice never reads another split's images: a validation block lies on the training side
+of its own split only, and every image is a test image of some other block fold (review 2026-12-18, F1).
 
 Usage (precompute venv, workstation GPU; never CI):
-    python -m pipeline.ladder.train select --family resnet50
     python -m pipeline.ladder.train runs --family resnet50 --variants DCID-512-7 DCID-512-35
 Roots: ``CORELOG_TRAINING`` (the crop cache), ``CORELOG_DATA`` (outputs), ``CORELOG_MODELS`` (weights).
 """
@@ -45,7 +47,6 @@ VARIANTS = ("DCID-512-7", "DCID-512-35")
 NOISE = {"DCID-512-7": "noise-512-7", "DCID-512-35": "noise-512-35"}
 SPLITS = tuple(f"block-{f}" for f in range(5)) + ("published",)
 SEEDS = (0, 1, 2)
-SELECT_ON = ("DCID-512-35", "block-0", 0)
 RECIPE = {"epochs": 8, "batch": 64, "optimizer": "AdamW", "weight_decay": 0.05, "warmup_fraction": 0.05,
           "schedule": "linear warmup then cosine to zero", "precision": "bf16 autocast, channels_last",
           "loss": "cross-entropy, no label smoothing"}
@@ -112,6 +113,15 @@ class Data:
         self.light_x = light.load(training, variant, len(self.x))   # R-LIGHT, read from disk at evaluation only
 
 
+def source_hash(*paths: Path) -> str:
+    """SHA-256 of files' bytes, so a cache built by other code is not read as current (review F11)."""
+    import hashlib
+    h = hashlib.sha256()
+    for f in paths:
+        h.update(f.read_bytes())
+    return h.hexdigest()
+
+
 def defect_duplicates(variant: str, noise_members: list[str]) -> np.ndarray:
     """The defect images whose bytes equal a base image (measure.json byte_overlap_with_base): left out of R-DEFECT."""
     study = Path(os.environ.get("CORELOG_DCID_CACHE", ""))
@@ -130,18 +140,48 @@ class Batches:
         self.torch = torch
         ends = range(0, len(order) - (batch - 1 if drop_last else 0), batch)
         self.chunks = [np.sort(order[s:s + batch]) if not drop_last else order[s:s + batch] for s in ends]
-        self.x, self.q = x, queue.Queue(maxsize=4)
+        self.x, self.q, self.stop = x, queue.Queue(maxsize=4), threading.Event()
         self.t = threading.Thread(target=self._fill, daemon=True)
         self.t.start()
 
+    def _put(self, item) -> bool:
+        while not self.stop.is_set():
+            try:
+                self.q.put(item, timeout=0.5)
+                return True
+            except queue.Full:
+                continue
+        return False
+
     def _fill(self) -> None:
         for c in self.chunks:
-            self.q.put((c, self.torch.from_numpy(self.x[c]).pin_memory()))
-        self.q.put(None)
+            if not self._put((c, self.torch.from_numpy(self.x[c]).pin_memory())):
+                return
+        self._put(None)
 
     def __iter__(self):
-        while (item := self.q.get()) is not None:
-            yield item
+        try:
+            while (item := self.q.get()) is not None:
+                yield item
+        finally:
+            self.close()
+
+    def close(self) -> None:
+        """Stop the gathering thread and free its pinned batches (an iterator left part-way, review F15)."""
+        self.stop.set()
+        while not self.q.empty():
+            try:
+                self.q.get_nowait()
+            except queue.Empty:
+                break
+
+
+def optimizer(net, lr: float):
+    """AdamW with the recipe's weight decay on weights and none on biases and normalisation parameters."""
+    import torch
+    params = [p for p in net.parameters() if p.requires_grad]
+    return torch.optim.AdamW([{"params": [p for p in params if p.ndim > 1], "weight_decay": RECIPE["weight_decay"]},
+                              {"params": [p for p in params if p.ndim <= 1], "weight_decay": 0.0}], lr=lr)
 
 
 def to_gpu(u8) -> "torch.Tensor":  # noqa: F821
@@ -183,11 +223,16 @@ def infer(net, x: np.ndarray, idx: np.ndarray, batch: int = 256):
             lo, f = net(to_gpu(u8))
             logits.append(lo.float().cpu().numpy())
             feats.append(f.float().cpu().numpy().astype(np.float16))
-    # Batches sorts each chunk for read locality; put the outputs back in the order of idx
-    order = np.concatenate(batches.chunks)
-    perm = np.argsort(order, kind="stable")
-    sel = perm[np.searchsorted(order[perm], idx)]
+    sel = restore_order(batches.chunks, idx)
     return np.concatenate(logits)[sel], np.concatenate(feats)[sel]
+
+
+def restore_order(chunks: list[np.ndarray], idx: np.ndarray) -> np.ndarray:
+    """Batches sorts each chunk for read locality: the rows of the outputs, in chunk order, that put them back in the
+    order of `idx`."""
+    order = np.concatenate(chunks)
+    perm = np.argsort(order, kind="stable")
+    return perm[np.searchsorted(order[perm], idx)]
 
 
 def fit(family: str, data: Data, split: str, seed: int, lr: float, null: bool, epochs: int, batch: int, log=print,
@@ -218,11 +263,7 @@ def fit(family: str, data: Data, split: str, seed: int, lr: float, null: bool, e
     ylut = np.zeros(len(y_all), dtype=np.int64)
     ylut[tr] = y_train
     net = models.build(family, n_out).cuda().to(memory_format=torch.channels_last)
-    params = [p for p in net.parameters() if p.requires_grad]
-    decay = [p for p in params if p.ndim > 1]
-    rest = [p for p in params if p.ndim <= 1]
-    opt = torch.optim.AdamW([{"params": decay, "weight_decay": RECIPE["weight_decay"]},
-                             {"params": rest, "weight_decay": 0.0}], lr=lr)
+    opt = optimizer(net, lr)
     steps = epochs * (len(tr) // batch)
     warm = max(1, int(RECIPE["warmup_fraction"] * steps))
     sched = torch.optim.lr_scheduler.LambdaLR(
@@ -320,55 +361,93 @@ def val_macro_f1(outputs: Path, name: str, data: Data) -> float:
     return macro_f1(confusion(y, z["val_logits"].argmax(1), len(data.lay.classes)))
 
 
-def select(family: str, epochs: int, batch: int) -> dict:
+def selection(family: str) -> dict:
+    """The per-split choices of a family (``SELECTION/<family>.json``), empty when none was made."""
+    p = SELECTION / f"{family}.json"
+    rec = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    return rec if "cells" in rec else {"family": family, "criterion": "macro-F1 on the split's own validation block, "
+                                                                      "seed 0", "cells": {}}
+
+
+def save_choice(family: str, variant: str, split: str, entry: dict) -> None:
+    rec = selection(family)
+    rec["cells"][f"{variant}/{split}"] = entry
+    SELECTION.mkdir(parents=True, exist_ok=True)
+    (SELECTION / f"{family}.json").write_text(json.dumps(rec, indent=1, sort_keys=True), encoding="utf-8")
+
+
+def chosen(family: str, variant: str, split: str) -> dict:
+    """The choice made for one split; an error when that split was never selected."""
+    cell = selection(family)["cells"].get(f"{variant}/{split}")
+    if cell is None:
+        raise SystemExit(f"{family}: no selection for {variant}/{split}; run `train runs` (or `classical runs`) first")
+    return cell
+
+
+def _copy_run(src: str, name: str, outputs: Path, weights: Path, **fields) -> None:
+    shutil.copyfile(outputs / f"{src}.npz", outputs / f"{name}.npz")
+    if (weights / f"{src}.pt").exists():
+        shutil.copyfile(weights / f"{src}.pt", weights / f"{name}.pt")
+    man = json.loads((MANIFESTS / f"{src}.json").read_text(encoding="utf-8"))
+    man.update(run=name, outputs=f"<data root>/corelog/ladder/runs/{name}.npz", **fields)
+    (MANIFESTS / f"{name}.json").write_text(json.dumps(man, indent=1), encoding="utf-8")
+
+
+def _drop_run(name: str, outputs: Path, weights: Path) -> None:
+    for f in (MANIFESTS / f"{name}.json", outputs / f"{name}.npz", weights / f"{name}.pt"):
+        if f.exists():
+            f.unlink()
+
+
+def select_cell(family: str, data: "Data", variant: str, split: str, epochs: int, batch: int, outputs: Path,
+                weights: Path) -> float:
+    """Train seed 0 at every rate of the grid on this split and keep the best by validation macro-F1. A seed-0 run of
+    this split already trained at a rate of the grid (before the per-split selection) is adopted as that rate's run."""
     from pipeline.ladder import models
-    training, outputs, weights = roots()
-    variant, split, seed = SELECT_ON
-    data = Data(training, variant)
     grid = LR_GRID["lora" if models.FAMILIES[family].lora else "default"]
+    cell = run_name(family, variant, split, 0)
     scores = {}
     for lr in grid:
-        name = run_name(family, variant, split, seed, lr=lr)
+        name = run_name(family, variant, split, 0, lr=lr)
         if not (MANIFESTS / f"{name}.json").exists():
-            print(f"{name}", flush=True)
-            run(family, data, split, seed, lr, False, epochs, batch, outputs, weights, name,
-                extra={"selection_run": True})
+            old = MANIFESTS / f"{cell}.json"
+            man = json.loads(old.read_text(encoding="utf-8")) if old.exists() else None
+            if man and not man.get("reused_from") and np.isclose(man["hyperparameters"]["lr"], lr) \
+                    and man["hyperparameters"]["epochs"] == epochs:
+                _copy_run(cell, name, outputs, weights, selection_run=True, adopted_from=cell)
+            else:
+                print(name, flush=True)
+                run(family, data, split, 0, lr, False, epochs, batch, outputs, weights, name,
+                    extra={"selection_run": True})
         scores[f"{lr:g}"] = round(val_macro_f1(outputs, name, data), 6)
     best = max(grid, key=lambda lr: scores[f"{lr:g}"])
-    rec = {"family": family, "on": {"variant": variant, "split": split, "seed": seed},
-           "criterion": "macro-F1 on the validation block", "grid": scores, "lr": best, "epochs": epochs,
-           "batch": batch}
-    SELECTION.mkdir(parents=True, exist_ok=True)
-    (SELECTION / f"{family}.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
-    print(json.dumps(rec), flush=True)
-    return rec
+    save_choice(family, variant, split, {"grid": scores, "lr": best, "epochs": epochs, "batch": batch, "seed": 0})
+    print(json.dumps({"family": family, "cell": f"{variant}/{split}", "grid": scores, "lr": best}), flush=True)
+    return best
 
 
-def runs(family: str, variants: list[str], splits: list[str], seeds: list[int], nulls: bool) -> None:
+def runs(family: str, variants: list[str], splits: list[str], seeds: list[int], nulls: bool,
+         epochs: int = RECIPE["epochs"], batch: int = RECIPE["batch"]) -> None:
     training, outputs, weights = roots()
-    sel = json.loads((SELECTION / f"{family}.json").read_text(encoding="utf-8"))
-    lr, epochs, batch = sel["lr"], sel["epochs"], sel["batch"]
     for variant in variants:
-        data = None
-        jobs = [(s, sd, False) for s in splits for sd in seeds] + ([(s, 0, True) for s in splits] if nulls else [])
-        for split, seed, null in jobs:
-            name = run_name(family, variant, split, seed, null)
-            if (MANIFESTS / f"{name}.json").exists():
-                continue
-            src = run_name(family, variant, split, seed, lr=lr)
-            if not null and (MANIFESTS / f"{src}.json").exists():   # the selection run of this cell, reused as is
-                shutil.copyfile(outputs / f"{src}.npz", outputs / f"{name}.npz")
-                if (weights / f"{src}.pt").exists():
-                    shutil.copyfile(weights / f"{src}.pt", weights / f"{name}.pt")
-                man = json.loads((MANIFESTS / f"{src}.json").read_text(encoding="utf-8"))
-                man.update(run=name, outputs=f"<data root>/corelog/ladder/runs/{name}.npz", selection_run=False,
-                           reused_from=src)
-                (MANIFESTS / f"{name}.json").write_text(json.dumps(man, indent=1), encoding="utf-8")
-                continue
-            if data is None:
-                data = Data(training, variant)
-            print(name, flush=True)
-            run(family, data, split, seed, lr, null, epochs, batch, outputs, weights, name)
+        data = Data(training, variant)
+        for split in splits:
+            lr = select_cell(family, data, variant, split, epochs, batch, outputs, weights)
+            jobs = [(sd, False) for sd in seeds] + ([(0, True)] if nulls else [])
+            for seed, null in jobs:
+                name = run_name(family, variant, split, seed, null)
+                p = MANIFESTS / f"{name}.json"
+                if p.exists():
+                    if np.isclose(json.loads(p.read_text(encoding="utf-8"))["hyperparameters"]["lr"], lr):
+                        continue
+                    print(f"{name}: trained at another rate than the split's choice, run again", flush=True)
+                    _drop_run(name, outputs, weights)
+                if seed == 0 and not null:                 # the chosen rate's seed-0 run is the cell, as is
+                    src = run_name(family, variant, split, 0, lr=lr)
+                    _copy_run(src, name, outputs, weights, selection_run=False, reused_from=src)
+                    continue
+                print(name, flush=True)
+                run(family, data, split, seed, lr, null, epochs, batch, outputs, weights, name)
 
 
 def relight() -> None:
@@ -405,10 +484,6 @@ def relight() -> None:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("select")
-    s.add_argument("--family", required=True)
-    s.add_argument("--epochs", type=int, default=RECIPE["epochs"])
-    s.add_argument("--batch", type=int, default=RECIPE["batch"])
     r = sub.add_parser("runs")
     r.add_argument("--family", required=True)
     r.add_argument("--variants", nargs="*", default=list(VARIANTS))
@@ -417,9 +492,7 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--no-nulls", action="store_true")
     sub.add_parser("relight")
     a = ap.parse_args(argv)
-    if a.cmd == "select":
-        select(a.family, a.epochs, a.batch)
-    elif a.cmd == "relight":
+    if a.cmd == "relight":
         relight()
     else:
         runs(a.family, a.variants, a.splits, a.seeds, not a.no_nulls)

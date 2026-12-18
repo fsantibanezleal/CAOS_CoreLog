@@ -3,14 +3,13 @@ forest), L-2 (the shipped browser nearest-centroid colour and texture baseline) 
 
 Features are computed once per variant (clean crops, the same crops under R-LIGHT, and the defect set) and cached in
 ``<data root>/corelog/ladder/features/``; every run then fits on its split's training side, chooses its hyperparameters
-on the validation block of DCID-512-35 fold 0 (``select``), and writes the same outputs and manifest as a fine-tuning
+on that split's own validation block (seed 0 over the grid, ``select_cell``), and writes the same outputs and manifest as a fine-tuning
 run (``train.py``), so the record reads every method alike. The "logits" are the decision values: the SVM's one-vs-rest
 decision function, the forest's log class frequencies, the nearest-centroid's negative squared distances (exactly the
 shipped classifier's softmax input), the logistic regression's decision function.
 
 Usage (precompute venv):
     python -m pipeline.ladder.classical features --variants DCID-512-7 DCID-512-35
-    python -m pipeline.ladder.classical select --method svm_rbf
     python -m pipeline.ladder.classical runs --method svm_rbf
 """
 from __future__ import annotations
@@ -261,44 +260,56 @@ def dirs() -> tuple[Path, Path, Path]:
     return training, outputs, outputs.parent / "features"
 
 
-def select(method: str) -> dict:
-    training, outputs, feat_dir = dirs()
-    variant, split, seed = T.SELECT_ON
-    v = Variant(training, feat_dir, variant, METHODS[method]["features"])
+def select_cell(method: str, v: "Variant", variant: str, split: str, outputs: Path) -> dict:
+    """Fit seed 0 at every grid point on this split and keep the best by validation macro-F1 (a cell run already fitted
+    with a grid point, before the per-split selection, is adopted as that point's run)."""
+    from pipeline.ladder.metrics import confusion, macro_f1
+    cell = T.run_name(method, variant, split, 0)
     scores = {}
     for k, params in enumerate(GRID[method]):
-        name = f"{method}__{variant}__{split}__s{seed}__grid{k}"
+        name = f"{cell}__grid{k}"
         if not (T.MANIFESTS / f"{name}.json").exists():
-            one_run(method, variant, split, seed, params, False, v.lay, v.feats, v.noise_n, v.noise_excluded,
-                    outputs, name, extra={"selection_run": True})
+            old = T.MANIFESTS / f"{cell}.json"
+            man = json.loads(old.read_text(encoding="utf-8")) if old.exists() else None
+            if man and not man.get("reused_from") and man["hyperparameters"] == params:
+                T._copy_run(cell, name, outputs, outputs, selection_run=True, adopted_from=cell)
+            else:
+                print(name, flush=True)
+                one_run(method, variant, split, 0, params, False, v.lay, v.feats, v.noise_n, v.noise_excluded,
+                        outputs, name, extra={"selection_run": True})
         z = np.load(outputs / f"{name}.npz")
-        from pipeline.ladder.metrics import confusion, macro_f1
         scores[k] = macro_f1(confusion(v.lay.label[z["val_idx"]], z["val_logits"].argmax(1), len(v.lay.classes)))
     best = max(scores, key=scores.get)
-    rec = {"family": method, "on": {"variant": variant, "split": split, "seed": seed},
-           "criterion": "macro-F1 on the validation block",
-           "grid": [{"params": GRID[method][k], "val_macro_f1": round(s, 6)} for k, s in scores.items()],
-           "params": GRID[method][best], "grid_run": best}
-    T.SELECTION.mkdir(parents=True, exist_ok=True)
-    (T.SELECTION / f"{method}.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
-    print(json.dumps(rec), flush=True)
-    return rec
+    entry = {"grid": [{"params": GRID[method][k], "val_macro_f1": round(sc, 6)} for k, sc in scores.items()],
+             "params": GRID[method][best], "grid_run": best, "seed": 0}
+    T.save_choice(method, variant, split, entry)
+    print(json.dumps({"method": method, "cell": f"{variant}/{split}", **entry}), flush=True)
+    return entry
 
 
 def runs(method: str, variants: list[str]) -> None:
     training, outputs, feat_dir = dirs()
-    sel = json.loads((T.SELECTION / f"{method}.json").read_text(encoding="utf-8"))
     seeds = T.SEEDS if METHODS[method]["seeded"] else (0,)
     for variant in variants:
         v = Variant(training, feat_dir, variant, METHODS[method]["features"])
-        jobs = [(s, sd, False) for s in T.SPLITS for sd in seeds] + [(s, 0, True) for s in T.SPLITS]
-        for split, seed, null in jobs:
-            name = T.run_name(method, variant, split, seed, null)
-            if (T.MANIFESTS / f"{name}.json").exists():
-                continue
-            print(name, flush=True)
-            one_run(method, variant, split, seed, sel["params"], null, v.lay, v.feats, v.noise_n, v.noise_excluded,
-                    outputs, name)
+        for split in T.SPLITS:
+            sel = select_cell(method, v, variant, split, outputs)
+            jobs = [(sd, False) for sd in seeds] + [(0, True)]
+            for seed, null in jobs:
+                name = T.run_name(method, variant, split, seed, null)
+                p = T.MANIFESTS / f"{name}.json"
+                if p.exists():
+                    if json.loads(p.read_text(encoding="utf-8"))["hyperparameters"] == sel["params"]:
+                        continue
+                    print(f"{name}: fitted with other parameters than the split's choice, run again", flush=True)
+                    T._drop_run(name, outputs, outputs)
+                if seed == 0 and not null:
+                    src = f"{T.run_name(method, variant, split, 0)}__grid{sel['grid_run']}"
+                    T._copy_run(src, name, outputs, outputs, selection_run=False, reused_from=src)
+                    continue
+                print(name, flush=True)
+                one_run(method, variant, split, seed, sel["params"], null, v.lay, v.feats, v.noise_n,
+                        v.noise_excluded, outputs, name)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -308,8 +319,6 @@ def main(argv: list[str] | None = None) -> None:
     f.add_argument("--variants", nargs="*", default=list(T.VARIANTS))
     f.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 8))
     f.add_argument("--dino", action="store_true", help="also the frozen DINOv2 features (GPU)")
-    s = sub.add_parser("select")
-    s.add_argument("--method", required=True, choices=list(METHODS))
     r = sub.add_parser("runs")
     r.add_argument("--method", required=True, choices=list(METHODS))
     r.add_argument("--variants", nargs="*", default=list(T.VARIANTS))
@@ -320,8 +329,6 @@ def main(argv: list[str] | None = None) -> None:
             hand_features(training, feat_dir, v, a.workers)
             if a.dino:
                 dino_features(training, feat_dir, v)
-    elif a.cmd == "select":
-        select(a.method)
     else:
         runs(a.method, a.variants)
 

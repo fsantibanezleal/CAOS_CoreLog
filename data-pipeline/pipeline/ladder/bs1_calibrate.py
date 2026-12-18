@@ -32,6 +32,7 @@ from pathlib import Path
 import numpy as np
 
 from pipeline.ladder import split as S
+from pipeline.ladder import train as T
 from pipeline.ladder.cache import SIZE, cache_paths
 from pipeline.ladder.cache import load as load_cache
 
@@ -121,15 +122,19 @@ def calibrate(training: Path, out: Path, fold: int, workers: int) -> dict:
     _, nmem = load_cache(training, NOISE)
     pos = {c: k for k, c in enumerate(lay.classes)}
     n_lab = np.array([pos[m.split("/")[3]] for m in nmem])
-    n_tr = np.flatnonzero(np.array([m.split("/")[2] == "train" for m in nmem]))
+    # the published training side, without the defect images whose bytes equal a base image (they are clean crops)
+    dup = T.defect_duplicates(VARIANT, nmem)
+    n_tr = np.flatnonzero(np.array([m.split("/")[2] == "train" for m in nmem]) & ~dup)
     defect = measure(training, NOISE, n_tr, np.array([dark_by_class[int(c)] for c in n_lab[n_tr]]), workers)
     rec = {"variant": VARIANT, "fold": fold, "fields": FIELDS, "classes": lay.classes,
            "defect_share": round(len(n_tr) / (len(n_tr) + len(tr)), 6),
+           "defect_duplicates_excluded": int(dup.sum()),
            "clean": {c: clean[lay.label[tr] == k].round(4).tolist() for k, c in enumerate(lay.classes)},
            "defect": {c: defect[n_lab[n_tr] == k].round(4).tolist() for k, c in enumerate(lay.classes)},
            "dark_threshold": {lay.classes[k]: round(v, 3) for k, v in dark_by_class.items()},
            "source": {"clean": f"the training side of block-{fold} of {VARIANT}",
-                      "defect": f"the published training side of {NOISE} (its test side is where H1b is scored)"}}
+                      "defect": f"the published training side of {NOISE} without its {int(dup.sum())} images byte-identical "
+                                f"to a base image (its test side is where H1b is scored)"}}
     out.mkdir(parents=True, exist_ok=True)
     (out / f"calibration-{fold}.json").write_text(json.dumps(rec), encoding="utf-8")
     return rec

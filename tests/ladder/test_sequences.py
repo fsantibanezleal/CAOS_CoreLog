@@ -11,15 +11,29 @@ def test_contact_metrics_on_a_planted_sequence():
     truth = np.array([0] * 10 + [1] * 10 + [2] * 10)          # contacts at 10 and 20
     seq = Q.Sequence(np.arange(30), truth, np.array([10, 20]))
     exact = Q.score(seq, truth)
-    assert exact == {"contact_error": 0.0, "false_contacts_per_100": 0.0, "interval_f1": 1.0, "accuracy": 1.0}
+    assert exact == {"contact_error": 0.0, "contact_distance": 0.0, "false_contacts_per_100": 0.0, "interval_f1": 1.0,
+                     "accuracy": 1.0}
     shifted = np.array([0] * 12 + [1] * 10 + [2] * 8)          # both contacts 2 late
     s = Q.score(seq, shifted)
     assert s["contact_error"] == 2.0 and s["false_contacts_per_100"] == 0.0 and s["interval_f1"] == 1.0
+    assert s["contact_distance"] == 2.0                        # (2 + 2 + 2 + 2) / (2 + 2)
     noisy = truth.copy()
     noisy[5] = 2                                               # one stray crop: two false contacts, one extra interval
     s = Q.score(seq, noisy)
     assert s["false_contacts_per_100"] == pytest.approx(100 * 2 / 30, abs=1e-4)
+    # the one-sided error does not see the stray contacts; the two-sided distance does: (0 + 0 + 5 + 4 + 0 + 0) / 6
+    assert s["contact_error"] == 0.0 and s["contact_distance"] == pytest.approx(1.5)
     assert s["interval_f1"] == pytest.approx(2 * (3 / 5) * 1.0 / (3 / 5 + 1.0), abs=1e-4)
+
+
+def test_contact_distance_edges():
+    assert Q.contact_distance(np.array([], dtype=int), np.array([], dtype=int), 60) == 0.0
+    assert Q.contact_distance(np.array([30]), np.array([], dtype=int), 60) == 60
+    assert Q.contact_distance(np.array([], dtype=int), np.array([30]), 60) == 60
+    # a path that flickers at every window has a small one-sided error and a large two-sided distance
+    flicker = np.arange(1, 60)
+    assert Q.contact_error(np.array([30]), flicker, 60) == 0.0
+    assert Q.contact_distance(np.array([30]), flicker, 60) > 10
 
 
 def test_majority_and_viterbi_remove_a_stray_crop_and_keep_the_contact():

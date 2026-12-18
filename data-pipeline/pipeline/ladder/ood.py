@@ -142,7 +142,7 @@ def heldout(family: str) -> None:
     """Train the five held-out-lithology networks (DCID-512-35, fold 0, seed 0) and keep their outputs."""
     import torch
     training, outputs, _ = T.roots()
-    sel = json.loads((T.SELECTION / f"{family}.json").read_text(encoding="utf-8"))
+    sel = T.chosen(family, "DCID-512-35", "block-0")      # the rate chosen on this split's own validation block
     data = T.Data(training, "DCID-512-35")
     OOD_RUNS.mkdir(parents=True, exist_ok=True)
     for g, held in enumerate(groups(data.lay.classes)):
@@ -219,7 +219,7 @@ def score(family: str) -> dict:
             fam["non_core"].append({"network": name, **r})
             del net
             torch.cuda.empty_cache()
-    out = {"backbone": family, "scores": {"mahalanobis": "Lee et al. 2018, arXiv:1807.03888, tied covariance",
+    out = {"schema": "corelog.ood/v1", "backbone": family, "scores": {"mahalanobis": "Lee et al. 2018, arXiv:1807.03888, tied covariance",
                                           "energy": "Liu et al. 2020, arXiv:2010.03759, T = 1",
                                           "knn": f"Sun et al. 2022, arXiv:2204.06507, k = {K_NN}"},
            "non_core_source": DTD_NOTE, "families": {}}

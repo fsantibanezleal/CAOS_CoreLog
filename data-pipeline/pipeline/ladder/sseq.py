@@ -65,6 +65,9 @@ def render(procs: int = 6) -> tuple[np.ndarray, dict, dict]:
     d.mkdir(parents=True, exist_ok=True)
     out, plan_p, truth_p = d / "strips.u8", d / "plan.json", d / "truth.json"
     p = plan()
+    cv = FRONTEND / "src" / "cv"
+    p["generator_sha256"] = T.source_hash(Path(__file__).parent.parent / "science" / "gen_holes.mjs", cv / "tray.ts",
+                                          cv / "rng.ts", cv / "textures.ts", cv / "types.ts")
     n_strips = sum(h["trays"] * h["channels"] for h in p["holes"])
     if not (out.exists() and truth_p.exists() and plan_p.exists()
             and json.loads(plan_p.read_text(encoding="utf-8")) == p):
@@ -134,19 +137,21 @@ def embed(family: str, view: WindowView) -> np.ndarray:
 
     from pipeline.ladder import models
     d = directory()
-    cache = d / f"features-{family}.npy"
-    if cache.exists():
-        f = np.load(cache)
-        if len(f) == len(view):
-            return f
+    cache, key_p = d / f"features-{family}.npy", d / f"features-{family}.json"
     _, _, weights = T.roots()
     variant, split = LADDER_SPLIT
-    sd = torch.load(weights / f"{T.run_name(family, variant, split, 0)}.pt", map_location="cuda")
+    w_p = weights / f"{T.run_name(family, variant, split, 0)}.pt"
+    # the features are current only for these weights and these strips (review F11)
+    key = {"weights_sha256": T.source_hash(w_p), "plan_sha256": T.source_hash(d / "plan.json"), "windows": len(view)}
+    if cache.exists() and key_p.exists() and json.loads(key_p.read_text(encoding="utf-8")) == key:
+        return np.load(cache)
+    sd = torch.load(w_p, map_location="cuda")
     n_c = sd["head.weight"].shape[0]
     net = models.build(family, n_c).cuda().to(memory_format=torch.channels_last)
     net.load_state_dict(sd)
     _, f = T.infer(net, view, np.arange(len(view)), batch=128)
     np.save(cache, f)
+    key_p.write_text(json.dumps(key), encoding="utf-8")
     del net
     torch.cuda.empty_cache()
     return f
