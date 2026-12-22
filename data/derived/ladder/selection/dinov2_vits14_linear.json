@@ -1,0 +1,330 @@
+{
+ "cells": {
+  "DCID-512-35/block-0": {
+   "grid": [
+    {
+     "params": {
+      "C": 0.1
+     },
+     "val_macro_f1": 0.969577
+    },
+    {
+     "params": {
+      "C": 1.0
+     },
+     "val_macro_f1": 0.967939
+    },
+    {
+     "params": {
+      "C": 10.0
+     },
+     "val_macro_f1": 0.966735
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "C": 0.1
+   },
+   "seed": 0
+  },
+  "DCID-512-35/block-1": {
+   "grid": [
+    {
+     "params": {
+      "C": 0.1
+     },
+     "val_macro_f1": 0.977966
+    },
+    {
+     "params": {
+      "C": 1.0
+     },
+     "val_macro_f1": 0.97456
+    },
+    {
+     "params": {
+      "C": 10.0
+     },
+     "val_macro_f1": 0.969848
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "C": 0.1
+   },
+   "seed": 0
+  },
+  "DCID-512-35/block-2": {
+   "grid": [
+    {
+     "params": {
+      "C": 0.1
+     },
+     "val_macro_f1": 0.981188
+    },
+    {
+     "params": {
+      "C": 1.0
+     },
+     "val_macro_f1": 0.983143
+    },
+    {
+     "params": {
+      "C": 10.0
+     },
+     "val_macro_f1": 0.978254
+    }
+   ],
+   "grid_run": 1,
+   "params": {
+    "C": 1.0
+   },
+   "seed": 0
+  },
+  "DCID-512-35/block-3": {
+   "grid": [
+    {
+     "params": {
+      "C": 0.1
+     },
+     "val_macro_f1": 0.981913
+    },
+    {
+     "params": {
+      "C": 1.0
+     },
+     "val_macro_f1": 0.978581
+    },
+    {
+     "params": {
+      "C": 10.0
+     },
+     "val_macro_f1": 0.979087
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "C": 0.1
+   },
+   "seed": 0
+  },
+  "DCID-512-35/block-4": {
+   "grid": [
+    {
+     "params": {
+      "C": 0.1
+     },
+     "val_macro_f1": 0.980213
+    },
+    {
+     "params": {
+      "C": 1.0
+     },
+     "val_macro_f1": 0.975258
+    },
+    {
+     "params": {
+      "C": 10.0
+     },
+     "val_macro_f1": 0.970691
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "C": 0.1
+   },
+   "seed": 0
+  },
+  "DCID-512-35/published": {
+   "grid": [
+    {
+     "params": {
+      "C": 0.1
+     },
+     "val_macro_f1": 0.974
+    },
+    {
+     "params": {
+      "C": 1.0
+     },
+     "val_macro_f1": 0.970626
+    },
+    {
+     "params": {
+      "C": 10.0
+     },
+     "val_macro_f1": 0.969992
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "C": 0.1
+   },
+   "seed": 0
+  },
+  "DCID-512-7/block-0": {
+   "grid": [
+    {
+     "params": {
+      "C": 0.1
+     },
+     "val_macro_f1": 0.985253
+    },
+    {
+     "params": {
+      "C": 1.0
+     },
+     "val_macro_f1": 0.981415
+    },
+    {
+     "params": {
+      "C": 10.0
+     },
+     "val_macro_f1": 0.977135
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "C": 0.1
+   },
+   "seed": 0
+  },
+  "DCID-512-7/block-1": {
+   "grid": [
+    {
+     "params": {
+      "C": 0.1
+     },
+     "val_macro_f1": 0.993753
+    },
+    {
+     "params": {
+      "C": 1.0
+     },
+     "val_macro_f1": 0.990617
+    },
+    {
+     "params": {
+      "C": 10.0
+     },
+     "val_macro_f1": 0.990624
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "C": 0.1
+   },
+   "seed": 0
+  },
+  "DCID-512-7/block-2": {
+   "grid": [
+    {
+     "params": {
+      "C": 0.1
+     },
+     "val_macro_f1": 0.991949
+    },
+    {
+     "params": {
+      "C": 1.0
+     },
+     "val_macro_f1": 0.990159
+    },
+    {
+     "params": {
+      "C": 10.0
+     },
+     "val_macro_f1": 0.991945
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "C": 0.1
+   },
+   "seed": 0
+  },
+  "DCID-512-7/block-3": {
+   "grid": [
+    {
+     "params": {
+      "C": 0.1
+     },
+     "val_macro_f1": 0.985663
+    },
+    {
+     "params": {
+      "C": 1.0
+     },
+     "val_macro_f1": 0.985222
+    },
+    {
+     "params": {
+      "C": 10.0
+     },
+     "val_macro_f1": 0.986154
+    }
+   ],
+   "grid_run": 2,
+   "params": {
+    "C": 10.0
+   },
+   "seed": 0
+  },
+  "DCID-512-7/block-4": {
+   "grid": [
+    {
+     "params": {
+      "C": 0.1
+     },
+     "val_macro_f1": 0.994937
+    },
+    {
+     "params": {
+      "C": 1.0
+     },
+     "val_macro_f1": 0.993672
+    },
+    {
+     "params": {
+      "C": 10.0
+     },
+     "val_macro_f1": 0.993672
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "C": 0.1
+   },
+   "seed": 0
+  },
+  "DCID-512-7/published": {
+   "grid": [
+    {
+     "params": {
+      "C": 0.1
+     },
+     "val_macro_f1": 0.950023
+    },
+    {
+     "params": {
+      "C": 1.0
+     },
+     "val_macro_f1": 0.940659
+    },
+    {
+     "params": {
+      "C": 10.0
+     },
+     "val_macro_f1": 0.940038
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "C": 0.1
+   },
+   "seed": 0
+  }
+ },
+ "criterion": "macro-F1 on the split's own validation block, seed 0",
+ "family": "dinov2_vits14_linear"
+}

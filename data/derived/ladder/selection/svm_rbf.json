@@ -1,0 +1,882 @@
+{
+ "cells": {
+  "DCID-512-35/block-0": {
+   "grid": [
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.931738
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.933162
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.929847
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.940769
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.93623
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.9333
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.939606
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.9381
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.933365
+    }
+   ],
+   "grid_run": 3,
+   "params": {
+    "C": 10.0,
+    "gamma_scale": 0.3
+   },
+   "seed": 0
+  },
+  "DCID-512-35/block-1": {
+   "grid": [
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.925309
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.933389
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.922547
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.937769
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.936075
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.931841
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.937505
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.933778
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.93218
+    }
+   ],
+   "grid_run": 3,
+   "params": {
+    "C": 10.0,
+    "gamma_scale": 0.3
+   },
+   "seed": 0
+  },
+  "DCID-512-35/block-2": {
+   "grid": [
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.960947
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.970954
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.968607
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.97492
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.976451
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.977013
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.98087
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.981371
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.976506
+    }
+   ],
+   "grid_run": 7,
+   "params": {
+    "C": 100.0,
+    "gamma_scale": 1.0
+   },
+   "seed": 0
+  },
+  "DCID-512-35/block-3": {
+   "grid": [
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.961707
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.966286
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.961857
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.971721
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.977004
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.965693
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.976024
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.973607
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.965249
+    }
+   ],
+   "grid_run": 4,
+   "params": {
+    "C": 10.0,
+    "gamma_scale": 1.0
+   },
+   "seed": 0
+  },
+  "DCID-512-35/block-4": {
+   "grid": [
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.943028
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.951252
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.951001
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.965508
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.965656
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.958024
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.967269
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.965254
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.955816
+    }
+   ],
+   "grid_run": 6,
+   "params": {
+    "C": 100.0,
+    "gamma_scale": 0.3
+   },
+   "seed": 0
+  },
+  "DCID-512-35/published": {
+   "grid": [
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.943316
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.953078
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.945455
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.960282
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.957452
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.95093
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.960808
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.958473
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.952081
+    }
+   ],
+   "grid_run": 6,
+   "params": {
+    "C": 100.0,
+    "gamma_scale": 0.3
+   },
+   "seed": 0
+  },
+  "DCID-512-7/block-0": {
+   "grid": [
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.992017
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.99118
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.992864
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.990345
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.994542
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.994118
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.992446
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.992863
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.99328
+    }
+   ],
+   "grid_run": 4,
+   "params": {
+    "C": 10.0,
+    "gamma_scale": 1.0
+   },
+   "seed": 0
+  },
+  "DCID-512-7/block-1": {
+   "grid": [
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.982081
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.987016
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.98168
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.987019
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.991065
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.98304
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.992405
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.989276
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.98304
+    }
+   ],
+   "grid_run": 6,
+   "params": {
+    "C": 100.0,
+    "gamma_scale": 0.3
+   },
+   "seed": 0
+  },
+  "DCID-512-7/block-2": {
+   "grid": [
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.986946
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.991465
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.994621
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.991933
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.994185
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.995526
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.99284
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.994193
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.995526
+    }
+   ],
+   "grid_run": 5,
+   "params": {
+    "C": 10.0,
+    "gamma_scale": 3.0
+   },
+   "seed": 0
+  },
+  "DCID-512-7/block-3": {
+   "grid": [
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.989277
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.987428
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.983399
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.988825
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.991484
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.98475
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.991941
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.990593
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.984304
+    }
+   ],
+   "grid_run": 6,
+   "params": {
+    "C": 100.0,
+    "gamma_scale": 0.3
+   },
+   "seed": 0
+  },
+  "DCID-512-7/block-4": {
+   "grid": [
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.990313
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.98947
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.988204
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.990312
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.988628
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.988203
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.988219
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.989048
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.988626
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "C": 1.0,
+    "gamma_scale": 0.3
+   },
+   "seed": 0
+  },
+  "DCID-512-7/published": {
+   "grid": [
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.918425
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.92792
+    },
+    {
+     "params": {
+      "C": 1.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.935635
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.907404
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.920535
+    },
+    {
+     "params": {
+      "C": 10.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.929966
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 0.3
+     },
+     "val_macro_f1": 0.907684
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 1.0
+     },
+     "val_macro_f1": 0.926976
+    },
+    {
+     "params": {
+      "C": 100.0,
+      "gamma_scale": 3.0
+     },
+     "val_macro_f1": 0.92989
+    }
+   ],
+   "grid_run": 2,
+   "params": {
+    "C": 1.0,
+    "gamma_scale": 3.0
+   },
+   "seed": 0
+  }
+ },
+ "criterion": "macro-F1 on the split's own validation block, seed 0",
+ "family": "svm_rbf"
+}

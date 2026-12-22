@@ -1,0 +1,138 @@
+{
+ "cells": {
+  "DCID-512-35/block-0": {
+   "grid": [
+    {
+     "params": {},
+     "val_macro_f1": 0.69348
+    }
+   ],
+   "grid_run": 0,
+   "params": {},
+   "seed": 0
+  },
+  "DCID-512-35/block-1": {
+   "grid": [
+    {
+     "params": {},
+     "val_macro_f1": 0.703448
+    }
+   ],
+   "grid_run": 0,
+   "params": {},
+   "seed": 0
+  },
+  "DCID-512-35/block-2": {
+   "grid": [
+    {
+     "params": {},
+     "val_macro_f1": 0.651889
+    }
+   ],
+   "grid_run": 0,
+   "params": {},
+   "seed": 0
+  },
+  "DCID-512-35/block-3": {
+   "grid": [
+    {
+     "params": {},
+     "val_macro_f1": 0.666552
+    }
+   ],
+   "grid_run": 0,
+   "params": {},
+   "seed": 0
+  },
+  "DCID-512-35/block-4": {
+   "grid": [
+    {
+     "params": {},
+     "val_macro_f1": 0.672345
+    }
+   ],
+   "grid_run": 0,
+   "params": {},
+   "seed": 0
+  },
+  "DCID-512-35/published": {
+   "grid": [
+    {
+     "params": {},
+     "val_macro_f1": 0.664387
+    }
+   ],
+   "grid_run": 0,
+   "params": {},
+   "seed": 0
+  },
+  "DCID-512-7/block-0": {
+   "grid": [
+    {
+     "params": {},
+     "val_macro_f1": 0.680862
+    }
+   ],
+   "grid_run": 0,
+   "params": {},
+   "seed": 0
+  },
+  "DCID-512-7/block-1": {
+   "grid": [
+    {
+     "params": {},
+     "val_macro_f1": 0.715672
+    }
+   ],
+   "grid_run": 0,
+   "params": {},
+   "seed": 0
+  },
+  "DCID-512-7/block-2": {
+   "grid": [
+    {
+     "params": {},
+     "val_macro_f1": 0.750133
+    }
+   ],
+   "grid_run": 0,
+   "params": {},
+   "seed": 0
+  },
+  "DCID-512-7/block-3": {
+   "grid": [
+    {
+     "params": {},
+     "val_macro_f1": 0.714528
+    }
+   ],
+   "grid_run": 0,
+   "params": {},
+   "seed": 0
+  },
+  "DCID-512-7/block-4": {
+   "grid": [
+    {
+     "params": {},
+     "val_macro_f1": 0.811436
+    }
+   ],
+   "grid_run": 0,
+   "params": {},
+   "seed": 0
+  },
+  "DCID-512-7/published": {
+   "grid": [
+    {
+     "params": {},
+     "val_macro_f1": 0.717318
+    }
+   ],
+   "grid_run": 0,
+   "params": {},
+   "seed": 0
+  }
+ },
+ "criterion": "macro-F1 on the split's own validation block, seed 0",
+ "family": "nearest_centroid"
+}

@@ -1,0 +1,102 @@
+{
+ "schema": "corelog.train-manifest/v1",
+ "run": "svm_rbf__DCID-512-7__published__s0__grid0",
+ "method": "svm_rbf",
+ "ladder_id": "L-1",
+ "method_name": "Colour, GLCM and LBP features with an RBF SVM",
+ "variant": "DCID-512-7",
+ "split": "published",
+ "seed": 0,
+ "null": false,
+ "classes": [
+  "1.Red sandstone",
+  "2.Light sandstone",
+  "3.Gray siltstone",
+  "4.Mudstone",
+  "5.Granite",
+  "6.Basalt",
+  "7.Marble"
+ ],
+ "counts_per_class": {
+  "train": [
+   3440,
+   3440,
+   3440,
+   3440,
+   3440,
+   3440,
+   3440
+  ],
+  "validation": [
+   400,
+   400,
+   400,
+   400,
+   400,
+   400,
+   400
+  ],
+  "test": [
+   1000,
+   1000,
+   1000,
+   1000,
+   1000,
+   1000,
+   1000
+  ]
+ },
+ "excluded": {
+  "guard": 0,
+  "validation_guard": 1120
+ },
+ "subset_reason": "the validation block and its guard are taken from the training side (SDD Statistics: hyperparameters and the temperature are chosen on it only); the guard images of the block split are in neither side by construction",
+ "defect_set": {
+  "variant": "noise-512-7",
+  "n": 13996,
+  "excluded_byte_identical_to_base": 4
+ },
+ "light": {
+  "source": "Li et al. 2025, Petroleum Science 22:3207-3228, doi:10.1016/j.petsci.2025.04.013, section 5.2 and Fig. 20 (the Combination setting)",
+  "brightness": [
+   0.5,
+   1.5
+  ],
+  "contrast": [
+   0.5,
+   1.5
+  ],
+  "saturation": [
+   0.5,
+   1.5
+  ],
+  "hue": [
+   -0.1,
+   0.1
+  ],
+  "implementation": "torchvision.transforms.v2.functional adjust_brightness, adjust_contrast, adjust_saturation, adjust_hue, per image, in a random order, factors uniform in the ranges, drawn once per variant from seed 20250413, rounded to uint8 and cached (pipeline/ladder/light.py); every method reads the same images"
+ },
+ "preprocessing": {
+  "input": "224 px crops from crops224-<variant> (PIL bicubic from 512 px)",
+  "features": "per crop at 224 px: mean, standard deviation and skewness of R, G, B and of H, S, V (18); GLCM of the grey image quantised to 32 levels at distances 1, 2 and 4, averaged over 0, 45, 90 and 135 degrees: contrast, dissimilarity, homogeneity, energy, correlation, ASM (18); uniform LBP histograms, P=8 R=1 and P=16 R=2 (10 + 18); 64 features, standardised on the training side",
+  "augment": "none"
+ },
+ "hyperparameters": {
+  "C": 1.0,
+  "gamma_scale": 0.3
+ },
+ "software": {
+  "python": "3.12.15",
+  "scikit-learn": "1.10.0",
+  "numpy": "2.4.6"
+ },
+ "deterministic": true,
+ "wall_seconds": 14.5,
+ "train_seconds": null,
+ "peak_gpu_mb": 0.0,
+ "splits_sha256": "87019d6f1f5508d7bba830eb2e33d6f2578c7ec4c8c6da26b9cbe8bb79800771",
+ "weights_sha256": null,
+ "weights_saved": false,
+ "outputs": "<data root>/corelog/ladder/runs/svm_rbf__DCID-512-7__published__s0__grid0.npz",
+ "selection_run": true
+}

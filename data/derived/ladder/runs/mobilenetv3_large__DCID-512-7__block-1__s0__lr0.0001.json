@@ -1,0 +1,126 @@
+{
+ "schema": "corelog.train-manifest/v1",
+ "run": "mobilenetv3_large__DCID-512-7__block-1__s0__lr0.0001",
+ "method": "mobilenetv3_large",
+ "ladder_id": "L-6",
+ "method_name": "MobileNetV3-Large",
+ "variant": "DCID-512-7",
+ "split": "block-1",
+ "seed": 0,
+ "null": false,
+ "classes": [
+  "1.Red sandstone",
+  "2.Light sandstone",
+  "3.Gray siltstone",
+  "4.Mudstone",
+  "5.Granite",
+  "6.Basalt",
+  "7.Marble"
+ ],
+ "counts_per_class": {
+  "train": [
+   2680,
+   2676,
+   2676,
+   2678,
+   2680,
+   2675,
+   2679
+  ],
+  "validation": [
+   320,
+   320,
+   320,
+   320,
+   320,
+   319,
+   320
+  ],
+  "test": [
+   1000,
+   1000,
+   1000,
+   1000,
+   1000,
+   1000,
+   1000
+  ]
+ },
+ "excluded": {
+  "guard": 5617,
+  "validation_guard": 1400
+ },
+ "subset_reason": "the validation block and its guard are taken from the training side (SDD Statistics: hyperparameters and the temperature are chosen on it only); the guard images of the block split are in neither side by construction",
+ "defect_set": {
+  "variant": "noise-512-7",
+  "n": 13996,
+  "excluded_byte_identical_to_base": 4
+ },
+ "light": {
+  "source": "Li et al. 2025, Petroleum Science 22:3207-3228, doi:10.1016/j.petsci.2025.04.013, section 5.2 and Fig. 20 (the Combination setting)",
+  "brightness": [
+   0.5,
+   1.5
+  ],
+  "contrast": [
+   0.5,
+   1.5
+  ],
+  "saturation": [
+   0.5,
+   1.5
+  ],
+  "hue": [
+   -0.1,
+   0.1
+  ],
+  "implementation": "torchvision.transforms.v2.functional adjust_brightness, adjust_contrast, adjust_saturation, adjust_hue, per image, in a random order, factors uniform in the ranges, drawn once per variant from seed 20250413, rounded to uint8 and cached (pipeline/ladder/light.py); every method reads the same images",
+  "input": "cache"
+ },
+ "preprocessing": {
+  "input": "224 px crops from crops224-<variant> (PIL bicubic from 512 px), RGB in [0, 1], normalised with the ImageNet mean and std",
+  "augment": "per image: a random quarter-turn rotation, a horizontal flip with probability 0.5, and a crop of area U(0.5, 1) and aspect ratio log-U(3/4, 4/3) resized back to 224 px (one bilinear resample, reflected border)"
+ },
+ "hyperparameters": {
+  "epochs": 8,
+  "batch": 64,
+  "optimizer": "AdamW",
+  "weight_decay": 0.05,
+  "warmup_fraction": 0.05,
+  "schedule": "linear warmup then cosine to zero",
+  "precision": "bf16 autocast, channels_last",
+  "loss": "cross-entropy, no label smoothing",
+  "lr": 0.0001,
+  "weights": "timm mobilenetv3_large_100.ra_in1k"
+ },
+ "loss_curve": [
+  0.44614,
+  0.01378,
+  0.00721,
+  0.0059,
+  0.00262,
+  0.00361,
+  0.0042,
+  0.00173
+ ],
+ "software": {
+  "python": "3.12.15",
+  "torch": "2.6.0+cu124",
+  "torchvision": "0.21.0+cu124",
+  "timm": "1.0.32",
+  "peft": "0.22.0",
+  "numpy": "2.4.6",
+  "cuda": "12.4",
+  "cudnn": 90100,
+  "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+  "driver": "617.71"
+ },
+ "wall_seconds": 392.9,
+ "train_seconds": 362.5,
+ "peak_gpu_mb": 1529.0,
+ "splits_sha256": "87019d6f1f5508d7bba830eb2e33d6f2578c7ec4c8c6da26b9cbe8bb79800771",
+ "weights_sha256": "bfb7bfe40c06ad5688839b634f791ec7225d5d50d0ede35250bef58e7b2ba72b",
+ "weights_saved": true,
+ "outputs": "<data root>/corelog/ladder/runs/mobilenetv3_large__DCID-512-7__block-1__s0__lr0.0001.npz",
+ "selection_run": true
+}

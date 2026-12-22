@@ -1,0 +1,315 @@
+{
+ "cells": {
+  "DCID-512-35/block-0": {
+   "grid": [
+    {
+     "params": {
+      "max_features": "sqrt",
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.932614
+    },
+    {
+     "params": {
+      "max_features": 0.3,
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.934204
+    }
+   ],
+   "grid_run": 1,
+   "params": {
+    "max_features": 0.3,
+    "n_estimators": 500
+   },
+   "seed": 0
+  },
+  "DCID-512-35/block-1": {
+   "grid": [
+    {
+     "params": {
+      "max_features": "sqrt",
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.947618
+    },
+    {
+     "params": {
+      "max_features": 0.3,
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.95101
+    }
+   ],
+   "grid_run": 1,
+   "params": {
+    "max_features": 0.3,
+    "n_estimators": 500
+   },
+   "seed": 0
+  },
+  "DCID-512-35/block-2": {
+   "grid": [
+    {
+     "params": {
+      "max_features": "sqrt",
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.956161
+    },
+    {
+     "params": {
+      "max_features": 0.3,
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.958234
+    }
+   ],
+   "grid_run": 1,
+   "params": {
+    "max_features": 0.3,
+    "n_estimators": 500
+   },
+   "seed": 0
+  },
+  "DCID-512-35/block-3": {
+   "grid": [
+    {
+     "params": {
+      "max_features": "sqrt",
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.947351
+    },
+    {
+     "params": {
+      "max_features": 0.3,
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.954192
+    }
+   ],
+   "grid_run": 1,
+   "params": {
+    "max_features": 0.3,
+    "n_estimators": 500
+   },
+   "seed": 0
+  },
+  "DCID-512-35/block-4": {
+   "grid": [
+    {
+     "params": {
+      "max_features": "sqrt",
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.92763
+    },
+    {
+     "params": {
+      "max_features": 0.3,
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.934842
+    }
+   ],
+   "grid_run": 1,
+   "params": {
+    "max_features": 0.3,
+    "n_estimators": 500
+   },
+   "seed": 0
+  },
+  "DCID-512-35/published": {
+   "grid": [
+    {
+     "params": {
+      "max_features": "sqrt",
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.93941
+    },
+    {
+     "params": {
+      "max_features": 0.3,
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.944463
+    }
+   ],
+   "grid_run": 1,
+   "params": {
+    "max_features": 0.3,
+    "n_estimators": 500
+   },
+   "seed": 0
+  },
+  "DCID-512-7/block-0": {
+   "grid": [
+    {
+     "params": {
+      "max_features": "sqrt",
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.978668
+    },
+    {
+     "params": {
+      "max_features": 0.3,
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.973706
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "max_features": "sqrt",
+    "n_estimators": 500
+   },
+   "seed": 0
+  },
+  "DCID-512-7/block-1": {
+   "grid": [
+    {
+     "params": {
+      "max_features": "sqrt",
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.98195
+    },
+    {
+     "params": {
+      "max_features": 0.3,
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.9797
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "max_features": "sqrt",
+    "n_estimators": 500
+   },
+   "seed": 0
+  },
+  "DCID-512-7/block-2": {
+   "grid": [
+    {
+     "params": {
+      "max_features": "sqrt",
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.987896
+    },
+    {
+     "params": {
+      "max_features": 0.3,
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.986106
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "max_features": "sqrt",
+    "n_estimators": 500
+   },
+   "seed": 0
+  },
+  "DCID-512-7/block-3": {
+   "grid": [
+    {
+     "params": {
+      "max_features": "sqrt",
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.973145
+    },
+    {
+     "params": {
+      "max_features": 0.3,
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.965857
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "max_features": "sqrt",
+    "n_estimators": 500
+   },
+   "seed": 0
+  },
+  "DCID-512-7/block-4": {
+   "grid": [
+    {
+     "params": {
+      "max_features": "sqrt",
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.994102
+    },
+    {
+     "params": {
+      "max_features": 0.3,
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.992423
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "max_features": "sqrt",
+    "n_estimators": 500
+   },
+   "seed": 0
+  },
+  "DCID-512-7/published": {
+   "grid": [
+    {
+     "params": {
+      "max_features": "sqrt",
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.938815
+    },
+    {
+     "params": {
+      "max_features": 0.3,
+      "n_estimators": 500
+     },
+     "val_macro_f1": 0.96261
+    }
+   ],
+   "grid_run": 1,
+   "params": {
+    "max_features": 0.3,
+    "n_estimators": 500
+   },
+   "seed": 0
+  },
+  "V/block-0": {
+   "grid": [
+    {
+     "params": {
+      "n": 1
+     },
+     "val_macro_f1": 1.0
+    },
+    {
+     "params": {
+      "n": 2
+     },
+     "val_macro_f1": 1.0
+    }
+   ],
+   "grid_run": 0,
+   "params": {
+    "n": 1
+   },
+   "seed": 0
+  }
+ },
+ "criterion": "macro-F1 on the split's own validation block, seed 0",
+ "family": "random_forest"
+}

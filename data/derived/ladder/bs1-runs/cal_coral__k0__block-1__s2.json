@@ -1,0 +1,35 @@
+{
+ "schema": "corelog.bs1-run/v1",
+ "run": "cal_coral__k0__block-1__s2",
+ "arm": "cal_coral",
+ "k": 0,
+ "fold": 1,
+ "seed": 2,
+ "family": "mobilenetv3_large",
+ "variant": "DCID-512-7",
+ "lr": 0.001,
+ "pretrain": {
+  "weights": "pretrain-cal_coral-1-s2.pt",
+  "weights_sha256": "f834c1c730dfe5586be8722db6f4dfba62ef7f8955cc807d858a6d44af006c48",
+  "pretrain_seed": 102
+ },
+ "labelled_sha256": null,
+ "steps": 0,
+ "wall_seconds": 9.5,
+ "peak_gpu_mb": 1333.5,
+ "software": {
+  "python": "3.12.15",
+  "torch": "2.6.0+cu124",
+  "torchvision": "0.21.0+cu124",
+  "timm": "1.0.32",
+  "peft": "0.22.0",
+  "numpy": "2.4.6",
+  "cuda": "12.4",
+  "cudnn": 90100,
+  "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+  "driver": "617.71"
+ },
+ "outputs": "<data root>/corelog/bs1/cal_coral__k0__block-1__s2.npz",
+ "outputs_sha256": "eea17cdd226b11e270cdf94786b1c442d9e990b108f03ec35de1b9f63bd7c84b",
+ "written_at_run_time": true
+}
