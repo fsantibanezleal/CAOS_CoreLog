@@ -85,7 +85,7 @@ def _bs1(with_gap=True, with_h1b=True):
     curve["uncal"]["10"] = {**point, "macro_f1": _ci(0.5, None, None, 1)}          # one run: no interval
     drop = {"ladder_drop_minus_bs1_drop": 0.03, "lo": 0.01, "hi": 0.05, "resamples": 1000, "verdict": "supported"}
     rec = {"schema": "corelog.bs1/v1", "family": "mobilenetv3_large", "variant": V7, "folds": [0], "seeds": [0],
-           "pretrain": {}, "finetune": {}, "per_class": 2000, "uncal": {}, "curve": curve,
+           "pretrain": {}, "finetune": {}, "per_class": 2000, "uncal": bs1.uncal_record(), "curve": curve,
            "macro_f1_gain_over_imagenet": {a: {k: gain for k in KS} for a in ARMS[1:]},
            "ablation": {n: {k: gain for k in ("0",) + KS} for n in ("cal_coral_minus_uncal_coral", "cal_coral_minus_cal",
                                                                      "cal_minus_uncal")},

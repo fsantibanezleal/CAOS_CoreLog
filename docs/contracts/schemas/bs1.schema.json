@@ -184,7 +184,27 @@
       "minimum": 1
     },
     "uncal": {
-      "type": "object"
+      "type": "object",
+      "required": [
+        "colour",
+        "ranges"
+      ],
+      "properties": {
+        "ranges": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "number",
+              "array"
+            ],
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      }
     },
     "curve": {
       "type": "object",

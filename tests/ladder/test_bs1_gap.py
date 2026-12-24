@@ -227,3 +227,16 @@ def test_the_schema_refuses_a_malformed_feature_gap(analysing):
     rec["feature_gap"] = {"per_arm": {}}
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(rec, schema("bs1.schema.json"))
+
+
+def test_the_uncalibrated_ranges_are_numbers():
+    """The record states the uncalibrated ranges as numbers: the Python text of the constant (`np.float64(...)`) is no contract."""
+    jsonschema = pytest.importorskip("jsonschema")
+    rule = schema("bs1.schema.json")["properties"]["uncal"]
+    rec = json.loads(json.dumps(bs1.uncal_record()))
+    jsonschema.validate(rec, rule)
+    assert set(rec["ranges"]) == set(bs1.UNCAL_RANGES)
+    assert rec["ranges"]["sharpness_log"] == pytest.approx([np.log(0.2), np.log(6.0)])
+    assert rec["ranges"]["colour"] == 40 and rec["ranges"]["marks_p"] == 0.3
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({**rec, "ranges": str(bs1.UNCAL_RANGES)}, rule)

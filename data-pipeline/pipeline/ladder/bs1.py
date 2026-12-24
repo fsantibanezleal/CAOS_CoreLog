@@ -78,6 +78,12 @@ FAMILIES = {"1.Red sandstone": "bedded", "2.Light sandstone": "bedded", "3.Gray 
             "4.Mudstone": "massive", "5.Granite": "granular", "6.Basalt": "vesicular", "7.Marble": "veined"}
 
 
+def uncal_record() -> dict:
+    """The uncalibrated arm's settings as the record states them: plain numbers, an interval as [low, high]."""
+    ranges = {k: [float(x) for x in v] if isinstance(v, tuple) else float(v) for k, v in UNCAL_RANGES.items()}
+    return {"colour": UNCAL, "ranges": ranges}
+
+
 def dirs() -> tuple[Path, Path, Path]:
     training, outputs, weights = T.roots()
     return training / "bs1", outputs.parent.parent / "bs1", weights.parent / "bs1"
@@ -568,8 +574,7 @@ def analyse(folds: list[int], seeds: list[int], ladder_best: str | None) -> dict
         ablation[f"{arm}_minus_{ref}"] = {str(k): d for k in LABELS
                                          for d in [boot_f1_diff(arm, ref, k, folds, seeds, lay, n_c, load)] if d}
     rec = {"schema": "corelog.bs1/v1", "family": FAMILY, "variant": VARIANT, "folds": folds, "seeds": seeds,
-           "pretrain": PRETRAIN, "finetune": FINETUNE, "per_class": PER_CLASS, "uncal": {"colour": UNCAL,
-                                                                                       "ranges": str(UNCAL_RANGES)},
+           "pretrain": PRETRAIN, "finetune": FINETUNE, "per_class": PER_CLASS, "uncal": uncal_record(),
            "curve": curve, "macro_f1_gain_over_imagenet": tests, "ablation": ablation,
            "h1a": {"verdict": "supported" if h1a else "refuted", "label_counts_with_a_gain": h1a,
                    "rule": "refuted if no label count of at most 100 per class shows a macro-F1 gain over the ImageNet "
