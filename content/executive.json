@@ -1,0 +1,918 @@
+{
+  "title": {
+    "en": "Logging drill core: the rock record behind every resource model",
+    "es": "El logueo de testigos de sondaje: el registro de roca detrás de cada modelo de recursos"
+  },
+  "key_statement": {
+    "en": "Drilling grows faster than spending, but the description of each metre of core is still made by eye, tray by tray, and varies between loggers. The way forward is a measured, auditable log with its uncertainty stated.",
+    "es": "La perforación crece más rápido que el gasto, pero la descripción de cada metro de testigo se sigue haciendo a ojo, caja por caja, y varía entre geólogos. El camino es un logueo medido y auditable, con su incertidumbre declarada."
+  },
+  "headline_figures": [
+    {
+      "heading": {
+        "en": "Metres drilled in Australia in 2025",
+        "es": "Metros perforados en Australia en 2025"
+      },
+      "value": {
+        "en": "10,659,000",
+        "es": "10.659.000"
+      },
+      "unit": {
+        "en": "metres, up 11.4 percent on 2024",
+        "es": "metros, un 11,4 por ciento más que en 2024"
+      },
+      "source": "ga-amer2025"
+    },
+    {
+      "heading": {
+        "en": "Share of in-mine exploration in the Chilean budget, 2025",
+        "es": "Parte de la exploración en mina en el presupuesto chileno, 2025"
+      },
+      "value": {
+        "en": "51.4",
+        "es": "51,4"
+      },
+      "unit": {
+        "en": "percent of a budget of 874.7 million United States dollars",
+        "es": "por ciento de un presupuesto de 874,7 millones de dólares estadounidenses"
+      },
+      "source": "cochilco-2025"
+    },
+    {
+      "heading": {
+        "en": "Estimation wireframes built on grade cut-offs alone",
+        "es": "Envolventes de estimación construidas solo con leyes de corte"
+      },
+      "value": {
+        "en": "95",
+        "es": "95"
+      },
+      "unit": {
+        "en": "percent of wireframes, in a review of maiden resource estimates",
+        "es": "por ciento de las envolventes, en una revisión de estimaciones iniciales de recursos"
+      },
+      "source": "sterk-2019"
+    }
+  ],
+  "pain": {
+    "key_message": {
+      "en": "Every resource model rests on a description of the rock that is slow to make, differs between people and is rarely recorded as measurable data.",
+      "es": "Todo modelo de recursos se apoya en una descripción de la roca que es lenta de hacer, difiere entre personas y rara vez queda como dato medible."
+    },
+    "paragraphs": [
+      {
+        "en": "Core logging is the record of what the drill found: rock type, alteration, texture and the depths where one unit gives way to the next. Geologists make it by looking at each tray, which is slow and demands experience.",
+        "es": "El logueo de testigos es el registro de lo que encontró la perforación: tipo de roca, alteración, textura y las profundidades donde una unidad da paso a la siguiente. Los geólogos lo hacen mirando cada caja, lo que es lento y exige experiencia."
+      },
+      {
+        "en": "Drilling in Australia rose 11.4 percent in 2025 while spending rose 0.2 percent, so each geologist faces more metres. The record then feeds the geological domains of the resource model, where errors reach tonnes and grade.",
+        "es": "La perforación en Australia subió 11,4 por ciento en 2025 mientras el gasto subió 0,2 por ciento, así que cada geólogo enfrenta más metros. El registro alimenta luego los dominios geológicos del modelo de recursos, donde los errores llegan a toneladas y ley."
+      }
+    ],
+    "bearers": [
+      {
+        "who": {
+          "en": "Logging geologists",
+          "es": "Geólogos de logueo"
+        },
+        "cost": {
+          "en": "Hours at the core tray for every metre drilled, with little time left to review.",
+          "es": "Horas frente a la caja de testigos por cada metro perforado, con poco tiempo para revisar."
+        },
+        "measure": {
+          "en": "Metres logged per shift and the share of holes logged late.",
+          "es": "Metros logueados por turno y la parte de los sondajes logueados con atraso."
+        }
+      },
+      {
+        "who": {
+          "en": "Resource modellers",
+          "es": "Modeladores de recursos"
+        },
+        "cost": {
+          "en": "Domains built on uneven descriptions, with negative effects on the quality of the final estimate.",
+          "es": "Dominios construidos sobre descripciones desiguales, con efectos negativos en la calidad de la estimación final."
+        },
+        "measure": {
+          "en": "Reconciliation of the model against production and the share of domains defined by geology.",
+          "es": "Conciliación del modelo con la producción y la parte de los dominios definidos por geología."
+        }
+      },
+      {
+        "who": {
+          "en": "Mine planners and process engineers",
+          "es": "Planificadores mina e ingenieros de proceso"
+        },
+        "cost": {
+          "en": "Plans and plant forecasts that inherit the model's rock-type errors.",
+          "es": "Planes y pronósticos de planta que heredan los errores de tipo de roca del modelo."
+        },
+        "measure": {
+          "en": "Variance between planned and actual ore tonnes and quality by rock type.",
+          "es": "Varianza entre toneladas y calidad de mineral planificadas y reales por tipo de roca."
+        }
+      },
+      {
+        "who": {
+          "en": "Companies that report and the investors who rely on them",
+          "es": "Empresas que reportan e inversionistas que confían en ellas"
+        },
+        "cost": {
+          "en": "Reported resources whose logging basis is hard to audit.",
+          "es": "Recursos informados cuya base de logueo es difícil de auditar."
+        },
+        "measure": {
+          "en": "Whether public reports show the level of logging detail the reporting code asks for.",
+          "es": "Si los informes públicos muestran el nivel de detalle de logueo que pide el código de reporte."
+        }
+      }
+    ],
+    "figures": [
+      {
+        "heading": {
+          "en": "Metres drilled in Australia, 2025",
+          "es": "Metros perforados en Australia, 2025"
+        },
+        "value": {
+          "en": "10,659,000",
+          "es": "10.659.000"
+        },
+        "unit": {
+          "en": "metres, up 11.4 percent",
+          "es": "metros, un 11,4 por ciento más"
+        },
+        "source": "ga-amer2025"
+      },
+      {
+        "heading": {
+          "en": "Estimation wireframes built on grade cut-offs alone",
+          "es": "Envolventes de estimación construidas solo con leyes de corte"
+        },
+        "value": {
+          "en": "95",
+          "es": "95"
+        },
+        "unit": {
+          "en": "percent of wireframes, in a review of maiden resource estimates",
+          "es": "por ciento de las envolventes, en una revisión de estimaciones iniciales de recursos"
+        },
+        "source": "sterk-2019"
+      },
+      {
+        "heading": {
+          "en": "Hyperspectral scanning of core, preparation to data delivery",
+          "es": "Escaneo hiperespectral de testigos, de la preparación a la entrega de datos"
+        },
+        "value": {
+          "en": "22.50",
+          "es": "22,50"
+        },
+        "unit": {
+          "en": "Australian dollars per metre, plus 100 per hole, before tax, to 30 June 2026",
+          "es": "dólares australianos por metro, más 100 por sondaje, antes de impuestos, hasta el 30 de junio de 2026"
+        },
+        "source": "sa-hylogger-fees"
+      }
+    ],
+    "causes": [
+      {
+        "cause": {
+          "en": "Visual logging by hand, tray by tray, does not grow with the metres drilled.",
+          "es": "El logueo visual a mano, caja por caja, no crece al ritmo de los metros perforados."
+        },
+        "weight": null,
+        "weight_note": {
+          "en": "No source measures how much of the pain comes from throughput, so the share is left unquantified.",
+          "es": "Ninguna fuente mide cuánto del problema viene del rendimiento, por eso la parte no se cuantifica."
+        }
+      },
+      {
+        "cause": {
+          "en": "Descriptions depend on the logger, and the work is described as very subjective.",
+          "es": "Las descripciones dependen del geólogo, y el trabajo se describe como muy subjetivo."
+        },
+        "weight": null,
+        "weight_note": {
+          "en": "No primary study of disagreement between loggers on lithology was found, so the share is left unquantified.",
+          "es": "No se encontró un estudio primario del desacuerdo entre geólogos sobre litología, así que la parte no se cuantifica."
+        }
+      },
+      {
+        "cause": {
+          "en": "The record is kept as depth-interval descriptions, so the exact contacts and the doubt about them are lost.",
+          "es": "El registro se guarda como descripciones por intervalo de profundidad, así que se pierden los contactos exactos y la duda sobre ellos."
+        },
+        "weight": null,
+        "weight_note": {
+          "en": "No source measures how much error comes from interval records, so the share is left unquantified.",
+          "es": "Ninguna fuente mide cuánto error viene de los registros por intervalo, así que la parte no se cuantifica."
+        }
+      },
+      {
+        "cause": {
+          "en": "Sensor scanning is available but paid per metre, queued and covers little of the core held.",
+          "es": "El escaneo con sensores existe, pero se paga por metro, tiene cola y cubre poco del testigo almacenado."
+        },
+        "weight": null,
+        "weight_note": {
+          "en": "The share of the pain due to limited scanning cannot be separated from the other branches with the sources found.",
+          "es": "La parte del problema por escaneo limitado no se puede separar de las otras ramas con las fuentes halladas."
+        }
+      }
+    ]
+  },
+  "context": {
+    "key_message": {
+      "en": "More metres are drilled each year under codes that demand logging detail, while the tools to record rock objectively stay scarce.",
+      "es": "Cada año se perforan más metros bajo códigos que exigen detalle de logueo, mientras las herramientas para registrar la roca de forma objetiva siguen siendo escasas."
+    },
+    "paragraphs": [
+      {
+        "en": "Core comes from exploration drilling, which looks for new deposits, and from drilling inside operating mines, which refines the model. In Australia in 2025, 8,293,700 of the 10,659,000 metres were drilled in existing deposits.",
+        "es": "El testigo viene de la perforación de exploración, que busca depósitos nuevos, y de la perforación dentro de minas en operación, que afina el modelo. En Australia en 2025, 8.293.700 de los 10.659.000 metros se perforaron en depósitos existentes."
+      },
+      {
+        "en": "Public reports of resources follow national codes that name the logging record as evidence. Core photographs, hyperspectral scans and the geologist's description sit in different systems, and each company keeps its own.",
+        "es": "Los informes públicos de recursos siguen códigos nacionales que nombran el registro de logueo como evidencia. Las fotografías de testigos, los escaneos hiperespectrales y la descripción del geólogo están en sistemas distintos, y cada empresa mantiene los suyos."
+      }
+    ],
+    "setting": {
+      "en": "Mining and exploration companies that report resources under the Australasian or Canadian codes, or Chile's competent person law, using core trays, photographs and optional sensor scans.",
+      "es": "Empresas mineras y de exploración que informan recursos bajo los códigos australasiano o canadiense, o bajo la ley chilena de persona competente, con cajas de testigos, fotografías y escaneos opcionales."
+    },
+    "forces": [
+      {
+        "force": {
+          "en": "Drilling volume grows faster than spending, so the logging load per geologist rises.",
+          "es": "El volumen de perforación crece más rápido que el gasto, así que sube la carga de logueo por geólogo."
+        },
+        "direction": "rising"
+      },
+      {
+        "force": {
+          "en": "Reporting codes ask whether core was logged to a level of detail that supports the resource, and to justify any gap.",
+          "es": "Los códigos de reporte preguntan si el testigo se logueó con un detalle que respalde el recurso, y piden justificar cualquier vacío."
+        },
+        "direction": "steady"
+      },
+      {
+        "force": {
+          "en": "Most budgets sit with large producers, who spend on drilling inside operating mines.",
+          "es": "La mayor parte de los presupuestos está en grandes productores, que gastan en perforar dentro de minas en operación."
+        },
+        "direction": "steady"
+      },
+      {
+        "force": {
+          "en": "Sensor scanning of core grows, but it remains a service with queues and limited confidentiality.",
+          "es": "El escaneo de testigos con sensores crece, pero sigue siendo un servicio con colas y confidencialidad limitada."
+        },
+        "direction": "easing"
+      }
+    ],
+    "evidence": [
+      {
+        "statement": {
+          "en": "The Australasian reporting code asks whether core was geologically and geotechnically logged to a level of detail that supports Mineral Resource estimation, mining studies and metallurgical studies.",
+          "es": "El código australasiano de reporte pregunta si el testigo se logueó geológica y geotécnicamente con un detalle que respalde la estimación de recursos, los estudios mineros y los metalúrgicos."
+        },
+        "source": "jorc-2012"
+      },
+      {
+        "statement": {
+          "en": "Canada's National Instrument 43-101 defines data verification as confirming that data was generated with proper procedures, accurately transcribed and suitable for use.",
+          "es": "La norma canadiense National Instrument 43-101 define la verificación de datos como confirmar que se generaron con procedimientos adecuados, se transcribieron con exactitud y son aptos para su uso."
+        },
+        "source": "ni-43-101"
+      },
+      {
+        "statement": {
+          "en": "Chile's Law 20,235 creates the commission that qualifies the professionals who report publicly on mining assets.",
+          "es": "La ley chilena 20.235 crea la comisión que califica a los profesionales que informan públicamente sobre activos mineros."
+        },
+        "source": "cmf-comision"
+      },
+      {
+        "statement": {
+          "en": "Large miners provide 78.9 percent of the 2025 Chilean exploration budget, and in-mine exploration is 51.4 percent of it.",
+          "es": "Las grandes mineras aportan 78,9 por ciento del presupuesto de exploración chileno de 2025, y la exploración en mina es 51,4 por ciento."
+        },
+        "source": "cochilco-2025"
+      }
+    ]
+  },
+  "situation": {
+    "key_message": {
+      "en": "Five roles share one rock record, and the approaches in use each fix part of it but none gives a measured, comparable log.",
+      "es": "Cinco roles comparten un registro de la roca, y cada enfoque en uso resuelve una parte, pero ninguno entrega un logueo medido y comparable."
+    },
+    "roles": [
+      {
+        "role": {
+          "en": "Logging geologist",
+          "es": "Geólogo de logueo"
+        },
+        "decides": {
+          "en": "The rock type, alteration and contact depth recorded for each interval.",
+          "es": "El tipo de roca, la alteración y la profundidad de contacto que se registra en cada intervalo."
+        },
+        "needs": {
+          "en": "Fast, consistent ways to describe core and to see how others described it.",
+          "es": "Formas rápidas y consistentes de describir testigos y de ver cómo los describieron otros."
+        }
+      },
+      {
+        "role": {
+          "en": "Resource modeller",
+          "es": "Modelador de recursos"
+        },
+        "decides": {
+          "en": "How the logged units become domains and how they limit the estimate.",
+          "es": "Cómo las unidades logueadas se convierten en dominios y cómo limitan la estimación."
+        },
+        "needs": {
+          "en": "Logs that are comparable across holes, campaigns and loggers, with known doubt.",
+          "es": "Logueos comparables entre sondajes, campañas y geólogos, con su duda conocida."
+        }
+      },
+      {
+        "role": {
+          "en": "Competent person",
+          "es": "Persona competente"
+        },
+        "decides": {
+          "en": "Whether the data basis supports the public statement of resources.",
+          "es": "Si la base de datos respalda el informe público de recursos."
+        },
+        "needs": {
+          "en": "Evidence that logging was done to the detail the code asks, and could be audited.",
+          "es": "Evidencia de que el logueo se hizo con el detalle que pide el código y que puede auditarse."
+        }
+      },
+      {
+        "role": {
+          "en": "Mine planner",
+          "es": "Planificador mina"
+        },
+        "decides": {
+          "en": "Which blocks are mined and how they are blended, by rock type.",
+          "es": "Qué bloques se explotan y cómo se mezclan, según tipo de roca."
+        },
+        "needs": {
+          "en": "Rock-type models that are updated quickly as new holes arrive.",
+          "es": "Modelos de tipo de roca que se actualicen rápido a medida que llegan sondajes nuevos."
+        }
+      },
+      {
+        "role": {
+          "en": "Core data manager",
+          "es": "Administrador de datos de testigos"
+        },
+        "decides": {
+          "en": "How photographs, scans and logs are stored, linked to depth and kept.",
+          "es": "Cómo se guardan, enlazan a la profundidad y conservan las fotografías, los escaneos y los logueos."
+        },
+        "needs": {
+          "en": "One governed record per hole, with history of every change.",
+          "es": "Un registro gobernado por sondaje, con historial de cada cambio."
+        }
+      }
+    ],
+    "interaction": {
+      "en": "The geologist writes the record, the modeller and the competent person depend on it without being able to recheck it cheaply, and the planner receives its consequences.",
+      "es": "El geólogo escribe el registro, el modelador y la persona competente dependen de él sin poder revisarlo a bajo costo, y el planificador recibe sus consecuencias."
+    },
+    "state_of_the_art": [
+      {
+        "approach": {
+          "en": "Manual visual logging by geologists.",
+          "es": "Logueo visual manual por geólogos."
+        },
+        "achieves": {
+          "en": "Direct observation of the rock, the most reliable information on the formation.",
+          "es": "Observación directa de la roca, la información más confiable sobre la formación."
+        },
+        "falls_short": {
+          "en": "It is time-consuming, labour-intensive, and demands highly skilled people with extensive field experience.",
+          "es": "Es lento, intensivo en mano de obra y exige personal muy calificado con amplia experiencia de terreno."
+        },
+        "source": "dcid-2025"
+      },
+      {
+        "approach": {
+          "en": "Hyperspectral core scanning in national and company libraries.",
+          "es": "Escaneo hiperespectral de testigos en bibliotecas nacionales y de empresas."
+        },
+        "achieves": {
+          "en": "Continuous mineral measurements, from visible to thermal infrared light, with images at 25 micrometres per pixel.",
+          "es": "Mediciones minerales continuas, de luz visible a infrarrojo térmico, con imágenes de 25 micrómetros por píxel."
+        },
+        "falls_short": {
+          "en": "It is a paid service, prioritised by instrument availability, with confidentiality limited to six months in the public library.",
+          "es": "Es un servicio pagado, priorizado según la disponibilidad de instrumentos, con confidencialidad limitada a seis meses en la biblioteca pública."
+        },
+        "source": "nvcl-nsw"
+      },
+      {
+        "approach": {
+          "en": "Commercial services that analyse core photographs.",
+          "es": "Servicios comerciales que analizan fotografías de testigos."
+        },
+        "achieves": {
+          "en": "They offer logging of rock type, alteration and structure from images and report millions of metres analysed.",
+          "es": "Ofrecen logueo de tipo de roca, alteración y estructura desde imágenes y informan millones de metros analizados."
+        },
+        "falls_short": {
+          "en": "Published claims give no baseline or method, so users cannot compare results with other approaches.",
+          "es": "Las afirmaciones publicadas no dan línea base ni método, así que los usuarios no pueden comparar los resultados con otros enfoques."
+        },
+        "source": "datarock"
+      },
+      {
+        "approach": {
+          "en": "Published research on deep learning for core images.",
+          "es": "Investigación publicada sobre aprendizaje profundo para imágenes de testigos."
+        },
+        "achieves": {
+          "en": "A reported accuracy of 99.60 percent on ten rock types from 15,000 images.",
+          "es": "Una exactitud informada de 99,60 por ciento en diez tipos de roca con 15.000 imágenes."
+        },
+        "falls_short": {
+          "en": "Images were split at random, not by borehole, so the figure does not show performance on a new hole.",
+          "es": "Las imágenes se dividieron al azar, no por sondaje, así que la cifra no muestra el desempeño en un sondaje nuevo."
+        },
+        "source": "fu-2022"
+      }
+    ],
+    "status": {
+      "heading": {
+        "en": "Core scanned by hyperspectral instruments in the national library",
+        "es": "Testigo escaneado con instrumentos hiperespectrales en la biblioteca nacional"
+      },
+      "value": {
+        "en": "1.6 million",
+        "es": "1,6 millones"
+      },
+      "unit": {
+        "en": "metres scanned, from six state and territory surveys",
+        "es": "metros escaneados, de seis servicios geológicos estatales y territoriales"
+      },
+      "date": {
+        "en": "2026",
+        "es": "2026"
+      },
+      "source": "nvcl-auscope"
+    }
+  },
+  "trends": {
+    "key_message": {
+      "en": "The reporting rules are being rewritten and drilling is shifting to operating mines, so a measured log matters more within two years.",
+      "es": "Las reglas de reporte se están reescribiendo y la perforación se desplaza a minas en operación, así que un logueo medido importa más en dos años."
+    },
+    "items": [
+      {
+        "trend": {
+          "en": "The Australasian reporting code is being revised.",
+          "es": "El código australasiano de reporte está en revisión."
+        },
+        "kind": "regulatory",
+        "direction": "rising",
+        "horizon": "two_years",
+        "signal": {
+          "statement": {
+            "en": "The committee received over 8,200 comments on the draft, and in March 2026 it said the provisional 2026 code was being finalised.",
+            "es": "El comité recibió más de 8.200 comentarios sobre el borrador, y en marzo de 2026 dijo que se estaba finalizando el código provisional 2026."
+          },
+          "source": "jorc-update"
+        },
+        "effect": {
+          "en": "Competent persons and data managers will have to show more clearly what data basis supports each statement.",
+          "es": "Las personas competentes y los administradores de datos tendrán que mostrar con más claridad qué base de datos respalda cada afirmación."
+        },
+        "confidence": "medium"
+      },
+      {
+        "trend": {
+          "en": "Sensor scanning of core keeps expanding.",
+          "es": "El escaneo de testigos con sensores sigue ampliándose."
+        },
+        "kind": "technological",
+        "direction": "rising",
+        "horizon": "now",
+        "signal": {
+          "statement": {
+            "en": "The national library reports over 1.6 million metres scanned.",
+            "es": "La biblioteca nacional informa más de 1,6 millones de metros escaneados."
+          },
+          "source": "nvcl-auscope"
+        },
+        "effect": {
+          "en": "Modellers gain objective mineral data, and data managers must link it to the geologist's log.",
+          "es": "Los modeladores ganan datos minerales objetivos, y los administradores de datos deben enlazarlos con el logueo del geólogo."
+        },
+        "confidence": "high"
+      },
+      {
+        "trend": {
+          "en": "Drilling shifts toward deposits already known and mines in operation.",
+          "es": "La perforación se desplaza hacia depósitos ya conocidos y minas en operación."
+        },
+        "kind": "market",
+        "direction": "rising",
+        "horizon": "now",
+        "signal": {
+          "statement": {
+            "en": "In 2025, drilling in existing deposits rose 16.5 percent while drilling in new deposits fell 3.5 percent in Australia.",
+            "es": "En 2025, la perforación en depósitos existentes subió 16,5 por ciento mientras la de depósitos nuevos bajó 3,5 por ciento en Australia."
+          },
+          "source": "ga-amer2025"
+        },
+        "effect": {
+          "en": "Planners and modellers need rock-type updates faster, because new holes change a model that is already in use.",
+          "es": "Planificadores y modeladores necesitan actualizaciones de tipo de roca más rápido, porque los sondajes nuevos cambian un modelo que ya está en uso."
+        },
+        "confidence": "medium"
+      },
+      {
+        "trend": {
+          "en": "Archives of core photographs and logs are being used as data.",
+          "es": "Los archivos de fotografías y logueos de testigos se usan como datos."
+        },
+        "kind": "practice",
+        "direction": "rising",
+        "horizon": "two_years",
+        "signal": {
+          "statement": {
+            "en": "A 2026 preprint notes that borehole archives commonly hold core tray photographs with matching digital logs, and warns that agreement with logs is not independent accuracy.",
+            "es": "Un preprint de 2026 señala que los archivos de sondajes suelen tener fotografías de cajas con logueos digitales, y advierte que coincidir con los logueos no es exactitud independiente."
+          },
+          "source": "arxiv-weak"
+        },
+        "effect": {
+          "en": "Data managers will be asked to open archives, and competent persons to judge how far a method can be trusted.",
+          "es": "A los administradores de datos se les pedirá abrir los archivos, y a las personas competentes juzgar hasta dónde se puede confiar en un método."
+        },
+        "confidence": "low"
+      }
+    ]
+  },
+  "proposal": {
+    "key_message": {
+      "en": "Treat logging as measured data with stated doubt, and first learn how much loggers disagree before trusting any method.",
+      "es": "Tratar el logueo como dato medido con duda declarada, y primero conocer cuánto discrepan los geólogos antes de confiar en cualquier método."
+    },
+    "paragraphs": [
+      {
+        "en": "The approach is to make each log an auditable record: depth-registered images, rock types with their doubt, and contacts placed along the hole with the logger and date. This answers the branches of by-hand work and subjectivity.",
+        "es": "El enfoque es hacer de cada logueo un registro auditable. Incluye imágenes registradas en profundidad, tipos de roca con su duda y contactos a lo largo del sondaje, con geólogo y fecha. Esto responde a las ramas del trabajo a mano y la subjetividad."
+      },
+      {
+        "en": "Any method, human or automatic, is then judged on holes it has not seen, against an independent re-log, and its output feeds domains only after review. This answers the interval-record and scanning branches.",
+        "es": "Cualquier método, humano o automático, se juzga luego en sondajes que no ha visto, contra un nuevo logueo independiente, y su resultado alimenta dominios solo tras una revisión. Esto responde a las ramas del registro por intervalo y del escaneo."
+      }
+    ],
+    "four_cs": [
+      {
+        "c": {
+          "en": "Choice",
+          "es": "Choice"
+        },
+        "applies": {
+          "en": "Manual logging, sensor scans and image methods, proprietary or open, are compared on the same holes.",
+          "es": "El logueo manual, los escaneos con sensores y los métodos de imágenes, propietarios o abiertos, se comparan en los mismos sondajes."
+        }
+      },
+      {
+        "c": {
+          "en": "Context",
+          "es": "Context"
+        },
+        "applies": {
+          "en": "Rock classes follow the site's own geological scheme, depth and domain, so results carry meaning for the model.",
+          "es": "Las clases de roca siguen el esquema geológico propio del sitio, su profundidad y dominio, de modo que los resultados tengan sentido para el modelo."
+        }
+      },
+      {
+        "c": {
+          "en": "Cost",
+          "es": "Cost"
+        },
+        "applies": {
+          "en": "The geologist hours, scanning fees and review time spent per metre logged are visible and compared.",
+          "es": "Se ven y comparan las horas de geólogo, los costos de escaneo y el tiempo de revisión por metro logueado."
+        }
+      },
+      {
+        "c": {
+          "en": "Control",
+          "es": "Control"
+        },
+        "applies": {
+          "en": "One governance covers images, logs, model versions and review decisions, with history for every change.",
+          "es": "Una gobernanza cubre imágenes, logueos, versiones de modelos y decisiones de revisión, con historial de cada cambio."
+        }
+      }
+    ],
+    "actions": [
+      {
+        "action": {
+          "en": "Re-log a sample of holes blind with a second geologist and publish the rate of disagreement.",
+          "es": "Reloguear a ciegas una muestra de sondajes con un segundo geólogo y publicar la tasa de desacuerdo."
+        },
+        "owner": {
+          "en": "Logging geologist",
+          "es": "Geólogo de logueo"
+        },
+        "horizon": {
+          "en": "Within six months",
+          "es": "En seis meses"
+        },
+        "check": {
+          "en": "A disagreement rate by rock type exists for at least one campaign.",
+          "es": "Existe una tasa de desacuerdo por tipo de roca para al menos una campaña."
+        }
+      },
+      {
+        "action": {
+          "en": "Register every core photograph to depth and keep it linked to the log of its hole.",
+          "es": "Registrar cada fotografía de testigo a su profundidad y mantenerla enlazada al logueo de su sondaje."
+        },
+        "owner": {
+          "en": "Core data manager",
+          "es": "Administrador de datos de testigos"
+        },
+        "horizon": {
+          "en": "Within one year",
+          "es": "En un año"
+        },
+        "check": {
+          "en": "Every logged hole has depth-registered images that open from its log.",
+          "es": "Cada sondaje logueado tiene imágenes registradas en profundidad que se abren desde su logueo."
+        }
+      },
+      {
+        "action": {
+          "en": "Record contacts and their doubt, not only interval descriptions, with logger and date.",
+          "es": "Registrar contactos y su duda, no solo descripciones por intervalo, con geólogo y fecha."
+        },
+        "owner": {
+          "en": "Logging geologist",
+          "es": "Geólogo de logueo"
+        },
+        "horizon": {
+          "en": "Within one year",
+          "es": "En un año"
+        },
+        "check": {
+          "en": "A contact table with doubt exists for new holes and can be audited.",
+          "es": "Existe una tabla de contactos con duda para los sondajes nuevos y puede auditarse."
+        }
+      },
+      {
+        "action": {
+          "en": "Test any new logging method on holes it has not seen, against an independent re-log.",
+          "es": "Probar cualquier método de logueo nuevo en sondajes que no ha visto, contra un nuevo logueo independiente."
+        },
+        "owner": {
+          "en": "Competent person",
+          "es": "Persona competente"
+        },
+        "horizon": {
+          "en": "Before first use",
+          "es": "Antes del primer uso"
+        },
+        "check": {
+          "en": "A written test result names the holes, the reference and the errors found.",
+          "es": "Un resultado escrito de la prueba nombra los sondajes, la referencia y los errores hallados."
+        }
+      },
+      {
+        "action": {
+          "en": "Compare domains built from geology with domains built from grade cut-offs on one deposit.",
+          "es": "Comparar en un depósito los dominios construidos con geología y con leyes de corte."
+        },
+        "owner": {
+          "en": "Resource modeller",
+          "es": "Modelador de recursos"
+        },
+        "horizon": {
+          "en": "Within two years",
+          "es": "En dos años"
+        },
+        "check": {
+          "en": "Reconciliation against production shows which domains predict better.",
+          "es": "La conciliación con la producción muestra qué dominios predicen mejor."
+        }
+      }
+    ],
+    "risks": [
+      {
+        "en": "A method may agree with past logs yet repeat their errors, because agreement is not independent accuracy.",
+        "es": "Un método puede coincidir con logueos pasados y repetir sus errores, porque la concordancia no es exactitud independiente."
+      },
+      {
+        "en": "Review effort may shift from logging to checking without any saving, if the cost is not tracked.",
+        "es": "El esfuerzo de revisión puede pasar del logueo a la verificación sin ahorro alguno, si no se mide el costo."
+      }
+    ],
+    "unknowns": [
+      {
+        "en": "How much loggers disagree on rock type in real campaigns, because no primary study was found.",
+        "es": "Cuánto discrepan los geólogos sobre el tipo de roca en campañas reales, porque no se halló un estudio primario."
+      },
+      {
+        "en": "How the causes divide the pain, since no source gives their shares.",
+        "es": "Cómo se reparte el problema entre las causas, porque ninguna fuente da sus proporciones."
+      }
+    ],
+    "handoff": {
+      "en": "The technical view shows how rock type and contacts can be estimated from tray photographs on public data.",
+      "es": "La vista técnica muestra cómo se pueden estimar el tipo de roca y los contactos desde fotografías de cajas con datos públicos."
+    }
+  },
+  "illustrations": {
+    "pain": {
+      "file": "executive/pain.svg",
+      "caption": {
+        "en": "A geologist faces a growing row of trays while the resource model waits for descriptions that differ from person to person.",
+        "es": "Un geólogo enfrenta una fila creciente de cajas mientras el modelo de recursos espera descripciones que cambian de persona a persona."
+      }
+    },
+    "situation": {
+      "file": "executive/situation.svg",
+      "caption": {
+        "en": "Five roles share the rock record, and each approach in use covers only part of what they need.",
+        "es": "Cinco roles comparten el registro de la roca, y cada enfoque en uso cubre solo una parte de lo que necesitan."
+      }
+    },
+    "proposal": {
+      "file": "executive/proposal.svg",
+      "caption": {
+        "en": "With measured logs, stated doubt and independent checks, each role sees the same record and knows how far to trust it.",
+        "es": "Con logueos medidos, duda declarada y revisiones independientes, cada rol ve el mismo registro y sabe hasta dónde confiar en él."
+      }
+    }
+  },
+  "sources": [
+    {
+      "id": "ga-amer2025",
+      "title": {
+        "en": "Geoscience Australia, Australia's Identified Mineral Resources 2025, mineral exploration expenditure and drilling trends",
+        "es": "Geoscience Australia, Recursos Minerales Identificados de Australia 2025, gasto en exploración minera y tendencias de perforación"
+      },
+      "url": "https://www.ga.gov.au/amer2025/mineral-exploration-expenditure-and-drilling-trends",
+      "note": {
+        "en": "Metres drilled, growth rates and the split between existing and new deposits.",
+        "es": "Metros perforados, tasas de crecimiento y la división entre depósitos existentes y nuevos."
+      }
+    },
+    {
+      "id": "cochilco-2025",
+      "title": {
+        "en": "Cochilco, Catastro de empresas exploradoras, actualización 2025",
+        "es": "Cochilco, Catastro de empresas exploradoras, actualización 2025"
+      },
+      "url": "https://www.cochilco.cl/web/download/1007/2026/15282/catastro-de-empresas-exploradoras-actualizacion-2025.pdf",
+      "note": {
+        "en": "Executive summary: budget, in-mine share and share of large miners.",
+        "es": "Resumen ejecutivo: presupuesto, parte de exploración en mina y parte de grandes mineras."
+      }
+    },
+    {
+      "id": "sterk-2019",
+      "title": {
+        "en": "Sterk, Domaining in Mineral Resource Estimation, 11th International Mining Geology Conference, Australasian Institute of Mining and Metallurgy, 2019",
+        "es": "Sterk, Domaining in Mineral Resource Estimation, 11.ª Conferencia Internacional de Geología Minera, Instituto Australasiano de Minería y Metalurgia, 2019"
+      },
+      "url": "https://ausimm.com/publications/conference-proceedings/11th-international-mining-geology-conference-2019/domaining-in-mineral-resource-estimation",
+      "note": {
+        "en": "Abstract: the review of 200 maiden estimates.",
+        "es": "Resumen: la revisión de 200 estimaciones iniciales."
+      }
+    },
+    {
+      "id": "sa-hylogger-fees",
+      "title": {
+        "en": "Geological Survey of South Australia, HyLogger 3 commercial scanning fees, valid from 10 March to 30 June 2026",
+        "es": "Servicio Geológico de Australia del Sur, tarifas comerciales de escaneo HyLogger 3, vigentes del 10 de marzo al 30 de junio de 2026"
+      },
+      "url": "https://energymining.sa.gov.au/__data/assets/pdf_file/0005/1167422/HL3_commercial_scanning_rates_T-Cs.pdf",
+      "note": {
+        "en": "Core items 100 to 102 sum to 22.50 per metre.",
+        "es": "Los ítems 100 a 102 de testigo suman 22,50 por metro."
+      }
+    },
+    {
+      "id": "jorc-2012",
+      "title": {
+        "en": "Joint Ore Reserves Committee, Australasian Code for Reporting of Exploration Results, Mineral Resources and Ore Reserves, 2012 edition",
+        "es": "Comité Conjunto de Reservas de Mineral, Código Australasiano para Informar Resultados de Exploración, Recursos Minerales y Reservas de Mineral, edición 2012"
+      },
+      "url": "https://jorc.org/docs/jorc_code2012.pdf",
+      "note": {
+        "en": "Table 1, Section 1, the logging criterion.",
+        "es": "Tabla 1, Sección 1, el criterio de logueo."
+      }
+    },
+    {
+      "id": "jorc-update",
+      "title": {
+        "en": "Joint Ore Reserves Committee, code update page, March 2026",
+        "es": "Comité Conjunto de Reservas de Mineral, página de actualización del código, marzo de 2026"
+      },
+      "url": "https://www.jorc.org/code-update"
+    },
+    {
+      "id": "ni-43-101",
+      "title": {
+        "en": "Ontario Securities Commission, National Instrument 43-101 Standards of Disclosure for Mineral Projects, unofficial consolidation of 9 June 2023",
+        "es": "Comisión de Valores de Ontario, National Instrument 43-101 Normas de divulgación para proyectos mineros, consolidación no oficial del 9 de junio de 2023"
+      },
+      "url": "https://osc.ca/sites/default/files/2024-04/ni_20230609_43-101_unofficial-consolidation.pdf",
+      "note": {
+        "en": "Definition of data verification.",
+        "es": "Definición de verificación de datos."
+      }
+    },
+    {
+      "id": "cmf-comision",
+      "title": {
+        "en": "Comisión para el Mercado Financiero de Chile, Comisión Calificadora de Competencias en Recursos y Reservas Mineras",
+        "es": "Comisión para el Mercado Financiero de Chile, Comisión Calificadora de Competencias en Recursos y Reservas Mineras"
+      },
+      "url": "https://www.cmfchile.cl/educa/621/w3-propertyvalue-1094.html"
+    },
+    {
+      "id": "nvcl-auscope",
+      "title": {
+        "en": "AuScope, National Virtual Core Library",
+        "es": "AuScope, Biblioteca Nacional de Testigos Virtuales"
+      },
+      "url": "https://www.auscope.org.au/nvcl",
+      "note": {
+        "en": "Over 1.6 million metres scanned and six surveys.",
+        "es": "Más de 1,6 millones de metros escaneados y seis servicios geológicos."
+      }
+    },
+    {
+      "id": "nvcl-nsw",
+      "title": {
+        "en": "Geological Survey of New South Wales, National Virtual Core Library",
+        "es": "Servicio Geológico de Nueva Gales del Sur, Biblioteca Nacional de Testigos Virtuales"
+      },
+      "url": "https://resources.nsw.gov.au/geological-survey/drillcore-libraries/national-virtual-core-library",
+      "note": {
+        "en": "What the scanner measures, priority and confidentiality limits.",
+        "es": "Qué mide el escáner, y los límites de prioridad y confidencialidad."
+      }
+    },
+    {
+      "id": "datarock",
+      "title": {
+        "en": "Datarock, company website",
+        "es": "Datarock, sitio web de la empresa"
+      },
+      "url": "https://datarock.com.au/",
+      "note": {
+        "en": "A provider's own claims; the page gives no method or baseline.",
+        "es": "Afirmaciones del propio proveedor; la página no da método ni línea base."
+      }
+    },
+    {
+      "id": "fu-2022",
+      "title": {
+        "en": "Fu and others, Deep learning for lithology identification from core images, Public Library of Science One, 2022",
+        "es": "Fu y otros, Aprendizaje profundo para identificar litología desde imágenes de testigos, Public Library of Science One, 2022"
+      },
+      "url": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0270826",
+      "note": {
+        "en": "Abstract and dataset section: 15,000 images, 18 boreholes, random split.",
+        "es": "Resumen y sección de datos: 15.000 imágenes, 18 sondajes, división aleatoria."
+      }
+    },
+    {
+      "id": "dcid-2025",
+      "title": {
+        "en": "Li and others, A large-scale, high-quality dataset for lithology identification, Petroleum Science 22, 2025",
+        "es": "Li y otros, Un conjunto de datos de gran escala y alta calidad para identificar litología, Petroleum Science 22, 2025"
+      },
+      "url": "https://www.cup.edu.cn/petroleumscience/docs/2025-09/4b1a139bfc2348a2b1b4813d27434bc9.pdf",
+      "note": {
+        "en": "Introduction, on manual core inspection.",
+        "es": "Introducción, sobre la inspección manual de testigos."
+      }
+    },
+    {
+      "id": "arxiv-weak",
+      "title": {
+        "en": "Imdad and others, Automated borehole core analysis with report-derived weak labels, preprint, August 2026",
+        "es": "Imdad y otros, Análisis automatizado de testigos de sondaje con etiquetas débiles derivadas de informes, preprint, agosto de 2026"
+      },
+      "url": "https://arxiv.org/abs/2608.12252",
+      "note": {
+        "en": "A preprint, not yet peer reviewed.",
+        "es": "Un preprint, aún sin revisión por pares."
+      }
+    }
+  ]
+}
