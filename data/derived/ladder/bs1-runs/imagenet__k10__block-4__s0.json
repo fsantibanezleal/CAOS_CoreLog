@@ -1,0 +1,31 @@
+{
+ "schema": "corelog.bs1-run/v1",
+ "run": "imagenet__k10__block-4__s0",
+ "arm": "imagenet",
+ "k": 10,
+ "fold": 4,
+ "seed": 0,
+ "family": "mobilenetv3_large",
+ "variant": "DCID-512-7",
+ "lr": 0.0003,
+ "pretrain": null,
+ "labelled_sha256": "c7da7d65aa9c265c4aeefe459f390ef74c1076cfae426c28a7b4d4f8ebd2558c",
+ "steps": 300,
+ "wall_seconds": 42.9,
+ "peak_gpu_mb": 1529.0,
+ "software": {
+  "python": "3.12.15",
+  "torch": "2.6.0+cu124",
+  "torchvision": "0.21.0+cu124",
+  "timm": "1.0.32",
+  "peft": "0.22.0",
+  "numpy": "2.4.6",
+  "cuda": "12.4",
+  "cudnn": 90100,
+  "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+  "driver": "617.71"
+ },
+ "outputs": "<data root>/corelog/bs1/imagenet__k10__block-4__s0.npz",
+ "outputs_sha256": "d597210d608e41558038e6b0bdc71ff8911c9ba444e0155167abe7f3b2d53bb6",
+ "written_at_run_time": true
+}

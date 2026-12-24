@@ -1,0 +1,35 @@
+{
+ "schema": "corelog.bs1-run/v1",
+ "run": "uncal__k10__block-3__s2",
+ "arm": "uncal",
+ "k": 10,
+ "fold": 3,
+ "seed": 2,
+ "family": "mobilenetv3_large",
+ "variant": "DCID-512-7",
+ "lr": 0.001,
+ "pretrain": {
+  "weights": "pretrain-uncal-3-s2.pt",
+  "weights_sha256": "f079a9ecd1e9cc45238007c554eb65defe08ef5740673655405e8e4558c4db47",
+  "pretrain_seed": 302
+ },
+ "labelled_sha256": "011415cf2a4b0ec02cebe47d4fe0a489dfe5c262237a2b539214fa90f91928af",
+ "steps": 300,
+ "wall_seconds": 42.6,
+ "peak_gpu_mb": 1546.1,
+ "software": {
+  "python": "3.12.15",
+  "torch": "2.6.0+cu124",
+  "torchvision": "0.21.0+cu124",
+  "timm": "1.0.32",
+  "peft": "0.22.0",
+  "numpy": "2.4.6",
+  "cuda": "12.4",
+  "cudnn": 90100,
+  "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+  "driver": "617.71"
+ },
+ "outputs": "<data root>/corelog/bs1/uncal__k10__block-3__s2.npz",
+ "outputs_sha256": "c8397f33d4f71b64fb9806ce194ac51703cd81f9179d31d55d2422a456b3a1ba",
+ "written_at_run_time": true
+}
